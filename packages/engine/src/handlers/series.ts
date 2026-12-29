@@ -1,0 +1,137 @@
+import { READY_COUNTDOWN_MS, SETTLED_INTERSTITIAL_MS } from '../constants.js';
+import {
+  createInitialRoundPlayers,
+  getCurrentRound,
+  getPublicBoards,
+  noop,
+  withUpdatedRound,
+} from '../helpers.js';
+import { computeRoundStandings, computeSeriesStandings } from '../scoring.js';
+import { cancelAllRoundTimers, readyEndKey, scheduleTimer, settledEndKey } from '../timers.js';
+import type {
+  Ctx,
+  EmittedEvent,
+  PlayerId,
+  PlayerRound,
+  ReduceResult,
+  RoomState,
+  RoundState,
+  SeriesState,
+  TimerOp,
+} from '../types.js';
+
+export function settleRound(state: RoomState, round: RoundState, ctx: Ctx): ReduceResult {
+  if (round.settled !== undefined || state.series === undefined) {
+    return noop(state);
+  }
+  const secret = ctx.secret;
+  if (secret === undefined) {
+    throw new Error(`settleRound requires ctx.secret for round ${round.index}`);
+  }
+
+  const standings = computeRoundStandings(round.players);
+  const standingByPlayer = new Map(standings.map((s) => [s.playerId, s]));
+
+  const settledPlayers: Record<PlayerId, PlayerRound> = {};
+  for (const [playerId, pr] of Object.entries(round.players)) {
+    const standing = standingByPlayer.get(playerId);
+    settledPlayers[playerId] = {
+      status: pr.status === 'racing' ? 'dnf' : pr.status,
+      rows: pr.rows,
+      revealedRows: pr.rows.length,
+      ...(standing?.placement !== undefined ? { placement: standing.placement } : {}),
+      points: standing?.points ?? 0,
+    };
+  }
+
+  const settledRound: RoundState = {
+    ...round,
+    players: settledPlayers,
+    settled: {
+      word: secret.word.trim().toUpperCase(),
+      salt: secret.salt,
+      standings,
+    },
+  };
+
+  const settledEndsAt = ctx.now + SETTLED_INTERSTITIAL_MS;
+  const timers: TimerOp[] = [
+    ...cancelAllRoundTimers(round),
+    scheduleTimer(settledEndKey(round.index), 'settled_end', settledEndsAt, {
+      roundIndex: round.index,
+    }),
+  ];
+
+  const events: EmittedEvent[] = [
+    {
+      type: 'round.settled',
+      roundIndex: round.index,
+      word: settledRound.settled?.word ?? '',
+      salt: settledRound.settled?.salt ?? '',
+      standings,
+      boards: getPublicBoards(settledRound),
+      settledEndsAt,
+    },
+  ];
+
+  const nextState: RoomState = {
+    ...withUpdatedRound(state, settledRound),
+    phase: 'ROUND_SETTLED',
+  };
+
+  return { state: nextState, events, timers };
+}
+
+export function advanceAfterSettled(state: RoomState, ctx: Ctx): ReduceResult {
+  if (state.phase !== 'ROUND_SETTLED' || state.series === undefined) {
+    return noop(state);
+  }
+
+  const currentRound = getCurrentRound(state);
+  if (currentRound === undefined) {
+    return noop(state);
+  }
+
+  const nextIndex = state.series.current + 1;
+  if (nextIndex >= state.series.roundCount) {
+    const playerIds = Object.keys(currentRound.players);
+    const finalStandings = computeSeriesStandings(state.series.rounds, playerIds);
+    const words = state.series.rounds.map((r) => r.settled?.word ?? '');
+
+    const series: SeriesState = {
+      ...state.series,
+      finalStandings,
+    };
+
+    return {
+      state: { ...state, phase: 'SERIES_COMPLETE', series },
+      events: [{ type: 'series.completed', finalStandings, words }],
+      timers: [{ op: 'cancel', key: settledEndKey(currentRound.index) }],
+    };
+  }
+
+  const nextCommitment = ctx.nextCommitment ?? '';
+  const nextRound: RoundState = {
+    index: nextIndex,
+    commitment: nextCommitment,
+    startedAt: 0,
+    hardEndsAt: 0,
+    players: createInitialRoundPlayers(state.players),
+  };
+
+  const series: SeriesState = {
+    ...state.series,
+    current: nextIndex,
+    rounds: [...state.series.rounds, nextRound],
+  };
+
+  const readyEndsAt = ctx.now + READY_COUNTDOWN_MS;
+  return {
+    state: { ...state, phase: 'ROUND_READY', series },
+    events: [],
+    timers: [
+      { op: 'cancel', key: settledEndKey(currentRound.index) },
+      scheduleTimer(readyEndKey(nextIndex), 'ready_end', readyEndsAt, { roundIndex: nextIndex }),
+    ],
+  };
+}

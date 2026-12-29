@@ -1,0 +1,210 @@
+import { ROUND_HARD_CAP_MS } from '../constants.js';
+import {
+  areAllPlayersFinished,
+  getCurrentRound,
+  getNextHostId,
+  noop,
+  withUpdatedRound,
+} from '../helpers.js';
+import { hardCapKey, scheduleTimer } from '../timers.js';
+import type {
+  Ctx,
+  EmittedEvent,
+  InboundEvent,
+  ReduceResult,
+  RoomState,
+  RoundState,
+} from '../types.js';
+import { advanceAfterSettled, settleRound } from './series.js';
+
+export function handleReadyEnd(state: RoomState, ctx: Ctx): ReduceResult {
+  if (state.phase !== 'ROUND_READY') {
+    return noop(state);
+  }
+  const round = getCurrentRound(state);
+  if (round === undefined) {
+    return noop(state);
+  }
+
+  const secret = ctx.secret;
+  if (secret === undefined) {
+    throw new Error(`handleReadyEnd requires ctx.secret for round ${round.index}`);
+  }
+
+  const startedAt = ctx.now;
+  const hardEndsAt = startedAt + ROUND_HARD_CAP_MS;
+
+  const liveRound: RoundState = {
+    ...round,
+    startedAt,
+    hardEndsAt,
+  };
+
+  const events: EmittedEvent[] = [
+    {
+      type: 'internal.round.secret',
+      roundIndex: round.index,
+      word: secret.word.trim().toUpperCase(),
+      salt: secret.salt,
+    },
+    {
+      type: 'round.started',
+      roundIndex: round.index,
+      commitment: round.commitment,
+      startedAt,
+      hardEndsAt,
+    },
+  ];
+
+  const liveState: RoomState = {
+    ...withUpdatedRound(state, liveRound),
+    phase: 'ROUND_LIVE',
+  };
+
+  // E8 edge case: if everyone abandoned during ROUND_READY, settle immediately.
+  if (areAllPlayersFinished(liveRound)) {
+    const settled = settleRound(liveState, liveRound, ctx);
+    return {
+      state: settled.state,
+      events: [...events, ...settled.events],
+      timers: settled.timers,
+    };
+  }
+
+  return {
+    state: liveState,
+    events,
+    timers: [
+      scheduleTimer(hardCapKey(round.index), 'hard_cap', hardEndsAt, { roundIndex: round.index }),
+    ],
+  };
+}
+
+export function handleRevealDue(
+  state: RoomState,
+  event: Extract<InboundEvent, { type: 'timer.reveal_due' }>,
+): ReduceResult {
+  if (state.phase !== 'ROUND_LIVE') {
+    return noop(state);
+  }
+  const round = getCurrentRound(state);
+  if (round === undefined) {
+    return noop(state);
+  }
+  const pr = round.players[event.playerId];
+  if (pr === undefined) {
+    return noop(state);
+  }
+
+  // Strictly contiguous reveal: ignore out-of-order or already-revealed rows.
+  if (event.row !== pr.revealedRows) {
+    return noop(state);
+  }
+
+  const row = pr.rows[event.row];
+  if (row === undefined) {
+    return noop(state);
+  }
+
+  const updatedRound: RoundState = {
+    ...round,
+    players: {
+      ...round.players,
+      [event.playerId]: {
+        ...pr,
+        revealedRows: pr.revealedRows + 1,
+      },
+    },
+  };
+
+  return {
+    state: withUpdatedRound(state, updatedRound),
+    events: [
+      {
+        type: 'pattern.revealed',
+        playerId: event.playerId,
+        roundIndex: round.index,
+        row: event.row,
+        pattern: row.pattern,
+      },
+    ],
+    timers: [],
+  };
+}
+
+export function handleRoundEndTimer(state: RoomState, ctx: Ctx): ReduceResult {
+  if (state.phase !== 'ROUND_LIVE') {
+    return noop(state);
+  }
+  const round = getCurrentRound(state);
+  if (round === undefined) {
+    return noop(state);
+  }
+  return settleRound(state, round, ctx);
+}
+
+export function handleSettledEnd(state: RoomState, ctx: Ctx): ReduceResult {
+  return advanceAfterSettled(state, ctx);
+}
+
+export function handleGraceExpired(
+  state: RoomState,
+  event: Extract<InboundEvent, { type: 'timer.grace_expired' }>,
+  ctx: Ctx,
+): ReduceResult {
+  const player = state.players[event.playerId];
+  if (player === undefined || player.presence !== 'reconnecting') {
+    return noop(state);
+  }
+
+  const nextPlayers = {
+    ...state.players,
+    [event.playerId]: { ...player, presence: 'abandoned' as const },
+  };
+
+  const events: EmittedEvent[] = [
+    {
+      type: 'player.presence',
+      playerId: event.playerId,
+      presence: 'abandoned',
+      role: player.role,
+    },
+  ];
+
+  let hostId = state.hostId;
+  if (event.playerId === state.hostId) {
+    const nextHost = getNextHostId(nextPlayers, event.playerId);
+    if (nextHost !== undefined) {
+      hostId = nextHost;
+      events.push({ type: 'host.changed', hostId });
+    }
+  }
+
+  let nextState: RoomState = { ...state, players: nextPlayers, hostId };
+
+  if (nextState.phase === 'ROUND_LIVE') {
+    const round = getCurrentRound(nextState);
+    const pr = round?.players[event.playerId];
+    if (round !== undefined && pr !== undefined && pr.status === 'racing') {
+      const updatedRound: RoundState = {
+        ...round,
+        players: {
+          ...round.players,
+          [event.playerId]: { ...pr, status: 'dnf' },
+        },
+      };
+      nextState = withUpdatedRound(nextState, updatedRound);
+
+      if (areAllPlayersFinished(updatedRound)) {
+        const settled = settleRound(nextState, updatedRound, ctx);
+        return {
+          state: settled.state,
+          events: [...events, ...settled.events],
+          timers: settled.timers,
+        };
+      }
+    }
+  }
+
+  return { state: nextState, events, timers: [] };
+}

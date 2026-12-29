@@ -1,0 +1,53 @@
+import { handleGuessSubmit } from './handlers/guess.js';
+import {
+  handleJoin,
+  handleLeave,
+  handleRename,
+  handleSeriesStart,
+  handleSettingsUpdate,
+  handleSkipSettled,
+} from './handlers/lobby.js';
+import { handleDisconnected, handleReconnected } from './handlers/presence.js';
+import {
+  handleGraceExpired,
+  handleReadyEnd,
+  handleRevealDue,
+  handleRoundEndTimer,
+  handleSettledEnd,
+} from './handlers/timers.js';
+import type { Ctx, DomainEvent, ReduceResult, RoomState } from './types.js';
+
+export function reduce(state: RoomState, event: DomainEvent, ctx: Ctx): ReduceResult {
+  switch (event.type) {
+    case 'player.join':
+      return handleJoin(state, event, ctx);
+    case 'player.leave':
+      return handleLeave(state, event, ctx);
+    case 'player.disconnected':
+      return handleDisconnected(state, event, ctx);
+    case 'player.reconnected':
+      return handleReconnected(state, event);
+    case 'player.rename':
+      return handleRename(state, event);
+    case 'settings.update':
+      return handleSettingsUpdate(state, event);
+    case 'series.start':
+      return handleSeriesStart(state, event, ctx);
+    case 'guess.submit':
+      return handleGuessSubmit(state, event, ctx);
+    case 'round.skip_settled':
+      return handleSkipSettled(state, event, ctx);
+    case 'timer.ready_end':
+      return handleReadyEnd(state, ctx);
+    case 'timer.reveal_due':
+      return handleRevealDue(state, event);
+    case 'timer.sudden_death_end':
+      return handleRoundEndTimer(state, ctx);
+    case 'timer.hard_cap':
+      return handleRoundEndTimer(state, ctx);
+    case 'timer.settled_end':
+      return handleSettledEnd(state, ctx);
+    case 'timer.grace_expired':
+      return handleGraceExpired(state, event, ctx);
+  }
+}
