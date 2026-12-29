@@ -8,8 +8,8 @@
   },
   "packageManager": "pnpm@12.31.0",
   "scripts": {
-    "build": "tsc -b",
-    "typecheck": "tsc -b && tsc -p tsconfig.eslint.json --noEmit",
+    "build": "tsc -b && pnpm --filter @ichnos/web build",
+    "typecheck": "tsc -b && tsc -p apps/web/tsconfig.json --noEmit && tsc -p tsconfig.eslint.json --noEmit",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

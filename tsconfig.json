@@ -4,7 +4,6 @@
     { "path": "./packages/protocol" },
     { "path": "./packages/engine" },
     { "path": "./packages/words" },
-    { "path": "./apps/server" },
-    { "path": "./apps/web" }
+    { "path": "./apps/server" }
   ]
 }

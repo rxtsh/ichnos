@@ -1,0 +1,406 @@
+import { create } from 'zustand';
+import {
+  PROTOCOL_VERSION,
+  SUBPROTOCOL,
+  type ChatMessagePayload,
+  type ProjectedRoomState,
+  type ReactionBurstPayload,
+  type ReactionEmoji,
+  type ServerEnvelope,
+  type WireSettings,
+} from '@ichnos/protocol';
+import { applyServerFrame } from './apply-frame.js';
+
+export type ConnectionState =
+  'idle' | 'connecting' | 'connected' | 'reconnecting' | 'resynced' | 'failed';
+
+interface SavedSession {
+  readonly roomId: string;
+  readonly resumeToken: string;
+  readonly name: string;
+}
+
+interface GameStore {
+  ws: WebSocket | null;
+  connState: ConnectionState;
+  resyncCount: number;
+  room: ProjectedRoomState | null;
+  resumeToken: string | null;
+  chat: readonly ChatMessagePayload[];
+  reactions: readonly (ReactionBurstPayload & { id: string })[];
+  toast: string | null;
+  announcement: string;
+  currentInput: string;
+  pendingGuess: { readonly guessId: string; readonly word: string } | null;
+  drainingMs: number | null;
+  colorblind: boolean;
+  lastSeq: number;
+  reconnectAttempts: number;
+  desiredRoomCode: string | null;
+  desiredName: string;
+
+  connect: () => Promise<void>;
+  createRoom: (name: string) => Promise<void>;
+  joinRoom: (code: string, name: string) => Promise<void>;
+  leaveRoom: () => void;
+  updateSettings: (partial: Partial<WireSettings>) => void;
+  startSeries: () => void;
+  skipSettled: () => void;
+  setInputChar: (ch: string) => void;
+  backspace: () => void;
+  submitGuess: () => void;
+  sendChat: (text: string) => void;
+  sendReaction: (emoji: ReactionEmoji, targetPlayerId?: string) => void;
+  toggleColorblind: () => void;
+  clearToast: () => void;
+  handleVisibilityChange: () => void;
+}
+
+function wsEndpoint(): string {
+  const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  return `${proto}//${window.location.host}/ws`;
+}
+
+function newCmdId(): string {
+  return typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+function saveLastSeq(roomId: string, seq: number): void {
+  try {
+    localStorage.setItem(`ichnos:lastSeq:${roomId}`, String(seq));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function loadLastSeq(roomId: string): number {
+  try {
+    const raw = localStorage.getItem(`ichnos:lastSeq:${roomId}`);
+    const n = raw !== null ? Number(raw) : 0;
+    return Number.isFinite(n) && n >= 0 ? n : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function saveSession(code: string, session: SavedSession): void {
+  try {
+    localStorage.setItem(`ichnos:session:${code.toUpperCase()}`, JSON.stringify(session));
+  } catch {
+    // ignore
+  }
+}
+
+function loadSession(code: string): SavedSession | undefined {
+  try {
+    const raw = localStorage.getItem(`ichnos:session:${code.toUpperCase()}`);
+    if (raw === null) return undefined;
+    return JSON.parse(raw) as SavedSession;
+  } catch {
+    return undefined;
+  }
+}
+
+function loadColorblind(): boolean {
+  try {
+    return localStorage.getItem('ichnos:colorblind') === '1';
+  } catch {
+    return false;
+  }
+}
+
+let reconnectTimer: number | undefined;
+let connectPromise: Promise<void> | undefined;
+
+export const useGameStore = create<GameStore>((set, get) => {
+  const sendRaw = (type: string, payload: unknown, cmdId: string = newCmdId()): void => {
+    const ws = get().ws;
+    if (ws === null || ws.readyState !== WebSocket.OPEN) return;
+    ws.send(JSON.stringify({ v: PROTOCOL_VERSION, cmdId, type, payload }));
+  };
+
+  const scheduleReconnect = (delayMs?: number): void => {
+    const state = get();
+    if (state.room === null && state.desiredRoomCode === null) return;
+    if (reconnectTimer !== undefined) return;
+    const attempt = state.reconnectAttempts + 1;
+    if (attempt > 8) {
+      set({ connState: 'failed' });
+      return;
+    }
+    set({ connState: 'reconnecting', reconnectAttempts: attempt });
+    const backoff = delayMs ?? Math.min(8_000, 300 * 2 ** (attempt - 1));
+    reconnectTimer = window.setTimeout(() => {
+      reconnectTimer = undefined;
+      void get()
+        .connect()
+        .then(() => {
+          const s = get();
+          if (s.room !== null && s.resumeToken !== null) {
+            sendRaw('resume', {
+              roomId: s.room.roomId,
+              resumeToken: s.resumeToken,
+              lastSeq: loadLastSeq(s.room.roomId),
+            });
+          } else if (s.desiredRoomCode !== null) {
+            const saved = loadSession(s.desiredRoomCode);
+            if (saved !== undefined) {
+              sendRaw('resume', {
+                roomId: saved.roomId,
+                resumeToken: saved.resumeToken,
+                lastSeq: loadLastSeq(saved.roomId),
+              });
+            }
+          }
+        })
+        .catch(() => {
+          scheduleReconnect();
+        });
+    }, backoff);
+  };
+
+  const handleFrame = (frame: ServerEnvelope): void => {
+    if (frame.type === 'ping') {
+      const t0 = (frame.payload as { t0: number }).t0;
+      sendRaw('pong', { t0 });
+      return;
+    }
+
+    if (frame.type === 'replay') {
+      const events = (frame.payload as { events: readonly ServerEnvelope[] }).events;
+      for (const ev of events) {
+        handleFrame(ev);
+      }
+      set({ connState: 'resynced', resyncCount: events.length, reconnectAttempts: 0 });
+      return;
+    }
+
+    const prev = get();
+    // Seq gap detection (§10 resync rule #3) -> request_snapshot
+    if (
+      prev.room !== null &&
+      frame.roomId === prev.room.roomId &&
+      frame.type !== 'snapshot' &&
+      frame.type !== 'room.created' &&
+      frame.seq > prev.lastSeq + 2
+    ) {
+      sendRaw('request_snapshot', {});
+    }
+
+    const next = applyServerFrame(
+      {
+        room: prev.room,
+        chat: prev.chat,
+        reactions: prev.reactions,
+        toast: prev.toast,
+        announcement: prev.announcement,
+        pendingGuess: prev.pendingGuess,
+        currentInput: prev.currentInput,
+        drainingMs: prev.drainingMs,
+        resumeToken: prev.resumeToken,
+      },
+      frame,
+    );
+
+    const nextLastSeq = Math.max(prev.lastSeq, frame.seq);
+    if (next.room !== null) {
+      saveLastSeq(next.room.roomId, nextLastSeq);
+      if (next.resumeToken !== null) {
+        saveSession(next.room.code, {
+          roomId: next.room.roomId,
+          resumeToken: next.resumeToken,
+          name: prev.desiredName,
+        });
+      }
+    }
+
+    set({
+      ...next,
+      lastSeq: nextLastSeq,
+      ...(frame.type === 'snapshot' || frame.type === 'room.created'
+        ? { connState: 'connected', reconnectAttempts: 0 }
+        : {}),
+    });
+
+    if (frame.type === 'server.draining') {
+      const ms = (frame.payload as { reconnectAfterMs?: number }).reconnectAfterMs ?? 1_000;
+      scheduleReconnect(ms);
+    }
+  };
+
+  return {
+    ws: null,
+    connState: 'idle',
+    resyncCount: 0,
+    room: null,
+    resumeToken: null,
+    chat: [],
+    reactions: [],
+    toast: null,
+    announcement: '',
+    currentInput: '',
+    pendingGuess: null,
+    drainingMs: null,
+    colorblind: loadColorblind(),
+    lastSeq: 0,
+    reconnectAttempts: 0,
+    desiredRoomCode: null,
+    desiredName: '',
+
+    connect: async () => {
+      const existing = get().ws;
+      if (existing !== null && existing.readyState === WebSocket.OPEN) return;
+      if (connectPromise !== undefined) return connectPromise;
+
+      set({ connState: get().reconnectAttempts > 0 ? 'reconnecting' : 'connecting' });
+      connectPromise = new Promise<void>((resolve, reject) => {
+        const ws = new WebSocket(wsEndpoint(), SUBPROTOCOL);
+        ws.addEventListener('open', () => {
+          connectPromise = undefined;
+          set({ ws, connState: 'connected', reconnectAttempts: 0, drainingMs: null });
+          resolve();
+        });
+        ws.addEventListener('message', (ev) => {
+          if (typeof ev.data !== 'string') return;
+          try {
+            const frame = JSON.parse(ev.data) as ServerEnvelope;
+            handleFrame(frame);
+          } catch {
+            // ignore malformed frames
+          }
+        });
+        ws.addEventListener('close', () => {
+          connectPromise = undefined;
+          set({ ws: null });
+          scheduleReconnect();
+        });
+        ws.addEventListener('error', (err) => {
+          connectPromise = undefined;
+          reject(err instanceof Error ? err : new Error('WebSocket error'));
+        });
+      });
+
+      return connectPromise;
+    },
+
+    createRoom: async (name: string) => {
+      set({ desiredName: name, chat: [], reactions: [], toast: null });
+      await get().connect();
+      sendRaw('room.create', { name });
+    },
+
+    joinRoom: async (code: string, name: string) => {
+      const upper = code.toUpperCase();
+      set({ desiredRoomCode: upper, desiredName: name, toast: null });
+      await get().connect();
+      const saved = loadSession(upper);
+      if (saved !== undefined && get().room?.code !== upper) {
+        set({ resumeToken: saved.resumeToken });
+      }
+      sendRaw('room.join', { code: upper, name });
+    },
+
+    leaveRoom: () => {
+      sendRaw('room.leave', {});
+      if (reconnectTimer !== undefined) {
+        clearTimeout(reconnectTimer);
+        reconnectTimer = undefined;
+      }
+      set({
+        room: null,
+        resumeToken: null,
+        desiredRoomCode: null,
+        chat: [],
+        reactions: [],
+        currentInput: '',
+        pendingGuess: null,
+        lastSeq: 0,
+      });
+    },
+
+    updateSettings: (partial) => {
+      sendRaw('settings.update', partial);
+    },
+
+    startSeries: () => {
+      sendRaw('series.start', {});
+    },
+
+    skipSettled: () => {
+      sendRaw('round.skip_settled', {});
+    },
+
+    setInputChar: (ch) => {
+      const s = get();
+      if (s.room?.phase !== 'ROUND_LIVE' || s.pendingGuess !== null) return;
+      if (s.currentInput.length >= 5) return;
+      if (!/^[a-zA-Z]$/.test(ch)) return;
+      set({ currentInput: s.currentInput + ch.toUpperCase() });
+    },
+
+    backspace: () => {
+      const s = get();
+      if (s.pendingGuess !== null) return;
+      set({ currentInput: s.currentInput.slice(0, -1) });
+    },
+
+    submitGuess: () => {
+      const s = get();
+      const room = s.room;
+      const series = room?.series;
+      if (room === null || series === undefined || room.phase !== 'ROUND_LIVE') return;
+      if (s.pendingGuess !== null) return;
+      const myRound = series.rounds.find((r) => r.index === series.current)?.players[
+        room.you.playerId
+      ];
+      if (myRound === undefined || myRound.status !== 'racing') return;
+      if (s.currentInput.length !== 5) {
+        set({ toast: 'Enter a 5-letter word' });
+        return;
+      }
+      const guessId = newCmdId();
+      const word = s.currentInput;
+      set({ pendingGuess: { guessId, word }, toast: null });
+      sendRaw('guess.submit', { roundIndex: series.current, guessId, word });
+    },
+
+    sendChat: (text) => {
+      const trimmed = text.trim();
+      if (trimmed.length === 0) return;
+      sendRaw('chat.send', { text: trimmed.slice(0, 200) });
+    },
+
+    sendReaction: (emoji, targetPlayerId) => {
+      sendRaw('reaction.send', {
+        emoji,
+        ...(targetPlayerId !== undefined ? { targetPlayerId } : {}),
+      });
+    },
+
+    toggleColorblind: () => {
+      const next = !get().colorblind;
+      try {
+        localStorage.setItem('ichnos:colorblind', next ? '1' : '0');
+      } catch {
+        // ignore
+      }
+      set({ colorblind: next });
+    },
+
+    clearToast: () => {
+      set({ toast: null });
+    },
+
+    handleVisibilityChange: () => {
+      if (document.visibilityState !== 'visible') return;
+      const s = get();
+      if (s.ws === null || s.ws.readyState !== WebSocket.OPEN) {
+        scheduleReconnect(50);
+      } else if (s.room !== null) {
+        sendRaw('request_snapshot', {});
+      }
+    },
+  };
+});

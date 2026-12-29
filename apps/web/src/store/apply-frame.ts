@@ -1,0 +1,416 @@
+import type {
+  ChatMessagePayload,
+  GuessRow,
+  Pattern,
+  Phase,
+  PlayerId,
+  Presence,
+  ProjectedRoomState,
+  ReactionBurstPayload,
+  Role,
+  ServerEnvelope,
+  SeriesStanding,
+  Standing,
+  WireSettings,
+} from '@ichnos/protocol';
+
+export interface FrameStatePatch {
+  room: ProjectedRoomState | null;
+  chat: readonly ChatMessagePayload[];
+  reactions: readonly (ReactionBurstPayload & { id: string })[];
+  toast: string | null;
+  announcement: string;
+  pendingGuess: { readonly guessId: string; readonly word: string } | null;
+  currentInput: string;
+  drainingMs: number | null;
+  resumeToken: string | null;
+}
+
+const TILE_SPOKEN: Readonly<Record<'C' | 'P' | 'A', string>> = {
+  C: 'exact',
+  P: 'present',
+  A: 'absent',
+};
+
+function describeOwnRow(word: string, pattern: Pattern, solveMs?: number): string {
+  const letters = Array.from(word)
+    .map((ch, i) => `${ch} ${TILE_SPOKEN[pattern[i] ?? 'A']}`)
+    .join(', ');
+  if (solveMs !== undefined) {
+    return `Solved with ${word} in ${(solveMs / 1000).toFixed(2)} seconds.`;
+  }
+  return `Row submitted: ${letters}.`;
+}
+
+function asStr(value: unknown, fallback = ''): string {
+  return typeof value === 'string' ? value : fallback;
+}
+
+export function applyServerFrame(prev: FrameStatePatch, frame: ServerEnvelope): FrameStatePatch {
+  const p = frame.payload as Record<string, unknown>;
+
+  if (frame.type === 'room.created') {
+    const snap = p['snapshot'] as ProjectedRoomState;
+    const token = typeof p['resumeToken'] === 'string' ? p['resumeToken'] : null;
+    return { ...prev, room: { ...snap, seq: frame.seq }, resumeToken: token, toast: null };
+  }
+
+  if (frame.type === 'snapshot') {
+    const snap = frame.payload as ProjectedRoomState & { resumeToken?: string };
+    const { resumeToken, ...clean } = snap;
+    return {
+      ...prev,
+      room: { ...clean, seq: frame.seq },
+      ...(resumeToken !== undefined ? { resumeToken } : {}),
+    };
+  }
+
+  if (frame.type === 'server.draining') {
+    const ms = typeof p['reconnectAfterMs'] === 'number' ? p['reconnectAfterMs'] : 1500;
+    return { ...prev, drainingMs: ms, toast: 'Server restarting — reconnecting...' };
+  }
+
+  if (frame.type === 'chat.message') {
+    const msg = frame.payload as ChatMessagePayload;
+    return { ...prev, chat: [...prev.chat.slice(-99), msg] };
+  }
+
+  if (frame.type === 'reaction.burst') {
+    const burst = frame.payload as ReactionBurstPayload;
+    const id = `${frame.seq}-${Date.now()}-${burst.emoji}`;
+    return { ...prev, reactions: [...prev.reactions.slice(-11), { ...burst, id }] };
+  }
+
+  if (frame.type === 'error') {
+    const msg = typeof p['message'] === 'string' ? p['message'] : 'Error';
+    return { ...prev, toast: msg };
+  }
+
+  const room = prev.room;
+  if (room === null) return prev;
+
+  switch (frame.type) {
+    case 'player.joined': {
+      const playerId = asStr(p['playerId']);
+      if (room.players.some((pl) => pl.playerId === playerId)) {
+        return { ...prev, room: { ...room, seq: frame.seq } };
+      }
+      return {
+        ...prev,
+        room: {
+          ...room,
+          seq: frame.seq,
+          players: [
+            ...room.players,
+            {
+              playerId,
+              name: asStr(p['name'], 'Player'),
+              presence: 'connected',
+              role: (p['role'] as Role | undefined) ?? 'spectator',
+              joinedAt: Number(p['joinedAt'] ?? Date.now()),
+            },
+          ],
+        },
+      };
+    }
+
+    case 'player.left': {
+      const playerId = asStr(p['playerId']);
+      const players =
+        room.phase === 'LOBBY'
+          ? room.players.filter((pl) => pl.playerId !== playerId)
+          : room.players.map((pl) =>
+              pl.playerId === playerId ? { ...pl, presence: 'abandoned' as const } : pl,
+            );
+      return { ...prev, room: { ...room, seq: frame.seq, players } };
+    }
+
+    case 'player.presence': {
+      const playerId = asStr(p['playerId']);
+      const presence = (p['presence'] as Presence | undefined) ?? 'connected';
+      const role = (p['role'] as Role | undefined) ?? 'player';
+      return {
+        ...prev,
+        room: {
+          ...room,
+          seq: frame.seq,
+          players: room.players.map((pl) =>
+            pl.playerId === playerId ? { ...pl, presence, role } : pl,
+          ),
+          you: room.you.playerId === playerId ? { ...room.you, role } : room.you,
+        },
+      };
+    }
+
+    case 'host.changed':
+      return {
+        ...prev,
+        room: { ...room, seq: frame.seq, hostId: asStr(p['hostId'], room.hostId) },
+      };
+
+    case 'settings.updated':
+      return {
+        ...prev,
+        room: { ...room, seq: frame.seq, settings: p['settings'] as WireSettings },
+      };
+
+    case 'series.started': {
+      const dictVersion = asStr(p['dictVersion']);
+      const roundCount = (p['roundCount'] as 1 | 3 | 5 | undefined) ?? 3;
+      return {
+        ...prev,
+        currentInput: '',
+        pendingGuess: null,
+        room: {
+          ...room,
+          seq: frame.seq,
+          phase: 'ROUND_READY',
+          series: { dictVersion, roundCount, current: 0, rounds: [] },
+        },
+      };
+    }
+
+    case 'round.started': {
+      if (room.series === undefined) return prev;
+      const roundIndex = Number(p['roundIndex'] ?? 0);
+      const players: Record<
+        PlayerId,
+        ProjectedRoomState['series'] extends undefined
+          ? never
+          : NonNullable<ProjectedRoomState['series']>['rounds'][number]['players'][string]
+      > = {};
+      for (const pl of room.players) {
+        if (pl.role === 'player') {
+          players[pl.playerId] = {
+            status: pl.presence === 'abandoned' ? 'dnf' : 'racing',
+            revealedPatterns: [],
+            totalRows: 0,
+            ...(pl.playerId === room.you.playerId ? { ownRows: [] } : {}),
+            points: 0,
+          };
+        }
+      }
+      const round = {
+        index: roundIndex,
+        commitment: asStr(p['commitment']),
+        startedAt: Number(p['startedAt'] ?? 0),
+        hardEndsAt: Number(p['hardEndsAt'] ?? 0),
+        players,
+      };
+      const existing = room.series.rounds.filter((r) => r.index !== roundIndex);
+      return {
+        ...prev,
+        currentInput: '',
+        pendingGuess: null,
+        announcement: `Round ${roundIndex + 1} started.`,
+        room: {
+          ...room,
+          seq: frame.seq,
+          phase: 'ROUND_LIVE',
+          series: {
+            ...room.series,
+            current: roundIndex,
+            rounds: [...existing, round].sort((a, b) => a.index - b.index),
+          },
+        },
+      };
+    }
+
+    case 'guess.accepted': {
+      if (room.series === undefined) return prev;
+      const roundIndex = Number(p['roundIndex'] ?? 0);
+      const word = asStr(p['word']);
+      const pattern = p['pattern'] as Pattern;
+      const solveMs = typeof p['solveMs'] === 'number' ? p['solveMs'] : undefined;
+      const me = room.you.playerId;
+      const newRow: GuessRow = {
+        word,
+        pattern,
+        receivedAt: Date.now(),
+        ...(solveMs !== undefined ? { solveMs } : {}),
+      };
+
+      const rounds = room.series.rounds.map((r) => {
+        if (r.index !== roundIndex) return r;
+        const pr = r.players[me];
+        if (pr === undefined) return r;
+        const ownRows = [...(pr.ownRows ?? []), newRow];
+        const status =
+          solveMs !== undefined
+            ? ('solved' as const)
+            : ownRows.length >= 6
+              ? ('exhausted' as const)
+              : pr.status;
+        return {
+          ...r,
+          players: {
+            ...r.players,
+            [me]: { ...pr, ownRows, totalRows: ownRows.length, status },
+          },
+        };
+      });
+
+      return {
+        ...prev,
+        pendingGuess: null,
+        currentInput: '',
+        announcement: describeOwnRow(word, pattern, solveMs),
+        room: { ...room, seq: frame.seq, series: { ...room.series, rounds } },
+      };
+    }
+
+    case 'guess.rejected': {
+      const code = asStr(p['code'], 'invalid_payload');
+      const labels: Readonly<Record<string, string>> = {
+        bad_length: 'Enter a 5-letter word',
+        not_in_dict: 'Not in dictionary',
+        duplicate_guess: 'Already guessed that word',
+        hard_mode_violation: 'Must use revealed hints (hard mode)',
+        round_not_live: 'Round is not live',
+        round_mismatch: 'Stale round submission',
+        rows_exhausted: 'No guesses remaining',
+        already_finished: 'You already finished this round',
+      };
+      const message = labels[code] ?? code;
+      return {
+        ...prev,
+        pendingGuess: null,
+        toast: message,
+        announcement: message,
+        room: { ...room, seq: frame.seq },
+      };
+    }
+
+    case 'pattern.revealed': {
+      if (room.series === undefined) return prev;
+      const roundIndex = Number(p['roundIndex'] ?? 0);
+      const playerId = asStr(p['playerId']);
+      const pattern = p['pattern'] as Pattern;
+      const rounds = room.series.rounds.map((r) => {
+        if (r.index !== roundIndex) return r;
+        const pr = r.players[playerId];
+        if (pr === undefined) return r;
+        const revealedPatterns = [...pr.revealedPatterns, pattern];
+        return {
+          ...r,
+          players: {
+            ...r.players,
+            [playerId]: {
+              ...pr,
+              revealedPatterns,
+              totalRows: Math.max(pr.totalRows, revealedPatterns.length),
+            },
+          },
+        };
+      });
+      return { ...prev, room: { ...room, seq: frame.seq, series: { ...room.series, rounds } } };
+    }
+
+    case 'player.solved': {
+      if (room.series === undefined) return prev;
+      const roundIndex = Number(p['roundIndex'] ?? 0);
+      const playerId = asStr(p['playerId']);
+      const row = Number(p['row'] ?? 0);
+      const rounds = room.series.rounds.map((r) => {
+        if (r.index !== roundIndex) return r;
+        const pr = r.players[playerId];
+        if (pr === undefined) return r;
+        return {
+          ...r,
+          players: {
+            ...r.players,
+            [playerId]: {
+              ...pr,
+              status: 'solved' as const,
+              totalRows: Math.max(pr.totalRows, row + 1),
+            },
+          },
+        };
+      });
+      return { ...prev, room: { ...room, seq: frame.seq, series: { ...room.series, rounds } } };
+    }
+
+    case 'player.exhausted': {
+      if (room.series === undefined) return prev;
+      const roundIndex = Number(p['roundIndex'] ?? 0);
+      const playerId = asStr(p['playerId']);
+      const rounds = room.series.rounds.map((r) => {
+        if (r.index !== roundIndex) return r;
+        const pr = r.players[playerId];
+        if (pr === undefined) return r;
+        return {
+          ...r,
+          players: { ...r.players, [playerId]: { ...pr, status: 'exhausted' as const } },
+        };
+      });
+      return { ...prev, room: { ...room, seq: frame.seq, series: { ...room.series, rounds } } };
+    }
+
+    case 'sudden_death.started': {
+      if (room.series === undefined) return prev;
+      const roundIndex = Number(p['roundIndex'] ?? 0);
+      const endsAt = Number(p['endsAt'] ?? 0);
+      const rounds = room.series.rounds.map((r) =>
+        r.index === roundIndex ? { ...r, suddenDeathEndsAt: endsAt } : r,
+      );
+      return { ...prev, room: { ...room, seq: frame.seq, series: { ...room.series, rounds } } };
+    }
+
+    case 'round.settled': {
+      if (room.series === undefined) return prev;
+      const roundIndex = Number(p['roundIndex'] ?? 0);
+      const word = asStr(p['word']);
+      const salt = asStr(p['salt']);
+      const standings = p['standings'] as readonly Standing[];
+      const boards = p['boards'] as Readonly<Record<PlayerId, readonly GuessRow[]>>;
+      const rounds = room.series.rounds.map((r) => {
+        if (r.index !== roundIndex) return r;
+        const updatedPlayers = { ...r.players };
+        for (const s of standings) {
+          const board = boards[s.playerId] ?? [];
+          updatedPlayers[s.playerId] = {
+            status: s.status,
+            revealedPatterns: board.map((b) => b.pattern),
+            totalRows: board.length,
+            ownRows: board,
+            ...(s.placement !== undefined ? { placement: s.placement } : {}),
+            points: s.points,
+          };
+        }
+        return {
+          ...r,
+          players: updatedPlayers,
+          settled: { word, salt, standings, boards },
+        };
+      });
+      return {
+        ...prev,
+        pendingGuess: null,
+        announcement: `Round settled. The word was ${word}.`,
+        room: {
+          ...room,
+          seq: frame.seq,
+          phase: 'ROUND_SETTLED' as Phase,
+          series: { ...room.series, rounds },
+        },
+      };
+    }
+
+    case 'series.completed': {
+      if (room.series === undefined) return prev;
+      const finalStandings = p['finalStandings'] as readonly SeriesStanding[];
+      return {
+        ...prev,
+        room: {
+          ...room,
+          seq: frame.seq,
+          phase: 'SERIES_COMPLETE',
+          series: { ...room.series, finalStandings },
+        },
+      };
+    }
+
+    default:
+      return { ...prev, room: { ...room, seq: frame.seq } };
+  }
+}

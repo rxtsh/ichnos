@@ -1,0 +1,220 @@
+import { useEffect, useState, type SubmitEvent } from 'react';
+import { Board } from '../components/Board.js';
+import { ChatPanel } from '../components/ChatPanel.js';
+import { Keyboard } from '../components/Keyboard.js';
+import { LobbyView } from '../components/LobbyView.js';
+import { OpponentsRail } from '../components/OpponentsRail.js';
+import { RoundSettledView } from '../components/RoundSettledView.js';
+import { SeriesCompleteView } from '../components/SeriesCompleteView.js';
+import { useGameStore } from '../store/game-store.js';
+
+export function RoomPage({ code }: { readonly code: string }) {
+  const room = useGameStore((s) => s.room);
+  const toast = useGameStore((s) => s.toast);
+  const clearToast = useGameStore((s) => s.clearToast);
+  const announcement = useGameStore((s) => s.announcement);
+  const currentInput = useGameStore((s) => s.currentInput);
+  const pendingGuess = useGameStore((s) => s.pendingGuess);
+  const colorblind = useGameStore((s) => s.colorblind);
+  const joinRoom = useGameStore((s) => s.joinRoom);
+  const setInputChar = useGameStore((s) => s.setInputChar);
+  const backspace = useGameStore((s) => s.backspace);
+  const submitGuess = useGameStore((s) => s.submitGuess);
+  const handleVisibilityChange = useGameStore((s) => s.handleVisibilityChange);
+
+  const [joinName, setJoinName] = useState('');
+  const [now, setNow] = useState(() => Date.now());
+
+  // Tick countdown clock during live rounds
+  useEffect(() => {
+    if (room?.phase !== 'ROUND_LIVE') return;
+    const id = window.setInterval(() => {
+      setNow(Date.now());
+    }, 250);
+    return () => {
+      clearInterval(id);
+    };
+  }, [room?.phase]);
+
+  // Mobile backgrounding / tab wake health check (§12)
+  useEffect(() => {
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [handleVisibilityChange]);
+
+  // Physical keyboard support (§12)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target !== null &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')
+      ) {
+        return;
+      }
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === 'Enter') {
+        submitGuess();
+      } else if (e.key === 'Backspace') {
+        backspace();
+      } else if (/^[a-zA-Z]$/.test(e.key)) {
+        setInputChar(e.key);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [setInputChar, backspace, submitGuess]);
+
+  // Auto-dismiss toasts
+  useEffect(() => {
+    if (toast === null) return;
+    const id = window.setTimeout(clearToast, 3_000);
+    return () => {
+      clearTimeout(id);
+    };
+  }, [toast, clearToast]);
+
+  if (room === null || room.code !== code) {
+    const onJoin = (e: SubmitEvent<HTMLFormElement>) => {
+      e.preventDefault();
+      void joinRoom(code, joinName.trim() || 'Player');
+    };
+    return (
+      <main className="mx-auto max-w-sm px-4 py-16">
+        <div className="rounded-xl border border-zinc-800 bg-zinc-900/70 p-5 text-center">
+          <p className="text-xs tracking-wider text-zinc-400 uppercase">Joining Room</p>
+          <p className="font-mono-wordmark mt-1 text-3xl font-bold tracking-[0.2em] text-teal-400">
+            {code}
+          </p>
+          <form onSubmit={onJoin} className="mt-4 flex flex-col gap-3">
+            <input
+              type="text"
+              value={joinName}
+              maxLength={20}
+              onChange={(e) => {
+                setJoinName(e.target.value);
+              }}
+              placeholder="Enter your display name"
+              aria-label="Display name"
+              className="rounded-md border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder-zinc-500 focus:border-teal-500 focus:outline-none"
+            />
+            <button
+              type="submit"
+              className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-500 focus-visible:outline-2 focus-visible:outline-teal-400"
+            >
+              Join Room
+            </button>
+          </form>
+        </div>
+      </main>
+    );
+  }
+
+  const series = room.series;
+  const round = series?.rounds.find((r) => r.index === series.current);
+  const myRound = round?.players[room.you.playerId];
+  const ownRows = myRound?.ownRows ?? [];
+  const isSpectator = room.you.role === 'spectator';
+  const inputLocked = isSpectator || myRound?.status !== 'racing' || pendingGuess !== null;
+
+  const suddenDeathRemaining =
+    round?.suddenDeathEndsAt !== undefined
+      ? Math.max(0, Math.ceil((round.suddenDeathEndsAt - now) / 1000))
+      : null;
+
+  return (
+    <main className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-2 py-3 sm:px-4">
+      {/* Screen-reader ARIA live region announcing OWN results only (§12) */}
+      <div className="sr-only" aria-live="polite" aria-atomic="true">
+        {announcement}
+      </div>
+
+      {toast !== null && (
+        <div
+          role="alert"
+          className="mx-auto rounded-lg border border-amber-700/70 bg-amber-950/80 px-4 py-1.5 text-xs font-medium text-amber-200"
+        >
+          {toast}
+        </div>
+      )}
+
+      {isSpectator && room.phase !== 'LOBBY' && (
+        <div className="mx-auto rounded-md border border-zinc-700 bg-zinc-900 px-3 py-1 text-xs text-zinc-300">
+          Spectating — opponent patterns appear with +
+          {Math.round(room.settings.revealDelayMs / 1000 + 10)}s delay.
+        </div>
+      )}
+
+      {room.phase === 'LOBBY' && <LobbyView room={room} />}
+
+      {room.phase === 'ROUND_READY' && (
+        <div className="mx-auto flex flex-col items-center gap-2 py-16 text-center">
+          <p className="text-xs tracking-wider text-zinc-400 uppercase">
+            Round {(series?.current ?? 0) + 1} of {series?.roundCount ?? 3}
+          </p>
+          <p className="font-mono-wordmark text-4xl font-bold text-teal-400">Get ready...</p>
+          <p className="text-xs text-zinc-500">Same word. Same clock.</p>
+        </div>
+      )}
+
+      {room.phase === 'ROUND_LIVE' && (
+        <div className="grid gap-4 lg:grid-cols-[200px_1fr_280px]">
+          <div className="order-1">
+            <OpponentsRail room={room} colorblind={colorblind} />
+          </div>
+
+          <div className="order-2 flex flex-col items-center gap-3">
+            {suddenDeathRemaining !== null && (
+              <div
+                role="status"
+                className="w-full max-w-md rounded-lg border border-amber-500/70 bg-amber-950/60 px-3 py-1.5 text-center font-mono text-xs font-bold text-amber-300"
+              >
+                SUDDEN DEATH — {suddenDeathRemaining}s remaining
+              </div>
+            )}
+
+            <div className="text-xs font-mono text-zinc-400">
+              Round {(series?.current ?? 0) + 1}/{series?.roundCount ?? 3}
+              {myRound?.status === 'solved' && (
+                <span className="ml-2 font-semibold text-teal-400">Solved! Input locked.</span>
+              )}
+              {myRound?.status === 'exhausted' && (
+                <span className="ml-2 font-semibold text-zinc-300">Out of guesses.</span>
+              )}
+            </div>
+
+            <Board
+              rows={ownRows}
+              currentInput={currentInput}
+              pendingWord={pendingGuess?.word ?? null}
+              colorblind={colorblind}
+            />
+
+            <Keyboard
+              rows={ownRows}
+              colorblind={colorblind}
+              disabled={inputLocked}
+              onChar={setInputChar}
+              onBackspace={backspace}
+              onEnter={submitGuess}
+            />
+          </div>
+
+          <div className="order-3">
+            <ChatPanel />
+          </div>
+        </div>
+      )}
+
+      {room.phase === 'ROUND_SETTLED' && <RoundSettledView room={room} colorblind={colorblind} />}
+
+      {room.phase === 'SERIES_COMPLETE' && (
+        <SeriesCompleteView room={room} colorblind={colorblind} />
+      )}
+    </main>
+  );
+}
