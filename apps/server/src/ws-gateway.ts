@@ -185,7 +185,12 @@ export class WsGateway {
       }
 
       case 'room.join': {
-        if (!this.ipLimiter.allow(`join:${session.ip}`, RATE_LIMITS.join)) {
+        if (
+          !this.ipLimiter.allow(`join:${session.ip}`, {
+            max: this.config.joinRateLimitMax,
+            windowMs: RATE_LIMITS.join.windowMs,
+          })
+        ) {
           this.sendDirectError(ws, 'rate_limited', 'Join limit: 10/min per IP', true);
           return;
         }
