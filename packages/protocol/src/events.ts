@@ -1,0 +1,101 @@
+import type { ErrorCode, ReactionEmoji, WireSettings } from './schemas.js';
+import type {
+  Pattern,
+  Phase,
+  PlayerId,
+  Presence,
+  Role,
+  RoundStatus,
+  SeriesStanding,
+  Standing,
+  GuessRow,
+} from './types-mirror.js';
+
+export interface ProjectedPlayerInfo {
+  readonly playerId: PlayerId;
+  readonly name: string;
+  readonly presence: Presence;
+  readonly role: Role;
+  readonly joinedAt: number;
+  readonly pingMs?: number;
+}
+
+export interface ProjectedPlayerRound {
+  readonly status: RoundStatus;
+  readonly revealedPatterns: readonly Pattern[];
+  readonly totalRows: number;
+  readonly ownRows?: readonly GuessRow[];
+  readonly placement?: number;
+  readonly points: number;
+}
+
+export interface ProjectedRoundState {
+  readonly index: number;
+  readonly commitment: string;
+  readonly startedAt: number;
+  readonly hardEndsAt: number;
+  readonly suddenDeathEndsAt?: number;
+  readonly players: Readonly<Record<PlayerId, ProjectedPlayerRound>>;
+  readonly settled?: {
+    readonly word: string;
+    readonly salt: string;
+    readonly standings: readonly Standing[];
+    readonly boards: Readonly<Record<PlayerId, readonly GuessRow[]>>;
+  };
+}
+
+export interface ProjectedRoomState {
+  readonly roomId: string;
+  readonly code: string;
+  readonly phase: Phase;
+  readonly hostId: PlayerId;
+  readonly settings: WireSettings;
+  readonly players: readonly ProjectedPlayerInfo[];
+  readonly you: {
+    readonly playerId: PlayerId;
+    readonly role: Role;
+    readonly rttCreditMs: number;
+  };
+  readonly series?: {
+    readonly dictVersion: string;
+    readonly roundCount: 1 | 3 | 5;
+    readonly current: number;
+    readonly rounds: readonly ProjectedRoundState[];
+    readonly finalStandings?: readonly SeriesStanding[];
+  };
+  readonly seq: number;
+}
+
+export interface ServerEnvelope<T extends string = string, P = unknown> {
+  readonly v: 1;
+  readonly seq: number;
+  readonly roomId: string;
+  readonly type: T;
+  readonly payload: P;
+}
+
+export interface ChatMessagePayload {
+  readonly playerId: PlayerId;
+  readonly name: string;
+  readonly text: string;
+  readonly sentAt: number;
+}
+
+export interface ReactionBurstPayload {
+  readonly emoji: ReactionEmoji;
+  readonly count: number;
+  readonly targetPlayerId?: PlayerId;
+}
+
+export interface ErrorPayload {
+  readonly code: ErrorCode;
+  readonly message: string;
+  readonly retryable: boolean;
+}
+
+export interface RoomSummaryResponse {
+  readonly code: string;
+  readonly phase: Phase;
+  readonly playerCount: number;
+  readonly maxPlayers: number;
+}

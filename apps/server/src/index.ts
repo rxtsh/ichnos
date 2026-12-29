@@ -1,20 +1,25 @@
-import Fastify from 'fastify';
+import { createIchnosServer } from './server.js';
 
-export function buildServer() {
-  const app = Fastify({ logger: false });
-
-  app.get('/healthz', () => {
-    return { status: 'ok' };
-  });
-
-  return app;
-}
+export { createIchnosServer } from './server.js';
 
 const isMain = process.argv[1] !== undefined && import.meta.url === `file://${process.argv[1]}`;
 
 if (isMain) {
-  const port = Number(process.env['PORT'] ?? 3000);
-  const host = process.env['HOST'] ?? '0.0.0.0';
-  const app = buildServer();
-  void app.listen({ port, host });
+  const srv = createIchnosServer();
+  void srv.app.listen({ port: srv.config.port, host: srv.config.host }).then(() => {
+    srv.logger.info({ port: srv.config.port, host: srv.config.host }, 'ichnos server listening');
+  });
+
+  let shuttingDown = false;
+  const handleSignal = () => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    srv.logger.info('draining server on shutdown signal');
+    void srv.drainAndClose().then(() => {
+      process.exit(0);
+    });
+  };
+
+  process.on('SIGTERM', handleSignal);
+  process.on('SIGINT', handleSignal);
 }

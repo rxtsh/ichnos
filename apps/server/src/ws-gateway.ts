@@ -1,0 +1,298 @@
+import type { IncomingMessage } from 'node:http';
+import type { Duplex } from 'node:stream';
+import type { Logger } from 'pino';
+import { WebSocketServer, type WebSocket } from 'ws';
+import {
+  ClientCommandSchema,
+  PROTOCOL_VERSION,
+  SUBPROTOCOL,
+  type ErrorCode,
+} from '@ichnos/protocol';
+import {
+  SESSION_COOKIE_NAME,
+  formatSessionCookie,
+  generateId,
+  parseCookieHeader,
+  signResumeToken,
+  signSessionId,
+  verifyResumeToken,
+  verifySessionId,
+} from './codes.js';
+import type { ServerConfig } from './config.js';
+import type { ServerMetrics } from './metrics.js';
+import { projectStateFor } from './projection.js';
+import { RATE_LIMITS, SlidingWindowLimiter } from './rate-limit.js';
+import type { RoomActor } from './room-actor.js';
+import type { RoomManager } from './room-manager.js';
+
+interface SocketSession {
+  readonly playerId: string;
+  readonly ip: string;
+  room: RoomActor | undefined;
+}
+
+export class WsGateway {
+  private readonly wss: WebSocketServer;
+  private readonly sessions = new Map<WebSocket, SocketSession>();
+  private readonly ipLimiter = new SlidingWindowLimiter();
+
+  constructor(
+    private readonly config: ServerConfig,
+    private readonly roomManager: RoomManager,
+    private readonly logger: Logger,
+    private readonly metrics: ServerMetrics,
+  ) {
+    this.wss = new WebSocketServer({
+      noServer: true,
+      handleProtocols: (protocols) => (protocols.has(SUBPROTOCOL) ? SUBPROTOCOL : false),
+    });
+
+    this.wss.on('connection', (ws: WebSocket, req: IncomingMessage, playerId: string) => {
+      const ip = req.socket.remoteAddress ?? 'unknown';
+      const session: SocketSession = { playerId, ip, room: undefined };
+      this.sessions.set(ws, session);
+      this.metrics.socketsConnected.set(this.sessions.size);
+
+      ws.on('message', (data) => {
+        const text =
+          typeof data === 'string'
+            ? data
+            : Buffer.isBuffer(data)
+              ? data.toString('utf8')
+              : Array.isArray(data)
+                ? Buffer.concat(data).toString('utf8')
+                : Buffer.from(data).toString('utf8');
+        this.onMessage(ws, session, text);
+      });
+
+      ws.on('close', () => {
+        this.sessions.delete(ws);
+        this.metrics.socketsConnected.set(this.sessions.size);
+        if (session.room !== undefined) {
+          session.room.handleDisconnect(session.playerId, ws);
+        }
+      });
+
+      ws.on('error', (err) => {
+        this.logger.warn({ err, playerId }, 'websocket error');
+      });
+    });
+  }
+
+  handleUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer): void {
+    const url = new URL(req.url ?? '/', 'http://localhost');
+    if (url.pathname !== '/ws') {
+      socket.destroy();
+      return;
+    }
+
+    const cookies = parseCookieHeader(req.headers.cookie);
+    const verified = verifySessionId(this.config.cookieSecret, cookies.get(SESSION_COOKIE_NAME));
+    const playerId = verified ?? generateId();
+    const isNewCookie = verified === undefined;
+
+    if (isNewCookie) {
+      const signed = signSessionId(this.config.cookieSecret, playerId);
+      const setCookie = formatSessionCookie(signed, this.config.secureCookie);
+      this.wss.once('headers', (headers) => {
+        headers.push(`Set-Cookie: ${setCookie}`);
+      });
+    }
+
+    this.wss.handleUpgrade(req, socket, head, (ws) => {
+      this.wss.emit('connection', ws, req, playerId);
+    });
+  }
+
+  private sendDirectError(
+    ws: WebSocket,
+    code: ErrorCode,
+    message: string,
+    retryable = false,
+  ): void {
+    if (ws.readyState !== 1) return;
+    ws.send(
+      JSON.stringify({
+        v: PROTOCOL_VERSION,
+        seq: 0,
+        roomId: '',
+        type: 'error',
+        payload: { code, message, retryable },
+      }),
+    );
+  }
+
+  private onMessage(ws: WebSocket, session: SocketSession, raw: string): void {
+    let parsedJson: unknown;
+    try {
+      parsedJson = JSON.parse(raw);
+    } catch {
+      this.sendDirectError(ws, 'invalid_payload', 'Invalid JSON');
+      return;
+    }
+
+    if (
+      typeof parsedJson === 'object' &&
+      parsedJson !== null &&
+      'v' in parsedJson &&
+      parsedJson.v !== PROTOCOL_VERSION
+    ) {
+      this.sendDirectError(ws, 'protocol_version', `Expected protocol version ${PROTOCOL_VERSION}`);
+      return;
+    }
+
+    const parsed = ClientCommandSchema.safeParse(parsedJson);
+    if (!parsed.success) {
+      this.sendDirectError(ws, 'invalid_payload', 'Command failed schema validation');
+      return;
+    }
+
+    const cmd = parsed.data;
+    switch (cmd.type) {
+      case 'room.create': {
+        const room = this.roomManager.createRoom(session.playerId, cmd.payload.name);
+        if (room === undefined) {
+          this.sendDirectError(ws, 'room_full', 'Server room capacity reached', true);
+          return;
+        }
+        session.room = room;
+        room.attachSocket(session.playerId, ws);
+        const resumeToken = signResumeToken(
+          this.config.cookieSecret,
+          room.roomId,
+          session.playerId,
+        );
+        const snapshot = projectStateFor(room.state, {
+          playerId: session.playerId,
+          role: 'player',
+        });
+        ws.send(
+          JSON.stringify({
+            v: PROTOCOL_VERSION,
+            seq: room.state.seq,
+            roomId: room.roomId,
+            type: 'room.created',
+            payload: {
+              roomId: room.roomId,
+              code: room.code,
+              playerId: session.playerId,
+              resumeToken,
+              snapshot,
+            },
+          }),
+        );
+        return;
+      }
+
+      case 'room.join': {
+        if (!this.ipLimiter.allow(`join:${session.ip}`, RATE_LIMITS.join)) {
+          this.sendDirectError(ws, 'rate_limited', 'Join limit: 10/min per IP', true);
+          return;
+        }
+        const room = this.roomManager.getByCode(cmd.payload.code);
+        if (room === undefined) {
+          this.sendDirectError(ws, 'room_not_found', 'Room not found');
+          return;
+        }
+        session.room = room;
+        void room.enqueue(() => {
+          room.attachSocket(session.playerId, ws);
+          const existing = room.state.players[session.playerId];
+          if (existing === undefined) {
+            room.applyEngineEvent(
+              { type: 'player.join', playerId: session.playerId, name: cmd.payload.name },
+              { now: Date.now() },
+              session.playerId,
+            );
+          } else if (existing.presence !== 'connected') {
+            room.applyEngineEvent(
+              { type: 'player.reconnected', playerId: session.playerId },
+              { now: Date.now() },
+            );
+          }
+          const resumeToken = signResumeToken(
+            this.config.cookieSecret,
+            room.roomId,
+            session.playerId,
+          );
+          const role = room.state.players[session.playerId]?.role ?? 'spectator';
+          const snapshot = projectStateFor(room.state, { playerId: session.playerId, role });
+          ws.send(
+            JSON.stringify({
+              v: PROTOCOL_VERSION,
+              seq: room.state.seq,
+              roomId: room.roomId,
+              type: 'snapshot',
+              payload: { ...snapshot, resumeToken },
+            }),
+          );
+        });
+        return;
+      }
+
+      case 'resume': {
+        const room = this.roomManager.getById(cmd.payload.roomId);
+        if (room === undefined) {
+          this.sendDirectError(ws, 'room_not_found', 'Room not found');
+          return;
+        }
+        if (
+          !verifyResumeToken(
+            this.config.cookieSecret,
+            cmd.payload.roomId,
+            session.playerId,
+            cmd.payload.resumeToken,
+          )
+        ) {
+          this.sendDirectError(ws, 'invalid_payload', 'Invalid resume token');
+          return;
+        }
+        session.room = room;
+        void room.enqueue(() => {
+          room.attachSocket(session.playerId, ws);
+          room.applyEngineEvent(
+            { type: 'player.reconnected', playerId: session.playerId },
+            { now: Date.now() },
+          );
+          room.sendReplayOrSnapshot(session.playerId, cmd.payload.lastSeq, ws);
+        });
+        return;
+      }
+
+      case 'request_snapshot': {
+        const room = session.room;
+        if (room === undefined) {
+          this.sendDirectError(ws, 'room_not_found', 'Not in a room');
+          return;
+        }
+        void room.enqueue(() => {
+          room.sendSnapshot(session.playerId, ws);
+        });
+        return;
+      }
+
+      case 'pong': {
+        session.room?.recordPong(session.playerId, cmd.payload.t0);
+        return;
+      }
+
+      default: {
+        const room = session.room;
+        if (room === undefined) {
+          this.sendDirectError(ws, 'room_not_found', 'Not in a room');
+          return;
+        }
+        void room.enqueue(() => {
+          room.handleCommand(session.playerId, cmd.cmdId, cmd.type, cmd.payload);
+        });
+      }
+    }
+  }
+
+  closeAll(): void {
+    for (const ws of this.sessions.keys()) {
+      ws.close(1001, 'server shutting down');
+    }
+    this.wss.close();
+  }
+}

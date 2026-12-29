@@ -9,7 +9,7 @@
   "packageManager": "pnpm@12.31.0",
   "scripts": {
     "build": "tsc -b",
-    "typecheck": "tsc -b --noEmit && tsc -p tsconfig.eslint.json --noEmit",
+    "typecheck": "tsc -b && tsc -p tsconfig.eslint.json --noEmit",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

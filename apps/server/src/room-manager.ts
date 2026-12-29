@@ -1,0 +1,152 @@
+import type { Logger } from 'pino';
+import { EMPTY_ROOM_TTL_MS, createRoomState } from '@ichnos/engine';
+import { isValidWord } from '@ichnos/words';
+import { generateId, generateRoomCode } from './codes.js';
+import type { EventLog } from './event-log.js';
+import type { ServerMetrics } from './metrics.js';
+import { RoomActor } from './room-actor.js';
+
+export class RoomManager {
+  private readonly byId = new Map<string, RoomActor>();
+  private readonly byCode = new Map<string, RoomActor>();
+  private readonly ttlTimer: NodeJS.Timeout;
+
+  constructor(
+    private readonly eventLog: EventLog,
+    private readonly logger: Logger,
+    private readonly metrics: ServerMetrics,
+    private readonly maxRooms: number,
+  ) {
+    this.ttlTimer = setInterval(() => {
+      this.sweepEmptyRooms();
+    }, 60_000);
+    this.ttlTimer.unref();
+  }
+
+  get activeCount(): number {
+    return this.byId.size;
+  }
+
+  createRoom(hostId: string, hostName: string, now: number = Date.now()): RoomActor | undefined {
+    if (this.byId.size >= this.maxRooms) {
+      return undefined;
+    }
+
+    let code = generateRoomCode();
+    while (this.byCode.has(code)) {
+      code = generateRoomCode();
+    }
+
+    const roomId = generateId();
+    const initialState = createRoomState({
+      roomId,
+      code,
+      hostId,
+      hostName,
+      now,
+    });
+    this.eventLog.upsertRoom(initialState, now, null);
+
+    const actor = new RoomActor({
+      initialState,
+      createdAt: now,
+      eventLog: this.eventLog,
+      logger: this.logger,
+      metrics: this.metrics,
+      onEmpty: () => {
+        // TTL sweep checks emptyDurationMs.
+      },
+    });
+    this.byId.set(roomId, actor);
+    this.byCode.set(code, actor);
+    this.metrics.roomsActive.set(this.byId.size);
+    return actor;
+  }
+
+  getById(roomId: string): RoomActor | undefined {
+    return this.byId.get(roomId);
+  }
+
+  getByCode(code: string): RoomActor | undefined {
+    return this.byCode.get(code.toUpperCase());
+  }
+
+  replayUnfinishedRooms(): number {
+    const records = this.eventLog.listUnfinishedRooms();
+    let restored = 0;
+
+    for (const rec of records) {
+      if (this.byId.has(rec.roomId)) continue;
+      const settings = this.eventLog.parseSettings(rec.settingsJson);
+      const initialState = createRoomState({
+        roomId: rec.roomId,
+        code: rec.code,
+        hostId: rec.hostId,
+        hostName: rec.hostName,
+        now: rec.createdAt,
+        settings,
+      });
+      const actor = new RoomActor({
+        initialState,
+        createdAt: rec.createdAt,
+        eventLog: this.eventLog,
+        logger: this.logger,
+        metrics: this.metrics,
+        onEmpty: () => {
+          // Sweepable after TTL.
+        },
+      });
+
+      const entries = this.eventLog.getEventsAfter(rec.roomId, 0);
+      let maxSeq = 0;
+      for (const entry of entries) {
+        if (entry.seq > maxSeq) maxSeq = entry.seq;
+        const env = this.eventLog.parseLogEnvelope(entry);
+        if (env.kind === 'input' && env.event !== undefined) {
+          const ctx = this.eventLog.parseInputCtx(env);
+          if (ctx !== undefined) {
+            actor.applyEngineEvent(env.event, { ...ctx, isValidWord }, undefined, {
+              replayOnly: true,
+            });
+          }
+        }
+      }
+      actor.state = { ...actor.state, seq: maxSeq };
+      this.byId.set(rec.roomId, actor);
+      this.byCode.set(rec.code, actor);
+      restored++;
+    }
+
+    this.metrics.roomsActive.set(this.byId.size);
+    return restored;
+  }
+
+  private sweepEmptyRooms(): void {
+    for (const [roomId, actor] of this.byId) {
+      const emptyMs = actor.emptyDurationMs;
+      if (emptyMs !== undefined && emptyMs >= EMPTY_ROOM_TTL_MS) {
+        actor.destroy();
+        this.byId.delete(roomId);
+        this.byCode.delete(actor.code);
+        this.logger.info({ roomId, code: actor.code }, 'destroyed empty room after TTL');
+      }
+    }
+    this.metrics.roomsActive.set(this.byId.size);
+  }
+
+  broadcastDraining(reconnectAfterMs: number): void {
+    for (const actor of this.byId.values()) {
+      actor.broadcastDraining(reconnectAfterMs);
+    }
+  }
+
+  shutdown(): void {
+    clearInterval(this.ttlTimer);
+    for (const actor of this.byId.values()) {
+      actor.destroy();
+    }
+    this.byId.clear();
+    this.byCode.clear();
+    this.metrics.roomsActive.set(0);
+  }
+}
