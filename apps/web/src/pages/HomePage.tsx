@@ -79,8 +79,9 @@ export function HomePage() {
           className="mt-3 max-w-md text-sm leading-relaxed"
           style={{ color: 'var(--text-secondary)' }}
         >
-          ἴχνος (<span className="italic">trace</span>) — same hidden word, same clock. Your
-          opponents&apos; color patterns are the only traces you get.
+          ἴχνος (<span className="italic">trace</span>) — same hidden word, same clock.
+          <br />
+          Your opponents&apos; color patterns are the only traces you get.
         </p>
 
         <p className="mt-2 font-mono text-sm font-semibold" style={{ color: 'var(--accent)' }}>

@@ -1,6 +1,5 @@
 import type { ProjectedRoomState } from '@ichnos/protocol';
 import { formatElapsedMs } from '../lib/format-time.js';
-import { navigate } from '../lib/router.js';
 import { useGameStore } from '../store/game-store.js';
 import { MatchHistoryCard } from './MatchHistoryCard.js';
 import { RoundTimeline } from './RoundTimeline.js';
@@ -227,20 +226,6 @@ export function SeriesCompleteView({ room }: SeriesCompleteViewProps) {
               Waiting for host to restart...
             </span>
           )}
-          <button
-            type="button"
-            onClick={() => {
-              navigate(`/r/${room.code}/replay`);
-            }}
-            className="rounded-xl border px-4 py-2.5 text-xs font-semibold transition hover:opacity-90 focus-visible:outline-2"
-            style={{
-              borderColor: 'var(--border-strong)',
-              backgroundColor: 'var(--bg-input)',
-              color: 'var(--text-primary)',
-            }}
-          >
-            Open Replay
-          </button>
         </div>
       </div>
 
