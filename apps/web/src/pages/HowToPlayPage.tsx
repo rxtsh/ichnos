@@ -78,8 +78,8 @@ export function HowToPlayPage() {
           </li>
         </ul>
         <p className="mt-3 text-xs" style={{ color: 'var(--text-muted)' }}>
-          Opponents only ever see your <strong>colors</strong> after the room&apos;s reveal delay
-          (default 4s) — never your letters until the round settles.
+          Opponents only ever see your <strong>colors</strong> immediately after each accepted guess
+          — never your letters until the round settles.
         </p>
       </section>
 

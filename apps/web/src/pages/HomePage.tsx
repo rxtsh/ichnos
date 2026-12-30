@@ -5,8 +5,8 @@ import { navigate } from '../lib/router.js';
 import { useGameStore, loadSavedPlayerName } from '../store/game-store.js';
 
 const HIGHLIGHTS = [
-  { label: 'TIE BUCKET', value: '100ms' },
-  { label: 'REVEAL DELAY', value: '4s default' },
+  { label: 'TIE EPSILON', value: '±0.05' },
+  { label: 'REVEAL', value: 'Instant' },
   { label: 'FAIRNESS', value: 'SHA-256' },
 ] as const;
 

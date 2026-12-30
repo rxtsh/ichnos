@@ -8,6 +8,7 @@ export function Header() {
   const room = useGameStore((s) => s.room);
   const theme = useGameStore((s) => s.theme);
   const toggleTheme = useGameStore((s) => s.toggleTheme);
+  const leaveRoom = useGameStore((s) => s.leaveRoom);
   const paletteId = useGameStore((s) => s.paletteId);
   const palette = getPalette(paletteId);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -130,6 +131,25 @@ export function Header() {
           >
             Rules
           </button>
+
+          {room !== null && (
+            <button
+              type="button"
+              onClick={() => {
+                leaveRoom();
+                navigate('/');
+              }}
+              aria-label="Leave room"
+              className="rounded-lg border px-2.5 py-1.5 font-medium transition hover:opacity-90 focus-visible:outline-2"
+              style={{
+                borderColor: 'rgba(239, 68, 68, 0.45)',
+                backgroundColor: 'rgba(239, 68, 68, 0.12)',
+                color: '#f87171',
+              }}
+            >
+              Leave
+            </button>
+          )}
         </div>
       </header>
 

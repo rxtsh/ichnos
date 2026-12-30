@@ -11,7 +11,7 @@ export const ROUND_HARD_CAP_S = 240;
 export const ROUND_HARD_CAP_MS = ROUND_HARD_CAP_S * 1_000;
 
 export const DEFAULT_ROUNDS = 3;
-export const DEFAULT_REVEAL_DELAY_MS = 4_000;
+export const DEFAULT_REVEAL_DELAY_MS = 0;
 export const DEFAULT_SUDDEN_DEATH_S = 120;
 export const SPECTATOR_EXTRA_DELAY_MS = 0;
 

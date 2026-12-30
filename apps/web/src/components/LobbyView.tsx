@@ -11,13 +11,6 @@ const ROUND_OPTIONS = [
   { value: 5 as const, label: '5 rounds' },
 ];
 
-const REVEAL_DELAY_OPTIONS = [
-  { value: 0 as const, label: '0s (instant)' },
-  { value: 2000 as const, label: '2s' },
-  { value: 4000 as const, label: '4s' },
-  { value: 8000 as const, label: '8s' },
-];
-
 const SUDDEN_DEATH_OPTIONS = [
   { value: 120 as const, label: '2m (120s)' },
   { value: 60 as const, label: '60s' },
@@ -215,7 +208,7 @@ export function LobbyView({ room }: { readonly room: ProjectedRoomState }) {
         >
           Settings {isHost ? '(Host)' : '(Host only)'}
         </h2>
-        <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
           <div className="flex flex-col gap-1">
             <span style={{ color: 'var(--text-secondary)' }}>Rounds</span>
             <ThemedSelect
@@ -225,19 +218,6 @@ export function LobbyView({ room }: { readonly room: ProjectedRoomState }) {
               options={ROUND_OPTIONS}
               onChange={(rounds) => {
                 updateSettings({ rounds });
-              }}
-            />
-          </div>
-
-          <div className="flex flex-col gap-1">
-            <span style={{ color: 'var(--text-secondary)' }}>Reveal Delay</span>
-            <ThemedSelect
-              ariaLabel="Reveal Delay"
-              disabled={!isHost}
-              value={room.settings.revealDelayMs}
-              options={REVEAL_DELAY_OPTIONS}
-              onChange={(revealDelayMs) => {
-                updateSettings({ revealDelayMs });
               }}
             />
           </div>
