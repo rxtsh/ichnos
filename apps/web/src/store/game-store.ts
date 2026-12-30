@@ -178,6 +178,7 @@ function applyRootVisualAttrs(theme: ThemeMode, paletteId: PaletteId): void {
 }
 
 let reconnectTimer: number | undefined;
+let resyncBannerTimer: number | undefined;
 let connectPromise: Promise<void> | undefined;
 
 export const useGameStore = create<GameStore>((set, get) => {
@@ -240,17 +241,26 @@ export const useGameStore = create<GameStore>((set, get) => {
         handleFrame(ev);
       }
       set({ connState: 'resynced', resyncCount: events.length, reconnectAttempts: 0 });
+      if (resyncBannerTimer !== undefined) clearTimeout(resyncBannerTimer);
+      resyncBannerTimer = window.setTimeout(() => {
+        resyncBannerTimer = undefined;
+        if (get().connState === 'resynced') {
+          set({ connState: 'connected' });
+        }
+      }, 2_500);
       return;
     }
 
     const prev = get();
-    // Seq gap detection (§10 resync rule #3) -> request_snapshot
+    // Note: frame.seq intentionally skips values for server-only input.* and owner-only guess.*
+    // frames, so only request a snapshot if seq moves unexpectedly backwards.
     if (
       prev.room !== null &&
       frame.roomId === prev.room.roomId &&
       frame.type !== 'snapshot' &&
       frame.type !== 'room.created' &&
-      frame.seq > prev.lastSeq + 2
+      frame.seq > 0 &&
+      frame.seq < prev.lastSeq
     ) {
       sendRaw('request_snapshot', {});
     }

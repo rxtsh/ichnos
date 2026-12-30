@@ -34,7 +34,9 @@ interface SocketSession {
 export class WsGateway {
   private readonly wss: WebSocketServer;
   private readonly sessions = new Map<WebSocket, SocketSession>();
+  private readonly alive = new WeakMap<WebSocket, boolean>();
   private readonly ipLimiter = new SlidingWindowLimiter();
+  private readonly heartbeatTimer: NodeJS.Timeout;
 
   constructor(
     private readonly config: ServerConfig,
@@ -47,13 +49,33 @@ export class WsGateway {
       handleProtocols: (protocols) => (protocols.has(SUBPROTOCOL) ? SUBPROTOCOL : false),
     });
 
+    // Protocol-level WS ping every 15s keeps Fly.io proxy & NATs from dropping idle sockets.
+    this.heartbeatTimer = setInterval(() => {
+      for (const ws of this.sessions.keys()) {
+        if (ws.readyState !== 1) continue;
+        if (this.alive.get(ws) === false) {
+          ws.terminate();
+          continue;
+        }
+        this.alive.set(ws, false);
+        ws.ping();
+      }
+    }, 15_000);
+    this.heartbeatTimer.unref();
+
     this.wss.on('connection', (ws: WebSocket, req: IncomingMessage, playerId: string) => {
       const ip = req.socket.remoteAddress ?? 'unknown';
       const session: SocketSession = { playerId, ip, room: undefined };
       this.sessions.set(ws, session);
+      this.alive.set(ws, true);
       this.metrics.socketsConnected.set(this.sessions.size);
 
+      ws.on('pong', () => {
+        this.alive.set(ws, true);
+      });
+
       ws.on('message', (data) => {
+        this.alive.set(ws, true);
         const text =
           typeof data === 'string'
             ? data
@@ -304,6 +326,7 @@ export class WsGateway {
   }
 
   closeAll(): void {
+    clearInterval(this.heartbeatTimer);
     for (const ws of this.sessions.keys()) {
       ws.close(1001, 'server shutting down');
     }
