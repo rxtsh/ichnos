@@ -82,9 +82,9 @@ export function Keyboard({
                           color: 'var(--text-primary)',
                         }
                 }
-                className={`flex h-12 items-center justify-center rounded-lg border font-mono text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-1 disabled:opacity-40 sm:text-sm ${
+                className={`touch-key flex h-11 items-center justify-center rounded-lg border font-mono text-xs font-semibold transition-colors active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-1 disabled:opacity-40 sm:h-12 sm:text-sm ${
                   state === 'A' ? 'opacity-70' : 'hover:brightness-110'
-                } ${isAction ? 'min-w-[54px] px-2.5' : 'flex-1 min-w-0'}`}
+                } ${isAction ? 'min-w-[46px] px-1.5 sm:min-w-[54px] sm:px-2.5' : 'flex-1 min-w-0'}`}
               >
                 {key === 'BACK' ? '⌫' : key}
               </button>

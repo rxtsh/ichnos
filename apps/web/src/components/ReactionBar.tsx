@@ -37,7 +37,7 @@ export function ReactionBar() {
   return (
     <div
       aria-label="Quick emoji reactions"
-      className="surface-card mx-auto flex w-fit max-w-full flex-wrap items-center justify-center gap-1.5 rounded-2xl px-2.5 py-2"
+      className="surface-card mx-auto flex w-fit max-w-full flex-wrap items-center justify-center gap-1 rounded-2xl px-2 py-1.5 sm:gap-1.5 sm:px-2.5 sm:py-2"
     >
       {/* 6 default quick emojis */}
       {REACTION_EMOJIS.map((emoji) => (
@@ -48,7 +48,7 @@ export function ReactionBar() {
             sendReaction(emoji);
           }}
           aria-label={`React with ${emoji}`}
-          className="flex h-10 w-10 items-center justify-center rounded-xl border text-lg transition hover:-translate-y-0.5 hover:scale-110 active:scale-95 focus-visible:outline-2"
+          className="touch-key flex h-9 w-9 items-center justify-center rounded-xl border text-base transition active:scale-95 focus-visible:outline-2 sm:h-10 sm:w-10 sm:text-lg sm:hover:-translate-y-0.5 sm:hover:scale-110"
           style={{
             borderColor: 'var(--border-subtle)',
             backgroundColor: 'var(--bg-input)',
@@ -67,7 +67,7 @@ export function ReactionBar() {
               sendReaction(emoji);
             }}
             aria-label={`React with ${emoji}`}
-            className="flex h-10 w-10 items-center justify-center rounded-xl border text-lg transition hover:-translate-y-0.5 hover:scale-110 active:scale-95 focus-visible:outline-2"
+            className="touch-key flex h-9 w-9 items-center justify-center rounded-xl border text-base transition active:scale-95 focus-visible:outline-2 sm:h-10 sm:w-10 sm:text-lg sm:hover:-translate-y-0.5 sm:hover:scale-110"
             style={{
               borderColor: 'var(--accent-border)',
               backgroundColor: 'var(--accent-soft)',
@@ -148,7 +148,7 @@ export function ReactionBar() {
           }}
           aria-label="Add custom emoji reaction"
           title="Add your own quick emoji"
-          className="flex h-10 w-10 items-center justify-center rounded-xl border border-dashed text-lg font-bold transition hover:opacity-100 focus-visible:outline-2"
+          className="touch-key flex h-9 w-9 items-center justify-center rounded-xl border border-dashed text-base font-bold transition focus-visible:outline-2 sm:h-10 sm:w-10 sm:text-lg"
           style={{
             borderColor: 'var(--border-strong)',
             backgroundColor: 'var(--bg-input)',

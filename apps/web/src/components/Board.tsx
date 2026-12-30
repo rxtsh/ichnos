@@ -1,4 +1,3 @@
-import { motion, useReducedMotion } from 'motion/react';
 import type { GuessRow } from '@ichnos/protocol';
 import { getPalette, type PaletteId } from '../lib/colors.js';
 
@@ -11,11 +10,10 @@ interface BoardProps {
 
 export function Board({ rows, currentInput, pendingWord, paletteId }: BoardProps) {
   const palette = getPalette(paletteId);
-  const reduceMotion = useReducedMotion() === true;
 
   return (
     <div
-      className="surface-card grid grid-rows-6 gap-1.5 rounded-2xl p-3"
+      className="surface-card grid grid-rows-6 gap-1.5 rounded-2xl p-2.5 sm:p-3"
       role="grid"
       aria-label="Your board"
     >
@@ -23,6 +21,8 @@ export function Board({ rows, currentInput, pendingWord, paletteId }: BoardProps
         const committed = rows[rIdx];
         const isCurrent = committed === undefined && rIdx === rows.length;
         const word = committed?.word ?? (isCurrent ? (pendingWord ?? currentInput) : '');
+        const isWinningRow =
+          committed !== undefined && committed.pattern.every((tile) => tile === 'C');
 
         return (
           <div key={rIdx} role="row" className="grid grid-cols-5 gap-1.5">
@@ -30,6 +30,19 @@ export function Board({ rows, currentInput, pendingWord, paletteId }: BoardProps
               const ch = word[cIdx] ?? '';
               const tile = committed?.pattern[cIdx];
               const isPending = isCurrent && pendingWord !== null;
+              const isTyped = tile === undefined && ch.length > 0;
+
+              const animClass =
+                tile !== undefined
+                  ? isWinningRow
+                    ? 'tile-reveal-win'
+                    : 'tile-reveal'
+                  : isTyped && !isPending
+                    ? 'tile-pop'
+                    : '';
+
+              const flipDelayMs = cIdx * 95;
+              const bounceDelayMs = 5 * 95 + 220 + cIdx * 75;
 
               const inlineStyle =
                 tile !== undefined
@@ -37,7 +50,10 @@ export function Board({ rows, currentInput, pendingWord, paletteId }: BoardProps
                       backgroundColor: palette[tile].hex,
                       borderColor: palette[tile].hex,
                       color: '#ffffff',
-                      boxShadow: tile === 'C' ? '0 4px 16px -4px var(--accent-glow)' : undefined,
+                      boxShadow: tile === 'C' ? '0 4px 14px -4px var(--accent-glow)' : undefined,
+                      animationDelay: isWinningRow
+                        ? `${flipDelayMs}ms, ${bounceDelayMs}ms`
+                        : `${flipDelayMs}ms`,
                     }
                   : ch.length > 0
                     ? {
@@ -52,8 +68,8 @@ export function Board({ rows, currentInput, pendingWord, paletteId }: BoardProps
                       };
 
               return (
-                <motion.div
-                  key={`${rIdx}-${cIdx}-${tile ?? 'empty'}`}
+                <div
+                  key={`${rIdx}-${cIdx}-${tile ?? (ch.length > 0 ? ch : 'empty')}`}
                   role="gridcell"
                   aria-label={
                     ch.length > 0
@@ -62,20 +78,13 @@ export function Board({ rows, currentInput, pendingWord, paletteId }: BoardProps
                         : ch
                       : 'empty'
                   }
-                  initial={tile !== undefined && !reduceMotion ? { rotateX: 90 } : false}
-                  animate={tile !== undefined ? { rotateX: 0 } : undefined}
-                  transition={
-                    tile !== undefined && !reduceMotion
-                      ? { duration: 0.25, delay: cIdx * 0.25 }
-                      : { duration: 0 }
-                  }
                   style={inlineStyle}
-                  className={`relative flex h-13 w-13 items-center justify-center rounded-lg border-2 font-mono text-2xl font-bold uppercase select-none sm:h-14 sm:w-14 ${
+                  className={`relative flex h-12 w-12 items-center justify-center rounded-lg border-2 font-mono text-xl font-bold uppercase select-none sm:h-14 sm:w-14 sm:text-2xl ${animClass} ${
                     isPending ? 'opacity-75' : ''
                   }`}
                 >
                   {ch}
-                </motion.div>
+                </div>
               );
             })}
           </div>

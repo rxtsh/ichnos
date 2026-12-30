@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { getPalette } from '../lib/colors.js';
 import { navigate } from '../lib/router.js';
 import { useGameStore } from '../store/game-store.js';
@@ -12,23 +13,38 @@ export function Header() {
   const leaveRoom = useGameStore((s) => s.leaveRoom);
   const paletteId = useGameStore((s) => s.paletteId);
   const palette = getPalette(paletteId);
+  const reduceMotion = useReducedMotion() === true;
+
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const me = room?.players.find((p) => p.playerId === room.you.playerId);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [menuOpen]);
 
   return (
     <>
       <header
-        className="sticky top-0 z-30 flex items-center justify-between border-b px-3 py-2.5 backdrop-blur-md sm:px-5"
+        className="sticky top-0 z-30 flex items-center justify-between border-b px-3 py-2 sm:px-5 sm:py-2.5 sm:backdrop-blur-md"
         style={{
           borderColor: 'var(--border-subtle)',
-          backgroundColor: 'color-mix(in srgb, var(--bg-base) 76%, transparent)',
+          backgroundColor: 'var(--bg-base)',
         }}
       >
         <button
           type="button"
           onClick={() => {
+            setMenuOpen(false);
             navigate('/');
           }}
           className="group flex items-center gap-2 rounded-lg px-1 py-0.5 focus-visible:outline-2 focus-visible:outline-offset-2"
@@ -51,7 +67,8 @@ export function Header() {
           </span>
         </button>
 
-        <div className="flex items-center gap-1.5 text-xs sm:gap-2">
+        {/* Desktop controls (inline) */}
+        <div className="hidden items-center gap-2 text-xs sm:flex">
           {room !== null && (
             <div
               className="flex items-center gap-2 rounded-lg border px-2.5 py-1 font-mono"
@@ -76,7 +93,6 @@ export function Header() {
             </div>
           )}
 
-          {/* Dark / Light mode quick toggle */}
           <button
             type="button"
             onClick={toggleTheme}
@@ -92,7 +108,6 @@ export function Header() {
             {theme === 'dark' ? '☀' : '☾'}
           </button>
 
-          {/* Palette & appearance settings */}
           <button
             type="button"
             onClick={() => {
@@ -116,7 +131,7 @@ export function Header() {
                 style={{ backgroundColor: palette.P.hex }}
               />
             </span>
-            <span className="hidden sm:inline">Palette</span>
+            <span>Palette</span>
           </button>
 
           <button
@@ -153,7 +168,205 @@ export function Header() {
             </button>
           )}
         </div>
+
+        {/* Mobile single Options tab */}
+        <button
+          type="button"
+          onClick={() => {
+            setMenuOpen(true);
+          }}
+          aria-label="Open options"
+          aria-expanded={menuOpen}
+          className="touch-key flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold sm:hidden"
+          style={{
+            borderColor: 'var(--border-strong)',
+            backgroundColor: 'var(--bg-elevated)',
+            color: 'var(--text-primary)',
+          }}
+        >
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path
+              d="M2 4h12M2 8h12M2 12h12"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+            />
+          </svg>
+          <span>Options</span>
+        </button>
       </header>
+
+      {/* Mobile slide-over options drawer */}
+      <AnimatePresence>
+        {menuOpen && (
+          <motion.div
+            initial={reduceMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={reduceMotion ? undefined : { opacity: 0 }}
+            transition={reduceMotion ? { duration: 0 } : { duration: 0.15 }}
+            onClick={() => {
+              setMenuOpen(false);
+            }}
+            className="fixed inset-0 z-50 bg-black/55 sm:hidden"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Options menu"
+          >
+            <motion.aside
+              initial={reduceMotion ? false : { x: '100%' }}
+              animate={{ x: 0 }}
+              exit={reduceMotion ? undefined : { x: '100%' }}
+              transition={
+                reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 36 }
+              }
+              onClick={(e) => {
+                e.stopPropagation();
+              }}
+              className="absolute top-0 right-0 flex h-full w-68 max-w-[82vw] flex-col gap-3 border-l p-4 shadow-2xl"
+              style={{
+                backgroundColor: 'var(--bg-elevated)',
+                borderColor: 'var(--border-strong)',
+              }}
+            >
+              <div
+                className="flex items-center justify-between border-b pb-3"
+                style={{ borderColor: 'var(--border-subtle)' }}
+              >
+                <span
+                  className="font-mono text-xs font-bold tracking-wider uppercase"
+                  style={{ color: 'var(--text-muted)' }}
+                >
+                  Options
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                  }}
+                  aria-label="Close options"
+                  className="touch-key flex h-8 w-8 items-center justify-center rounded-lg border text-sm"
+                  style={{
+                    borderColor: 'var(--border-subtle)',
+                    backgroundColor: 'var(--bg-input)',
+                    color: 'var(--text-secondary)',
+                  }}
+                >
+                  ✕
+                </button>
+              </div>
+
+              {room !== null && (
+                <div
+                  className="flex items-center justify-between rounded-xl border px-3 py-2.5 font-mono text-xs"
+                  style={{
+                    borderColor: 'var(--border-subtle)',
+                    backgroundColor: 'var(--bg-input)',
+                  }}
+                >
+                  <div className="flex items-center gap-2">
+                    <span
+                      className="h-2 w-2 rounded-full"
+                      style={{ backgroundColor: 'var(--accent)' }}
+                      aria-hidden="true"
+                    />
+                    <span className="font-bold" style={{ color: 'var(--text-primary)' }}>
+                      Room {room.code}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2" style={{ color: 'var(--text-muted)' }}>
+                    {me?.pingMs !== undefined && <span>{me.pingMs}ms</span>}
+                    {room.you.rttCreditMs > 0 && (
+                      <span style={{ color: 'var(--accent)' }}>
+                        -{Math.round(room.you.rttCreditMs)}ms
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={toggleTheme}
+                className="touch-key flex w-full items-center justify-between rounded-xl border px-3.5 py-3 text-left text-sm font-medium"
+                style={{
+                  borderColor: 'var(--border-subtle)',
+                  backgroundColor: 'var(--bg-input)',
+                  color: 'var(--text-primary)',
+                }}
+              >
+                <span>Theme</span>
+                <span className="font-mono text-xs" style={{ color: 'var(--text-muted)' }}>
+                  {theme === 'dark' ? '☾ Dark' : '☀ Light'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  setSettingsOpen(true);
+                }}
+                className="touch-key flex w-full items-center justify-between rounded-xl border px-3.5 py-3 text-left text-sm font-medium"
+                style={{
+                  borderColor: 'var(--border-subtle)',
+                  backgroundColor: 'var(--bg-input)',
+                  color: 'var(--text-primary)',
+                }}
+              >
+                <span>Color Palette</span>
+                <span className="flex gap-1" aria-hidden="true">
+                  <span
+                    className="h-3.5 w-3.5 rounded-[3px]"
+                    style={{ backgroundColor: palette.C.hex }}
+                  />
+                  <span
+                    className="h-3.5 w-3.5 rounded-[3px]"
+                    style={{ backgroundColor: palette.P.hex }}
+                  />
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  setRulesOpen(true);
+                }}
+                className="touch-key flex w-full items-center justify-between rounded-xl border px-3.5 py-3 text-left text-sm font-medium"
+                style={{
+                  borderColor: 'var(--border-subtle)',
+                  backgroundColor: 'var(--bg-input)',
+                  color: 'var(--text-primary)',
+                }}
+              >
+                <span>Rules</span>
+                <span className="font-mono text-xs" style={{ color: 'var(--text-muted)' }}>
+                  →
+                </span>
+              </button>
+
+              {room !== null && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    leaveRoom();
+                    navigate('/');
+                  }}
+                  className="touch-key mt-auto w-full rounded-xl border px-3.5 py-3 text-center text-sm font-semibold"
+                  style={{
+                    borderColor: 'rgba(239, 68, 68, 0.45)',
+                    backgroundColor: 'rgba(239, 68, 68, 0.12)',
+                    color: '#f87171',
+                  }}
+                >
+                  Leave Room
+                </button>
+              )}
+            </motion.aside>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <SettingsModal
         open={settingsOpen}

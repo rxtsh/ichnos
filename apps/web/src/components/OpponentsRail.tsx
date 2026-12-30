@@ -56,7 +56,7 @@ export function OpponentsRail({ room, paletteId }: OpponentsRailProps) {
                   ? 'color-mix(in srgb, var(--accent) 12%, var(--bg-surface))'
                   : 'var(--bg-surface)',
               }}
-              className={`min-w-[104px] shrink-0 rounded-xl border p-2.5 backdrop-blur-md transition lg:min-w-0 ${
+              className={`min-w-[96px] shrink-0 rounded-xl border p-2 transition-colors sm:min-w-[104px] sm:p-2.5 sm:backdrop-blur-md lg:min-w-0 ${
                 isAbandoned ? 'opacity-45' : ''
               }`}
             >

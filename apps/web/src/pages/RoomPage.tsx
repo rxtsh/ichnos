@@ -193,7 +193,7 @@ export function RoomPage({ code }: { readonly code: string }) {
       : 0;
 
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-2 py-3 sm:px-4">
+    <main className="mx-auto flex w-full max-w-6xl flex-col gap-2 px-2 py-2 sm:gap-3 sm:px-4 sm:py-3">
       {/* Screen-reader ARIA live region announcing OWN results only (§12) */}
       <div className="sr-only" aria-live="polite" aria-atomic="true">
         {announcement}
@@ -335,7 +335,7 @@ export function RoomPage({ code }: { readonly code: string }) {
       {room.phase === 'SERIES_COMPLETE' && <SeriesCompleteView room={room} />}
 
       {/* Separate quick emoji reaction bar (6 defaults + custom + button) */}
-      <div className="mt-2 pb-16">
+      <div className="mt-1 pb-14 sm:mt-2 sm:pb-16">
         <ReactionBar />
       </div>
 
