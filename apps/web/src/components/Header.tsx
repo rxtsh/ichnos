@@ -45,7 +45,7 @@ export function Header() {
             className="font-mono-wordmark text-lg font-bold tracking-tight transition-colors"
             style={{ color: 'var(--text-primary)' }}
           >
-            ichnos
+            Ichnos
           </span>
         </button>
 

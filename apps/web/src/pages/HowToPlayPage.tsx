@@ -16,7 +16,7 @@ export function HowToPlayPage() {
           className="font-mono-wordmark text-3xl font-bold"
           style={{ color: 'var(--text-primary)' }}
         >
-          How to play ichnos
+          How to play Ichnos
         </h1>
         <button
           type="button"
@@ -35,7 +35,7 @@ export function HowToPlayPage() {
       </div>
 
       <p>
-        <strong style={{ color: 'var(--text-primary)' }}>ichnos</strong> (Greek <em>ἴχνος</em>,
+        <strong style={{ color: 'var(--text-primary)' }}>Ichnos</strong> (Greek <em>ἴχνος</em>,
         “trace, track”) is a real-time multiplayer word race. Every player in the room races against
         the <strong style={{ color: 'var(--text-primary)' }}>same hidden 5-letter word</strong> and
         the <strong style={{ color: 'var(--text-primary)' }}>same clock</strong>.

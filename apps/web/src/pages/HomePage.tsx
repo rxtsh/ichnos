@@ -1,4 +1,4 @@
-import { useEffect, useState, type SubmitEvent } from 'react';
+import { useEffect, useRef, useState, type SubmitEvent } from 'react';
 import { AvatarPicker } from '../components/AvatarPicker.js';
 import { HeroPreview } from '../components/HeroPreview.js';
 import { navigate } from '../lib/router.js';
@@ -20,10 +20,14 @@ export function HomePage() {
   const createRoom = useGameStore((s) => s.createRoom);
   const joinRoom = useGameStore((s) => s.joinRoom);
 
+  const prevRoomRef = useRef(room);
+
   useEffect(() => {
-    if (room !== null) {
+    // Redirect only when a room is newly created/joined — not when returning home via the logo.
+    if (prevRoomRef.current === null && room !== null) {
       navigate(`/r/${room.code}`);
     }
+    prevRoomRef.current = room;
   }, [room]);
 
   const onCreate = (e: SubmitEvent<HTMLFormElement>) => {
@@ -69,7 +73,7 @@ export function HomePage() {
           className="font-mono-wordmark text-5xl font-bold tracking-tight sm:text-6xl"
           style={{ color: 'var(--text-primary)' }}
         >
-          ichnos
+          Ichnos
         </h1>
 
         <p
@@ -86,6 +90,23 @@ export function HomePage() {
 
         {/* Action card */}
         <div className="surface-card relative z-20 mt-6 w-full max-w-md rounded-2xl p-5">
+          {room !== null && (
+            <button
+              type="button"
+              onClick={() => {
+                navigate(`/r/${room.code}`);
+              }}
+              className="mb-3 flex w-full items-center justify-between rounded-xl border px-3.5 py-2 text-xs font-semibold transition hover:opacity-90"
+              style={{
+                borderColor: 'var(--accent-border)',
+                backgroundColor: 'var(--accent-soft)',
+                color: 'var(--accent)',
+              }}
+            >
+              <span>Active room: {room.code}</span>
+              <span>Return →</span>
+            </button>
+          )}
           {toast !== null && (
             <div
               role="alert"

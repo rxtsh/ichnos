@@ -56,7 +56,7 @@ function renderOgSvg(code: string): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
   <rect width="1200" height="630" fill="#09090b"/>
   <rect x="48" y="48" width="1104" height="534" rx="24" fill="#18181b" stroke="#27272a" stroke-width="2"/>
-  <text x="600" y="210" font-family="ui-monospace, monospace" font-size="64" font-weight="700" fill="#f4f4f5" text-anchor="middle">ichnos</text>
+  <text x="600" y="210" font-family="ui-monospace, monospace" font-size="64" font-weight="700" fill="#f4f4f5" text-anchor="middle">Ichnos</text>
   <text x="600" y="268" font-family="ui-sans-serif, system-ui, sans-serif" font-size="28" fill="#a1a1aa" text-anchor="middle">Follow the traces. Find the word.</text>
   <text x="600" y="390" font-family="ui-monospace, monospace" font-size="96" font-weight="700" letter-spacing="18" fill="#0d9488" text-anchor="middle">${safe}</text>
   <rect x="420" y="455" width="56" height="56" rx="8" fill="#0d9488"/>
@@ -198,7 +198,7 @@ export function createIchnosServer(overrides: Partial<ServerConfig> = {}): Ichno
       if (indexHtml === undefined) return reply.code(404).send('Not built');
       const code = escapeHtml(req.params.code.toUpperCase());
       const metaTags = [
-        `<meta property="og:title" content="ichnos — room ${code}" />`,
+        `<meta property="og:title" content="Ichnos — room ${code}" />`,
         `<meta property="og:description" content="Follow the traces. Find the word. Join room ${code}." />`,
         `<meta property="og:image" content="/og/${code}.svg" />`,
       ].join('\n    ');
