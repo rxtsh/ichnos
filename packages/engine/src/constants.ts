@@ -13,10 +13,11 @@ export const ROUND_HARD_CAP_MS = ROUND_HARD_CAP_S * 1_000;
 export const DEFAULT_ROUNDS = 3;
 export const DEFAULT_REVEAL_DELAY_MS = 4_000;
 export const DEFAULT_SUDDEN_DEATH_S = 120;
-export const SPECTATOR_EXTRA_DELAY_MS = 10_000;
+export const SPECTATOR_EXTRA_DELAY_MS = 0;
 
 export const PRESENCE_GRACE_MS = 60_000;
-export const EMPTY_ROOM_TTL_MS = 10 * 60_000;
+export const EMPTY_ROOM_TTL_MS = 5 * 60_000;
+export const ROOM_INACTIVITY_TTL_MS = 5 * 60_000;
 
 export const TIE_BUCKET_MS = 100;
 export const RTT_CREDIT_CAP_MS = 150;

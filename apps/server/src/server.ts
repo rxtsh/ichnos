@@ -52,7 +52,7 @@ function escapeHtml(text: string): string {
 }
 
 function renderOgSvg(code: string): string {
-  const safe = escapeHtml(code.toUpperCase().slice(0, 6));
+  const safe = escapeHtml(code.toUpperCase().slice(0, 5));
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
   <rect width="1200" height="630" fill="#09090b"/>
   <rect x="48" y="48" width="1104" height="534" rx="24" fill="#18181b" stroke="#27272a" stroke-width="2"/>
@@ -123,6 +123,18 @@ export function createIchnosServer(overrides: Partial<ServerConfig> = {}): Ichno
   app.get<{ Params: { code: string } }>('/og/:code.svg', (req, reply) => {
     reply.header('content-type', 'image/svg+xml; charset=utf-8');
     return renderOgSvg(req.params.code);
+  });
+
+  app.get<{ Params: { code: string } }>('/api/rooms/:code/history', (req, reply) => {
+    const code = req.params.code.toUpperCase();
+    const room = roomManager.getByCode(code);
+    const stored = eventLog.getRoomByCode(code);
+    const roomId = room?.roomId ?? stored?.roomId;
+    if (roomId === undefined) {
+      return reply.code(404).send({ error: 'room_not_found' });
+    }
+    const matches = eventLog.getMatchHistory(roomId);
+    return { roomId, code, matches };
   });
 
   app.get<{ Params: { code: string } }>('/api/rooms/:code/replay', (req, reply) => {

@@ -193,10 +193,11 @@ export class WsGateway {
           room.roomId,
           session.playerId,
         );
-        const snapshot = projectStateFor(room.state, {
-          playerId: session.playerId,
-          role: 'player',
-        });
+        const snapshot = projectStateFor(
+          room.state,
+          { playerId: session.playerId, role: 'player' },
+          { inactivityExpiresAt: room.inactivityExpiresAt },
+        );
         ws.send(
           JSON.stringify({
             v: PROTOCOL_VERSION,
@@ -233,6 +234,8 @@ export class WsGateway {
         session.room = room;
         void room.enqueue(() => {
           room.attachSocket(session.playerId, ws);
+          const now = Date.now();
+          room.touchActivity(now);
           const existing = room.state.players[session.playerId];
           if (existing === undefined) {
             room.applyEngineEvent(
@@ -241,14 +244,17 @@ export class WsGateway {
                 playerId: session.playerId,
                 name: cmd.payload.name,
                 ...(cmd.payload.avatar !== undefined ? { avatar: cmd.payload.avatar } : {}),
+                ...(cmd.payload.asSpectator !== undefined
+                  ? { asSpectator: cmd.payload.asSpectator }
+                  : {}),
               },
-              { now: Date.now() },
+              { now },
               session.playerId,
             );
           } else if (existing.presence !== 'connected') {
             room.applyEngineEvent(
               { type: 'player.reconnected', playerId: session.playerId },
-              { now: Date.now() },
+              { now },
             );
           }
           const resumeToken = signResumeToken(
@@ -257,7 +263,11 @@ export class WsGateway {
             session.playerId,
           );
           const role = room.state.players[session.playerId]?.role ?? 'spectator';
-          const snapshot = projectStateFor(room.state, { playerId: session.playerId, role });
+          const snapshot = projectStateFor(
+            room.state,
+            { playerId: session.playerId, role },
+            { inactivityExpiresAt: room.inactivityExpiresAt },
+          );
           ws.send(
             JSON.stringify({
               v: PROTOCOL_VERSION,

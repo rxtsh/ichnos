@@ -51,13 +51,10 @@ describe('gateway, rooms, idempotency & resync', () => {
       row: 0,
       pattern: ['A', 'P', 'C', 'A', 'A'] as const,
     };
-    // Spectator blocked without allowSpectatorPatternReveal
-    expect(projectFor(reveal, { playerId: 'p3', role: 'spectator' }, state, 3)).toBeNull();
-    expect(
-      projectFor(reveal, { playerId: 'p3', role: 'spectator' }, state, 3, {
-        allowSpectatorPatternReveal: true,
-      }),
-    ).not.toBeNull();
+    // Spectators now receive revealed patterns at the same delay as players (never letters).
+    const specFrame = projectFor(reveal, { playerId: 'p3', role: 'spectator' }, state, 3);
+    expect(specFrame).not.toBeNull();
+    expect(JSON.stringify(specFrame)).not.toContain('CRANE');
   });
 
   it('completes two-client lobby handshake with signed cookie, summary endpoint, and cmdId dedupe (E5)', async () => {
@@ -81,7 +78,7 @@ describe('gateway, rooms, idempotency & resync', () => {
         code: string;
         resumeToken: string;
       };
-      expect(code).toMatch(/^[0-9A-HJKMNP-TV-Z]{6}$/);
+      expect(code).toMatch(/^\d{5}$/);
 
       // Summary HTTP endpoint reflects room
       const summaryRes = await srv.app.inject({

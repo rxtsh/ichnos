@@ -8,13 +8,13 @@ export type Route =
 
 export function parseRoute(pathname: string): Route {
   if (pathname === '/how-to-play') return { name: 'how-to-play' };
-  const replayMatch = /^\/r\/([A-Za-z0-9]{6})\/replay\/?$/.exec(pathname);
+  const replayMatch = /^\/r\/(\d{5})\/replay\/?$/.exec(pathname);
   if (replayMatch?.[1] !== undefined) {
-    return { name: 'replay', code: replayMatch[1].toUpperCase() };
+    return { name: 'replay', code: replayMatch[1] };
   }
-  const roomMatch = /^\/r\/([A-Za-z0-9]{6})\/?$/.exec(pathname);
+  const roomMatch = /^\/r\/(\d{5})\/?$/.exec(pathname);
   if (roomMatch?.[1] !== undefined) {
-    return { name: 'room', code: roomMatch[1].toUpperCase() };
+    return { name: 'room', code: roomMatch[1] };
   }
   return { name: 'home' };
 }

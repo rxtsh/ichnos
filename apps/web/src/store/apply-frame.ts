@@ -46,22 +46,58 @@ function asStr(value: unknown, fallback = ''): string {
   return typeof value === 'string' ? value : fallback;
 }
 
+function buildJoinMessages(room: ProjectedRoomState): ChatMessagePayload[] {
+  return [...room.players]
+    .sort((a, b) => a.joinedAt - b.joinedAt)
+    .map((pl) => ({
+      playerId: pl.playerId,
+      name: pl.name,
+      ...(pl.avatar !== undefined ? { avatar: pl.avatar } : {}),
+      text: pl.role === 'spectator' ? 'joined as spectator' : 'joined the room',
+      sentAt: pl.joinedAt,
+      system: true,
+    }));
+}
+
 export function applyServerFrame(prev: FrameStatePatch, frame: ServerEnvelope): FrameStatePatch {
   const p = frame.payload as Record<string, unknown>;
 
   if (frame.type === 'room.created') {
     const snap = p['snapshot'] as ProjectedRoomState;
     const token = typeof p['resumeToken'] === 'string' ? p['resumeToken'] : null;
-    return { ...prev, room: { ...snap, seq: frame.seq }, resumeToken: token, toast: null };
+    const nextRoom = { ...snap, seq: frame.seq };
+    return {
+      ...prev,
+      room: nextRoom,
+      chat: prev.chat.length === 0 ? buildJoinMessages(nextRoom) : prev.chat,
+      resumeToken: token,
+      toast: null,
+    };
   }
 
   if (frame.type === 'snapshot') {
     const snap = frame.payload as ProjectedRoomState & { resumeToken?: string };
     const { resumeToken, ...clean } = snap;
+    const nextRoom = { ...clean, seq: frame.seq };
     return {
       ...prev,
-      room: { ...clean, seq: frame.seq },
+      room: nextRoom,
+      chat: prev.chat.length === 0 ? buildJoinMessages(nextRoom) : prev.chat,
       ...(resumeToken !== undefined ? { resumeToken } : {}),
+    };
+  }
+
+  if (frame.type === 'room.closed') {
+    const reason =
+      typeof p['reason'] === 'string' ? p['reason'] : 'Room closed after 5 minutes of inactivity.';
+    return {
+      ...prev,
+      room: null,
+      resumeToken: null,
+      currentInput: '',
+      pendingGuess: null,
+      toast: reason,
+      announcement: reason,
     };
   }
 
@@ -90,14 +126,41 @@ export function applyServerFrame(prev: FrameStatePatch, frame: ServerEnvelope): 
   if (room === null) return prev;
 
   switch (frame.type) {
+    case 'room.activity': {
+      const expiresAt =
+        typeof p['inactivityExpiresAt'] === 'number'
+          ? p['inactivityExpiresAt']
+          : room.inactivityExpiresAt;
+      return {
+        ...prev,
+        room: {
+          ...room,
+          seq: frame.seq,
+          ...(expiresAt !== undefined ? { inactivityExpiresAt: expiresAt } : {}),
+        },
+      };
+    }
+
     case 'player.joined': {
       const playerId = asStr(p['playerId']);
       if (room.players.some((pl) => pl.playerId === playerId)) {
         return { ...prev, room: { ...room, seq: frame.seq } };
       }
       const avatar = typeof p['avatar'] === 'string' ? p['avatar'] : undefined;
+      const name = asStr(p['name'], 'Player');
+      const role = (p['role'] as Role | undefined) ?? 'spectator';
+      const joinedAt = Number(p['joinedAt'] ?? Date.now());
+      const joinNotice: ChatMessagePayload = {
+        playerId,
+        name,
+        ...(avatar !== undefined ? { avatar } : {}),
+        text: role === 'spectator' ? 'joined as spectator' : 'joined the room',
+        sentAt: joinedAt,
+        system: true,
+      };
       return {
         ...prev,
+        chat: [...prev.chat.slice(-99), joinNotice],
         room: {
           ...room,
           seq: frame.seq,
@@ -105,11 +168,11 @@ export function applyServerFrame(prev: FrameStatePatch, frame: ServerEnvelope): 
             ...room.players,
             {
               playerId,
-              name: asStr(p['name'], 'Player'),
+              name,
               ...(avatar !== undefined ? { avatar } : {}),
               presence: 'connected',
-              role: (p['role'] as Role | undefined) ?? 'spectator',
-              joinedAt: Number(p['joinedAt'] ?? Date.now()),
+              role,
+              joinedAt,
             },
           ],
         },

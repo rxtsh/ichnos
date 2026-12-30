@@ -1,6 +1,6 @@
 import type { Logger } from 'pino';
 import {
-  SPECTATOR_EXTRA_DELAY_MS,
+  ROOM_INACTIVITY_TTL_MS,
   reduce,
   type Ctx,
   type DomainEvent,
@@ -9,7 +9,12 @@ import {
   type RoomState,
   type TimerKind,
 } from '@ichnos/engine';
-import type { ErrorCode, ReactionEmoji, ServerEnvelope } from '@ichnos/protocol';
+import type {
+  ErrorCode,
+  MatchHistoryStanding,
+  ReactionEmoji,
+  ServerEnvelope,
+} from '@ichnos/protocol';
 import {
   DICT_VERSION,
   PING_INTERVAL_MS,
@@ -62,8 +67,6 @@ export class RoomActor {
   private readonly sockets = new Map<PlayerId, ClientSocket>();
   private readonly rttTrackers = new Map<PlayerId, RttTrackerState>();
   private readonly dedupe = new Map<PlayerId, DedupeEntry[]>();
-  private readonly spectatorRevealed = new Map<string, number>();
-  private readonly spectatorTimers: NodeJS.Timeout[] = [];
   private readonly reactionBuckets = new Map<
     string,
     { playerId: PlayerId; emoji: ReactionEmoji; count: number; targetPlayerId?: PlayerId }
@@ -75,12 +78,14 @@ export class RoomActor {
   private readonly createdAt: number;
   private queue: Promise<void> = Promise.resolve();
   private emptySince: number | undefined;
+  lastActivityAt: number;
   private readonly onEmpty: (roomId: string) => void;
   private lastEventLogSeq = 0;
 
   constructor(private readonly opts: RoomActorOptions) {
     this.state = opts.initialState;
     this.createdAt = opts.createdAt;
+    this.lastActivityAt = opts.createdAt;
     this.onEmpty = opts.onEmpty;
     this.scheduler = new RoomScheduler((kind, payload, scheduledAt) => {
       void this.enqueue(() => {
@@ -104,6 +109,25 @@ export class RoomActor {
 
   get emptyDurationMs(): number | undefined {
     return this.emptySince === undefined ? undefined : Date.now() - this.emptySince;
+  }
+
+  get inactivityExpiresAt(): number {
+    return this.lastActivityAt + ROOM_INACTIVITY_TTL_MS;
+  }
+
+  touchActivity(now: number = Date.now(), broadcast = true): void {
+    this.lastActivityAt = now;
+    if (!broadcast) return;
+    const frame: ServerEnvelope = {
+      v: 1,
+      seq: this.state.seq,
+      roomId: this.roomId,
+      type: 'room.activity',
+      payload: { inactivityExpiresAt: this.inactivityExpiresAt },
+    };
+    for (const socket of this.sockets.values()) {
+      this.sendRaw(socket, frame, 'control');
+    }
   }
 
   getSecretForTest(roundIndex: number): RoundSecret | undefined {
@@ -231,7 +255,7 @@ export class RoomActor {
       {
         pingByPlayer: this.getPingMap(),
         rttCreditMs: this.getRttCreditMs(playerId),
-        spectatorRevealed: this.spectatorRevealed,
+        inactivityExpiresAt: this.inactivityExpiresAt,
       },
     );
     this.sendRaw(
@@ -283,7 +307,6 @@ export class RoomActor {
           { playerId, role },
           this.state,
           entry.seq,
-          { allowSpectatorPatternReveal: this.isSpectatorRevealDue(env.data as EmittedEvent) },
         );
         if (frame !== null) projected.push(frame);
       } else if (env.kind === 'chat' && env.data !== undefined) {
@@ -308,13 +331,6 @@ export class RoomActor {
       },
       'control',
     );
-  }
-
-  private isSpectatorRevealDue(event: EmittedEvent): boolean {
-    if (event.type !== 'pattern.revealed') return false;
-    const key = `${event.roundIndex}:${event.playerId}`;
-    const count = this.spectatorRevealed.get(key) ?? 0;
-    return event.row < count;
   }
 
   sendError(
@@ -353,6 +369,7 @@ export class RoomActor {
     }
 
     const now = Date.now();
+    this.touchActivity(now);
     switch (type) {
       case 'guess.submit': {
         const started = performance.now();
@@ -677,25 +694,25 @@ export class RoomActor {
           });
         } else if (emitted.type === 'series.restarted') {
           this.secrets.clear();
-          this.spectatorRevealed.clear();
         }
         continue;
       }
 
       if (emitted.type === 'series.restarted') {
         this.secrets.clear();
-        this.spectatorRevealed.clear();
         this.scheduler.cancelAll();
-        for (const t of this.spectatorTimers) clearTimeout(t);
-        this.spectatorTimers.length = 0;
       }
 
       const seq = this.nextSeq();
       this.appendLog(seq, emitted.type, { kind: 'emitted', data: emitted }, ctx.now);
       this.state = { ...this.state, seq };
 
-      if (emitted.type === 'pattern.revealed') {
-        this.scheduleSpectatorReveal(emitted, seq);
+      if (emitted.type === 'round.started') {
+        this.touchActivity(ctx.now, false);
+      }
+
+      if (emitted.type === 'series.completed') {
+        this.recordSeriesHistory(emitted, ctx.now);
       }
 
       // Fan out STRICTLY through projectFor().
@@ -726,31 +743,49 @@ export class RoomActor {
     return ownerFrames;
   }
 
-  private scheduleSpectatorReveal(
-    event: Extract<EmittedEvent, { type: 'pattern.revealed' }>,
-    seq: number,
+  private recordSeriesHistory(
+    event: Extract<EmittedEvent, { type: 'series.completed' }>,
+    completedAt: number,
   ): void {
-    const timer = setTimeout(() => {
-      void this.enqueue(() => {
-        const key = `${event.roundIndex}:${event.playerId}`;
-        this.spectatorRevealed.set(
-          key,
-          Math.max(this.spectatorRevealed.get(key) ?? 0, event.row + 1),
-        );
-        for (const [pid, socket] of this.sockets) {
-          const role = this.state.players[pid]?.role ?? 'spectator';
-          if (role !== 'spectator') continue;
-          const frame = projectFor(event, { playerId: pid, role }, this.state, seq, {
-            allowSpectatorPatternReveal: true,
-          });
-          if (frame !== null) {
-            this.sendRaw(socket, frame, 'control');
-          }
+    const series = this.state.series;
+    if (series === undefined) return;
+    const roundCount = series.rounds.length;
+    const standings: MatchHistoryStanding[] = event.finalStandings.map((s) => {
+      const info = this.state.players[s.playerId];
+      let wordsSolved = 0;
+      let solvedTimeSum = 0;
+      let totalGuesses = 0;
+      for (const r of series.rounds) {
+        const pr = r.players[s.playerId];
+        if (pr === undefined) continue;
+        totalGuesses += pr.rows.length;
+        if (pr.status === 'solved') {
+          wordsSolved += 1;
+          solvedTimeSum += pr.rows[pr.rows.length - 1]?.solveMs ?? 0;
         }
-      });
-    }, SPECTATOR_EXTRA_DELAY_MS);
-    timer.unref();
-    this.spectatorTimers.push(timer);
+      }
+      return {
+        playerId: s.playerId,
+        name: info?.name ?? s.playerId.slice(0, 6),
+        avatar: info?.avatar ?? '🐺',
+        rank: s.rank,
+        totalPoints: s.totalPoints,
+        wordsSolved,
+        roundCount,
+        totalSolveMs: s.totalSolveMs,
+        avgSolveMs: wordsSolved > 0 ? solvedTimeSum / wordsSolved : null,
+        avgGuesses: roundCount > 0 ? totalGuesses / roundCount : 0,
+        totalGuesses,
+      };
+    });
+    this.opts.eventLog.recordMatchHistory({
+      roomId: this.roomId,
+      code: this.code,
+      completedAt,
+      roundCount,
+      words: event.words,
+      standings,
+    });
   }
 
   private nextSeq(): number {
@@ -794,11 +829,22 @@ export class RoomActor {
     }
   }
 
+  broadcastClosed(reason: string): void {
+    const frame: ServerEnvelope = {
+      v: 1,
+      seq: this.state.seq,
+      roomId: this.roomId,
+      type: 'room.closed',
+      payload: { reason },
+    };
+    for (const socket of this.sockets.values()) {
+      this.sendRaw(socket, frame, 'control');
+    }
+  }
+
   destroy(): void {
     this.scheduler.cancelAll();
     if (this.pingTimer !== undefined) clearInterval(this.pingTimer);
     if (this.reactionFlushTimer !== undefined) clearTimeout(this.reactionFlushTimer);
-    for (const t of this.spectatorTimers) clearTimeout(t);
-    this.spectatorTimers.length = 0;
   }
 }

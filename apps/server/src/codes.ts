@@ -1,16 +1,11 @@
-import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { CROCKFORD_ALPHABET } from '@ichnos/protocol';
+import { createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
+import { ROOM_CODE_LENGTH } from '@ichnos/protocol';
 
 export const SESSION_COOKIE_NAME = 'ichnos_sid';
 
 export function generateRoomCode(): string {
-  const bytes = randomBytes(6);
-  let code = '';
-  for (let i = 0; i < 6; i++) {
-    const b = bytes[i] ?? 0;
-    code += CROCKFORD_ALPHABET[b % CROCKFORD_ALPHABET.length] ?? '0';
-  }
-  return code;
+  const max = 10 ** ROOM_CODE_LENGTH;
+  return randomInt(0, max).toString().padStart(ROOM_CODE_LENGTH, '0');
 }
 
 export function generateId(): string {

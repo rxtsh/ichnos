@@ -50,7 +50,7 @@ interface GameStore {
 
   connect: () => Promise<void>;
   createRoom: (name: string, avatar?: string) => Promise<void>;
-  joinRoom: (code: string, name: string, avatar?: string) => Promise<void>;
+  joinRoom: (code: string, name: string, avatar?: string, asSpectator?: boolean) => Promise<void>;
   leaveRoom: () => void;
   updateSettings: (partial: Partial<WireSettings>) => void;
   startSeries: () => void;
@@ -286,7 +286,9 @@ export const useGameStore = create<GameStore>((set, get) => {
     const chatAdded = frame.type === 'chat.message' && next.chat.length > prev.chat.length;
     const latestChat = chatAdded ? next.chat[next.chat.length - 1] : undefined;
     const isForeignChat =
-      latestChat !== undefined && latestChat.playerId !== next.room?.you.playerId;
+      latestChat !== undefined &&
+      latestChat.system !== true &&
+      latestChat.playerId !== next.room?.you.playerId;
 
     set({
       ...next,
@@ -307,8 +309,8 @@ export const useGameStore = create<GameStore>((set, get) => {
       scheduleReconnect(ms);
     }
 
-    if (frame.type === 'player.kicked' && next.room === null) {
-      set({ desiredRoomCode: null, lastSeq: 0 });
+    if ((frame.type === 'player.kicked' || frame.type === 'room.closed') && next.room === null) {
+      set({ desiredRoomCode: null, lastSeq: 0, chat: [], reactions: [] });
       navigate('/');
     }
 
@@ -403,16 +405,27 @@ export const useGameStore = create<GameStore>((set, get) => {
       sendRaw('room.create', { name, avatar: chosenAvatar });
     },
 
-    joinRoom: async (code: string, name: string, avatar?: string) => {
-      const upper = code.toUpperCase();
+    joinRoom: async (code: string, name: string, avatar?: string, asSpectator = false) => {
+      const upper = code.trim();
       const chosenAvatar = avatar ?? get().avatar;
-      set({ desiredRoomCode: upper, desiredName: name, toast: null });
+      set({
+        desiredRoomCode: upper,
+        desiredName: name,
+        chat: [],
+        reactions: [],
+        toast: null,
+      });
       await get().connect();
       const saved = loadSession(upper);
       if (saved !== undefined && get().room?.code !== upper) {
         set({ resumeToken: saved.resumeToken });
       }
-      sendRaw('room.join', { code: upper, name, avatar: chosenAvatar });
+      sendRaw('room.join', {
+        code: upper,
+        name,
+        avatar: chosenAvatar,
+        ...(asSpectator ? { asSpectator: true } : {}),
+      });
     },
 
     leaveRoom: () => {

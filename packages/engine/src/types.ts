@@ -145,6 +145,7 @@ export type InboundEvent =
       readonly playerId: PlayerId;
       readonly name: string;
       readonly avatar?: string;
+      readonly asSpectator?: boolean;
     }
   | { readonly type: 'player.leave'; readonly playerId: PlayerId }
   | { readonly type: 'player.disconnected'; readonly playerId: PlayerId }

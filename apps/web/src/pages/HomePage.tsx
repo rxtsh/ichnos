@@ -34,9 +34,15 @@ export function HomePage() {
 
   const onJoin = (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const cleanCode = code.trim().toUpperCase();
-    if (cleanCode.length !== 6) return;
-    void joinRoom(cleanCode, name.trim() || 'Player', avatar);
+    const cleanCode = code.trim();
+    if (!/^\d{5}$/.test(cleanCode)) return;
+    void joinRoom(cleanCode, name.trim() || 'Player', avatar, false);
+  };
+
+  const onSpectate = () => {
+    const cleanCode = code.trim();
+    if (!/^\d{5}$/.test(cleanCode)) return;
+    void joinRoom(cleanCode, name.trim() || 'Player', avatar, true);
   };
 
   return (
@@ -137,35 +143,52 @@ export function HomePage() {
             <div className="h-px flex-1" style={{ backgroundColor: 'var(--border-subtle)' }} />
           </div>
 
-          <form onSubmit={onJoin} className="flex gap-2">
+          <form onSubmit={onJoin} className="flex flex-col gap-2">
             <input
               type="text"
+              inputMode="numeric"
+              pattern="[0-9]{5}"
               value={code}
-              maxLength={6}
+              maxLength={5}
               onChange={(e) => {
-                setCode(e.target.value.toUpperCase());
+                setCode(e.target.value.replace(/\D/g, '').slice(0, 5));
               }}
-              placeholder="ROOM CODE"
-              aria-label="6-character room code"
-              className="min-w-0 flex-1 rounded-lg border px-3 py-2.5 font-mono text-sm tracking-[0.2em] uppercase transition focus:outline-none"
+              placeholder="5-DIGIT CODE"
+              aria-label="5-digit room code"
+              className="w-full rounded-lg border px-3 py-2.5 text-center font-mono text-sm tracking-[0.25em] transition focus:outline-none"
               style={{
                 borderColor: 'var(--border-strong)',
                 backgroundColor: 'var(--bg-input)',
                 color: 'var(--text-primary)',
               }}
             />
-            <button
-              type="submit"
-              disabled={code.trim().length !== 6}
-              className="rounded-xl border px-5 py-2.5 text-sm font-semibold transition hover:opacity-90 focus-visible:outline-2 disabled:opacity-40"
-              style={{
-                borderColor: 'var(--border-strong)',
-                backgroundColor: 'var(--bg-input)',
-                color: 'var(--text-primary)',
-              }}
-            >
-              Join
-            </button>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="submit"
+                disabled={code.length !== 5}
+                className="rounded-xl border px-4 py-2.5 text-sm font-semibold transition hover:opacity-90 focus-visible:outline-2 disabled:opacity-40"
+                style={{
+                  borderColor: 'var(--border-strong)',
+                  backgroundColor: 'var(--bg-input)',
+                  color: 'var(--text-primary)',
+                }}
+              >
+                Join
+              </button>
+              <button
+                type="button"
+                disabled={code.length !== 5}
+                onClick={onSpectate}
+                className="rounded-xl border px-4 py-2.5 text-sm font-semibold transition hover:opacity-90 focus-visible:outline-2 disabled:opacity-40"
+                style={{
+                  borderColor: 'var(--accent-border)',
+                  backgroundColor: 'var(--accent-soft)',
+                  color: 'var(--accent)',
+                }}
+              >
+                Spectate
+              </button>
+            </div>
           </form>
         </div>
 

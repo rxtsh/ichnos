@@ -67,6 +67,7 @@ export interface ProjectedRoomState {
   };
   readonly readyEndsAt?: number;
   readonly kickVotes?: Readonly<Record<PlayerId, readonly PlayerId[]>>;
+  readonly inactivityExpiresAt?: number;
   readonly seq: number;
 }
 
@@ -84,6 +85,7 @@ export interface ChatMessagePayload {
   readonly avatar?: string;
   readonly text: string;
   readonly sentAt: number;
+  readonly system?: boolean;
 }
 
 export interface ReactionBurstPayload {
@@ -104,4 +106,28 @@ export interface RoomSummaryResponse {
   readonly phase: Phase;
   readonly playerCount: number;
   readonly maxPlayers: number;
+}
+
+export interface MatchHistoryStanding {
+  readonly playerId: PlayerId;
+  readonly name: string;
+  readonly avatar: string;
+  readonly rank: number;
+  readonly totalPoints: number;
+  readonly wordsSolved: number;
+  readonly roundCount: number;
+  readonly totalSolveMs: number;
+  readonly avgSolveMs: number | null;
+  readonly avgGuesses: number;
+  readonly totalGuesses: number;
+}
+
+export interface MatchHistoryEntry {
+  readonly id: number;
+  readonly roomId: string;
+  readonly code: string;
+  readonly completedAt: number;
+  readonly roundCount: number;
+  readonly words: readonly string[];
+  readonly standings: readonly MatchHistoryStanding[];
 }

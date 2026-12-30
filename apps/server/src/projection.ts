@@ -15,26 +15,16 @@ export interface ProjectionRecipient {
 export interface ProjectStateExtras {
   readonly pingByPlayer?: ReadonlyMap<PlayerId, number>;
   readonly rttCreditMs?: number;
-  readonly spectatorRevealed?: ReadonlyMap<string, number>; // `${roundIndex}:${playerId}` -> count
+  readonly inactivityExpiresAt?: number;
 }
 
-function projectRoundFor(
-  round: RoundState,
-  recipient: ProjectionRecipient,
-  spectatorRevealed: ReadonlyMap<string, number> | undefined,
-): ProjectedRoundState {
+function projectRoundFor(round: RoundState, recipient: ProjectionRecipient): ProjectedRoundState {
   const isSettled = round.settled !== undefined;
   const players: Record<PlayerId, ProjectedPlayerRound> = {};
 
   for (const [playerId, pr] of Object.entries(round.players)) {
     const isOwner = playerId === recipient.playerId;
-    const specKey = `${round.index}:${playerId}`;
-    const publicRevealedCount =
-      isSettled || isOwner
-        ? pr.rows.length
-        : recipient.role === 'spectator'
-          ? Math.min(pr.revealedRows, spectatorRevealed?.get(specKey) ?? 0)
-          : pr.revealedRows;
+    const publicRevealedCount = isSettled || isOwner ? pr.rows.length : pr.revealedRows;
 
     const revealedPatterns = pr.rows.slice(0, publicRevealedCount).map((r) => r.pattern);
 
@@ -117,9 +107,7 @@ export function projectStateFor(
             dictVersion: state.series.dictVersion,
             roundCount: state.series.roundCount,
             current: state.series.current,
-            rounds: state.series.rounds.map((r) =>
-              projectRoundFor(r, recipient, extras.spectatorRevealed),
-            ),
+            rounds: state.series.rounds.map((r) => projectRoundFor(r, recipient)),
             ...(state.series.finalStandings !== undefined
               ? { finalStandings: state.series.finalStandings }
               : {}),
@@ -128,6 +116,9 @@ export function projectStateFor(
       : {}),
     ...(state.readyEndsAt !== undefined ? { readyEndsAt: state.readyEndsAt } : {}),
     ...(state.kickVotes !== undefined ? { kickVotes: state.kickVotes } : {}),
+    ...(extras.inactivityExpiresAt !== undefined
+      ? { inactivityExpiresAt: extras.inactivityExpiresAt }
+      : {}),
     seq: state.seq,
   };
 }
@@ -142,7 +133,6 @@ export function projectFor(
   recipient: ProjectionRecipient,
   state: RoomState,
   seq: number,
-  options: { readonly allowSpectatorPatternReveal?: boolean } = {},
 ): ServerEnvelope | null {
   const wrap = (type: string, payload: unknown): ServerEnvelope => ({
     v: 1,
@@ -185,11 +175,7 @@ export function projectFor(
       });
 
     case 'pattern.revealed':
-      // Spectators wait REVEAL_DELAY_MS + 10s (re-sent with allowSpectatorPatternReveal: true).
-      if (recipient.role === 'spectator' && options.allowSpectatorPatternReveal !== true) {
-        return null;
-      }
-      // Explicitly omit any word/letters field even if accidentally attached.
+      // Spectators see revealed patterns at the exact same delay as players (no letters).
       return wrap('pattern.revealed', {
         playerId: event.playerId,
         roundIndex: event.roundIndex,

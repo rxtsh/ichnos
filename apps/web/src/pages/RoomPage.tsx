@@ -89,7 +89,10 @@ export function RoomPage({ code }: { readonly code: string }) {
   if (room === null || room.code !== code) {
     const onJoin = (e: SubmitEvent<HTMLFormElement>) => {
       e.preventDefault();
-      void joinRoom(code, joinName.trim() || 'Player', avatar);
+      void joinRoom(code, joinName.trim() || 'Player', avatar, false);
+    };
+    const onSpectate = () => {
+      void joinRoom(code, joinName.trim() || 'Player', avatar, true);
     };
     return (
       <main className="mx-auto max-w-sm px-4 py-12">
@@ -126,12 +129,26 @@ export function RoomPage({ code }: { readonly code: string }) {
                 }}
               />
             </div>
-            <button
-              type="submit"
-              className="accent-btn rounded-xl px-4 py-2.5 text-sm font-semibold focus-visible:outline-2"
-            >
-              Join Room
-            </button>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="submit"
+                className="accent-btn rounded-xl px-4 py-2.5 text-sm font-semibold focus-visible:outline-2"
+              >
+                Join
+              </button>
+              <button
+                type="button"
+                onClick={onSpectate}
+                className="rounded-xl border px-4 py-2.5 text-sm font-semibold transition hover:opacity-90 focus-visible:outline-2"
+                style={{
+                  borderColor: 'var(--accent-border)',
+                  backgroundColor: 'var(--accent-soft)',
+                  color: 'var(--accent)',
+                }}
+              >
+                Spectate
+              </button>
+            </div>
           </form>
         </div>
       </main>
@@ -171,9 +188,15 @@ export function RoomPage({ code }: { readonly code: string }) {
       )}
 
       {isSpectator && room.phase !== 'LOBBY' && (
-        <div className="mx-auto rounded-md border border-zinc-700 bg-zinc-900 px-3 py-1 text-xs text-zinc-300">
-          Spectating — opponent patterns appear with +
-          {Math.round(room.settings.revealDelayMs / 1000 + 10)}s delay.
+        <div
+          className="mx-auto rounded-full border px-3 py-1 font-mono text-[11px] font-semibold"
+          style={{
+            borderColor: 'var(--border-subtle)',
+            backgroundColor: 'var(--bg-surface)',
+            color: 'var(--text-secondary)',
+          }}
+        >
+          Spectating
         </div>
       )}
 

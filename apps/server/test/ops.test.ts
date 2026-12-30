@@ -48,15 +48,15 @@ describe('Phase 9 ops endpoints (/metrics, /og, /r/:code meta, /replay)', () => 
 
     srv = createIchnosServer({ dbPath: ':memory:', logLevel: 'silent', staticDir: dir });
 
-    const og = await srv.app.inject({ method: 'GET', url: '/og/abc234.svg' });
+    const og = await srv.app.inject({ method: 'GET', url: '/og/12345.svg' });
     expect(og.statusCode).toBe(200);
     expect(og.headers['content-type']).toContain('image/svg+xml');
-    expect(og.body).toContain('ABC234');
+    expect(og.body).toContain('12345');
 
-    const html = await srv.app.inject({ method: 'GET', url: '/r/abc234' });
+    const html = await srv.app.inject({ method: 'GET', url: '/r/12345' });
     expect(html.statusCode).toBe(200);
     expect(html.body).toContain('og:title');
-    expect(html.body).toContain('/og/ABC234.svg');
+    expect(html.body).toContain('/og/12345.svg');
   });
 
   it('serves /api/rooms/:code/replay only after SERIES_COMPLETE and omits internal.*', async () => {
@@ -106,9 +106,47 @@ describe('Phase 9 ops endpoints (/metrics, /og, /r/:code meta, /replay)', () => 
       const replay = await srv.app.inject({ method: 'GET', url: `/api/rooms/${code}/replay` });
       expect(replay.statusCode).toBe(200);
       expect(replay.body).not.toContain('internal.round.secret');
+
+      // Match history is recorded per room and readable by everyone
+      const history = await srv.app.inject({ method: 'GET', url: `/api/rooms/${code}/history` });
+      expect(history.statusCode).toBe(200);
+      const historyBody = history.json<{
+        matches: { roundCount: number; standings: unknown[]; words: string[] }[];
+      }>();
+      expect(historyBody.matches.length).toBe(1);
+      expect(historyBody.matches[0]?.roundCount).toBe(1);
+      expect(historyBody.matches[0]?.standings.length).toBe(2);
     } finally {
       await a.close();
       await b.close();
+    }
+  });
+
+  it('allows joining a lobby explicitly as a spectator and sets 5-minute inactivity expiry', async () => {
+    srv = createIchnosServer({ dbPath: ':memory:', logLevel: 'silent', port: 0 });
+    await srv.app.listen({ port: 0, host: '127.0.0.1' });
+    const addr = srv.app.server.address();
+    if (addr === null || typeof addr === 'string') throw new Error('No address');
+    const wsUrl = `ws://127.0.0.1:${addr.port}/ws`;
+
+    const host = await TestWsClient.connect(wsUrl);
+    const spec = await TestWsClient.connect(wsUrl);
+    try {
+      host.send('room.create', { name: 'Host' });
+      const created = await host.waitFor((f) => f.type === 'room.created');
+      const { code, snapshot } = created.payload as {
+        code: string;
+        snapshot: { inactivityExpiresAt?: number };
+      };
+      expect(code).toMatch(/^\d{5}$/);
+      expect(snapshot.inactivityExpiresAt).toBeGreaterThan(Date.now());
+
+      spec.send('room.join', { code, name: 'Watcher', asSpectator: true });
+      const specSnap = await spec.waitFor((f) => f.type === 'snapshot');
+      expect((specSnap.payload as { you: { role: string } }).you.role).toBe('spectator');
+    } finally {
+      await host.close();
+      await spec.close();
     }
   });
 });

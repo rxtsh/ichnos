@@ -16,13 +16,13 @@ describe('@ichnos/protocol', () => {
     expect(SUBPROTOCOL).toBe('ichnos.v1');
   });
 
-  it('validates Crockford base32 room codes (excluding I, L, O, U)', () => {
-    expect(RoomCodeSchema.parse('abc234')).toBe('ABC234');
-    expect(() => RoomCodeSchema.parse('ABCDEI')).toThrow();
-    expect(() => RoomCodeSchema.parse('ABCDEL')).toThrow();
-    expect(() => RoomCodeSchema.parse('ABCDEO')).toThrow();
-    expect(() => RoomCodeSchema.parse('ABCDEU')).toThrow();
-    expect(() => RoomCodeSchema.parse('ABC')).toThrow();
+  it('validates 5-digit numeric room codes', () => {
+    expect(RoomCodeSchema.parse('01234')).toBe('01234');
+    expect(RoomCodeSchema.parse('98765')).toBe('98765');
+    expect(() => RoomCodeSchema.parse('ABCDE')).toThrow();
+    expect(() => RoomCodeSchema.parse('123456')).toThrow();
+    expect(() => RoomCodeSchema.parse('1234')).toThrow();
+    expect(() => RoomCodeSchema.parse('12A45')).toThrow();
   });
 
   it('validates all client commands and rejects bad envelopes', () => {

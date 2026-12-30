@@ -1,6 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ProjectedRoomState } from '@ichnos/protocol';
+import { formatElapsedMs } from '../lib/format-time.js';
 import { useGameStore } from '../store/game-store.js';
+import { MatchHistoryCard } from './MatchHistoryCard.js';
 import { ThemedSelect } from './ThemedSelect.js';
 
 const ROUND_OPTIONS = [
@@ -29,8 +31,22 @@ export function LobbyView({ room }: { readonly room: ProjectedRoomState }) {
   const startSeries = useGameStore((s) => s.startSeries);
   const voteKick = useGameStore((s) => s.voteKick);
   const [copied, setCopied] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setNow(Date.now());
+    }, 1_000);
+    return () => {
+      clearInterval(id);
+    };
+  }, []);
 
   const isHost = room.hostId === room.you.playerId;
+  const remainingCloseMs =
+    room.inactivityExpiresAt !== undefined ? Math.max(0, room.inactivityExpiresAt - now) : null;
+  const closingSoon = remainingCloseMs !== null && remainingCloseMs < 60_000;
+  const closingCritical = remainingCloseMs !== null && remainingCloseMs < 15_000;
   const connectedPlayers = room.players.filter(
     (p) => p.role === 'player' && p.presence === 'connected',
   );
@@ -86,6 +102,34 @@ export function LobbyView({ room }: { readonly room: ProjectedRoomState }) {
             {inviteUrl}
           </span>
         </div>
+        {remainingCloseMs !== null && (
+          <div className="mt-3 flex justify-center">
+            <span
+              className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[11px] font-semibold"
+              style={{
+                borderColor: closingCritical
+                  ? 'rgba(239, 68, 68, 0.6)'
+                  : closingSoon
+                    ? 'rgba(245, 158, 11, 0.55)'
+                    : 'var(--border-subtle)',
+                backgroundColor: closingCritical
+                  ? 'rgba(239, 68, 68, 0.14)'
+                  : closingSoon
+                    ? 'rgba(245, 158, 11, 0.12)'
+                    : 'var(--bg-input)',
+                color: closingCritical
+                  ? '#f87171'
+                  : closingSoon
+                    ? '#fbbf24'
+                    : 'var(--text-secondary)',
+              }}
+              aria-live="off"
+            >
+              <span aria-hidden="true">⏱</span>
+              Room closes in {formatElapsedMs(remainingCloseMs)} if inactive
+            </span>
+          </div>
+        )}
       </div>
 
       <div className="surface-card rounded-2xl p-4">
@@ -251,6 +295,9 @@ export function LobbyView({ room }: { readonly room: ProjectedRoomState }) {
           </button>
         </div>
       </div>
+
+      {/* Past match history stored for this room */}
+      <MatchHistoryCard code={room.code} refreshKey={room.phase} />
     </div>
   );
 }

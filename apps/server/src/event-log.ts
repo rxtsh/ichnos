@@ -1,6 +1,7 @@
-import { and, asc, eq, gt, isNull } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, isNull } from 'drizzle-orm';
 import type { Ctx, DomainEvent, RoomState, Settings } from '@ichnos/engine';
-import { eventsTable, roomsTable, type DatabaseHandle } from './db.js';
+import type { MatchHistoryEntry, MatchHistoryStanding } from '@ichnos/protocol';
+import { eventsTable, matchHistoryTable, roomsTable, type DatabaseHandle } from './db.js';
 
 export interface StoredLogEntry {
   readonly roomId: string;
@@ -112,6 +113,53 @@ export class EventLog {
 
   listUnfinishedRooms(): StoredRoomRecord[] {
     return this.handle.db.select().from(roomsTable).where(isNull(roomsTable.finishedAt)).all();
+  }
+
+  markRoomFinished(roomId: string, finishedAt: number): void {
+    this.handle.db
+      .update(roomsTable)
+      .set({ finishedAt, updatedAt: finishedAt })
+      .where(eq(roomsTable.roomId, roomId))
+      .run();
+  }
+
+  recordMatchHistory(entry: {
+    readonly roomId: string;
+    readonly code: string;
+    readonly completedAt: number;
+    readonly roundCount: number;
+    readonly words: readonly string[];
+    readonly standings: readonly MatchHistoryStanding[];
+  }): void {
+    this.handle.db
+      .insert(matchHistoryTable)
+      .values({
+        roomId: entry.roomId,
+        code: entry.code,
+        completedAt: entry.completedAt,
+        roundCount: entry.roundCount,
+        wordsJson: JSON.stringify(entry.words),
+        standingsJson: JSON.stringify(entry.standings),
+      })
+      .run();
+  }
+
+  getMatchHistory(roomId: string): MatchHistoryEntry[] {
+    const rows = this.handle.db
+      .select()
+      .from(matchHistoryTable)
+      .where(eq(matchHistoryTable.roomId, roomId))
+      .orderBy(desc(matchHistoryTable.completedAt))
+      .all();
+    return rows.map((row) => ({
+      id: row.id,
+      roomId: row.roomId,
+      code: row.code,
+      completedAt: row.completedAt,
+      roundCount: row.roundCount,
+      words: JSON.parse(row.wordsJson) as string[],
+      standings: JSON.parse(row.standingsJson) as MatchHistoryStanding[],
+    }));
   }
 
   parseSettings(json: string): Partial<Settings> {

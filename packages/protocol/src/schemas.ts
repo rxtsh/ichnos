@@ -3,12 +3,11 @@ import { z } from 'zod';
 export const PROTOCOL_VERSION = 1 as const;
 export const SUBPROTOCOL = 'ichnos.v1' as const;
 
-export const CROCKFORD_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+export const ROOM_CODE_LENGTH = 5 as const;
 export const RoomCodeSchema = z
   .string()
-  .length(6)
-  .regex(/^[0-9A-HJKMNP-TV-Z]{6}$/i)
-  .transform((s) => s.toUpperCase());
+  .length(ROOM_CODE_LENGTH)
+  .regex(/^\d{5}$/, { message: 'Room code must be 5 digits' });
 
 const PICTOGRAPHIC_RE = /\p{Extended_Pictographic}/u;
 const SPECIAL_EMOJI_RE = /^(?:\p{Regional_Indicator}{2}|[0-9#*]\uFE0F?\u20E3)$/u;

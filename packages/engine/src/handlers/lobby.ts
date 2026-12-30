@@ -68,7 +68,7 @@ export function handleJoin(
     return errorResult(state, event.playerId, 'room_full', 'Room is full');
   }
 
-  const role = state.phase === 'LOBBY' ? 'player' : 'spectator';
+  const role = state.phase === 'LOBBY' && event.asSpectator !== true ? 'player' : 'spectator';
   const name = sanitizeName(event.name) || 'Player';
   const avatar = sanitizeAvatar(event.avatar);
   const info: PlayerInfo = {

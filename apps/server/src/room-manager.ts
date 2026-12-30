@@ -1,5 +1,5 @@
 import type { Logger } from 'pino';
-import { EMPTY_ROOM_TTL_MS, createRoomState } from '@ichnos/engine';
+import { EMPTY_ROOM_TTL_MS, ROOM_INACTIVITY_TTL_MS, createRoomState } from '@ichnos/engine';
 import { isValidWord } from '@ichnos/words';
 import { generateId, generateRoomCode } from './codes.js';
 import type { EventLog } from './event-log.js';
@@ -18,8 +18,8 @@ export class RoomManager {
     private readonly maxRooms: number,
   ) {
     this.ttlTimer = setInterval(() => {
-      this.sweepEmptyRooms();
-    }, 60_000);
+      this.sweepInactiveRooms();
+    }, 10_000);
     this.ttlTimer.unref();
   }
 
@@ -128,14 +128,23 @@ export class RoomManager {
     return restored;
   }
 
-  private sweepEmptyRooms(): void {
+  private sweepInactiveRooms(): void {
+    const now = Date.now();
     for (const [roomId, actor] of this.byId) {
       const emptyMs = actor.emptyDurationMs;
-      if (emptyMs !== undefined && emptyMs >= EMPTY_ROOM_TTL_MS) {
+      const inactiveMs = now - actor.lastActivityAt;
+      const expiredByEmpty = emptyMs !== undefined && emptyMs >= EMPTY_ROOM_TTL_MS;
+      const expiredByInactivity = inactiveMs >= ROOM_INACTIVITY_TTL_MS;
+      if (expiredByEmpty || expiredByInactivity) {
+        actor.broadcastClosed('Room closed after 5 minutes of inactivity.');
         actor.destroy();
         this.byId.delete(roomId);
         this.byCode.delete(actor.code);
-        this.logger.info({ roomId, code: actor.code }, 'destroyed empty room after TTL');
+        this.eventLog.markRoomFinished(roomId, now);
+        this.logger.info(
+          { roomId, code: actor.code, inactiveMs, emptyMs },
+          'destroyed room after 5m inactivity TTL',
+        );
       }
     }
     this.metrics.roomsActive.set(this.byId.size);

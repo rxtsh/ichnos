@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type SubmitEvent } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { formatClockTime } from '../lib/format-time.js';
 import { useGameStore } from '../store/game-store.js';
 
 export function ChatWidget() {
@@ -144,6 +145,30 @@ export function ChatWidget() {
                 </p>
               ) : (
                 chat.map((m, i) => {
+                  if (m.system === true) {
+                    return (
+                      <div
+                        key={`sys-${m.playerId}-${m.sentAt}-${i}`}
+                        className="flex justify-center"
+                      >
+                        <span
+                          className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px]"
+                          style={{
+                            borderColor: 'var(--border-subtle)',
+                            backgroundColor: 'var(--bg-input)',
+                            color: 'var(--text-muted)',
+                          }}
+                        >
+                          <span aria-hidden="true">{m.avatar ?? '🐺'}</span>
+                          <strong style={{ color: 'var(--text-secondary)' }}>{m.name}</strong>
+                          <span>{m.text}</span>
+                          <span className="font-mono opacity-80">
+                            · {formatClockTime(m.sentAt)}
+                          </span>
+                        </span>
+                      </div>
+                    );
+                  }
                   const isMine = m.playerId === myId;
                   return (
                     <div

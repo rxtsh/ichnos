@@ -27,6 +27,7 @@ export const RoomJoinCommandSchema = z.object({
     code: RoomCodeSchema,
     name: PlayerNameSchema,
     avatar: AvatarSchema.optional(),
+    asSpectator: z.boolean().optional(),
   }),
 });
 

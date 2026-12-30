@@ -34,6 +34,20 @@ export const eventsTable = sqliteTable(
   (t) => [primaryKey({ columns: [t.roomId, t.seq] })],
 );
 
+export const matchHistoryTable = sqliteTable(
+  'match_history',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    roomId: text('room_id').notNull(),
+    code: text('code').notNull(),
+    completedAt: integer('completed_at').notNull(),
+    roundCount: integer('round_count').notNull(),
+    wordsJson: text('words_json').notNull(),
+    standingsJson: text('standings_json').notNull(),
+  },
+  (t) => [index('match_history_room_idx').on(t.roomId)],
+);
+
 export interface DatabaseHandle {
   readonly sqlite: Database.Database;
   readonly db: BetterSQLite3Database;
@@ -70,6 +84,17 @@ export function openDatabase(dbPath: string): DatabaseHandle {
       created_at INTEGER NOT NULL,
       PRIMARY KEY (room_id, seq)
     );
+
+    CREATE TABLE IF NOT EXISTS match_history (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      room_id TEXT NOT NULL,
+      code TEXT NOT NULL,
+      completed_at INTEGER NOT NULL,
+      round_count INTEGER NOT NULL,
+      words_json TEXT NOT NULL,
+      standings_json TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS match_history_room_idx ON match_history(room_id);
   `);
 
   // Safe additive migration for existing SQLite volumes.
