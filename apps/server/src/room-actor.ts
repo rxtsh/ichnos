@@ -707,8 +707,14 @@ export class RoomActor {
       this.appendLog(seq, emitted.type, { kind: 'emitted', data: emitted }, ctx.now);
       this.state = { ...this.state, seq };
 
-      if (emitted.type === 'round.started') {
-        this.touchActivity(ctx.now, false);
+      if (
+        emitted.type === 'round.ready' ||
+        emitted.type === 'round.started' ||
+        emitted.type === 'round.settled' ||
+        emitted.type === 'series.completed' ||
+        emitted.type === 'series.restarted'
+      ) {
+        this.touchActivity(ctx.now, true);
       }
 
       if (emitted.type === 'series.completed') {

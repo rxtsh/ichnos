@@ -288,9 +288,11 @@ export class WsGateway {
         session.room = room;
         void room.enqueue(() => {
           room.attachSocket(session.playerId, ws);
+          const now = Date.now();
+          room.touchActivity(now);
           room.applyEngineEvent(
             { type: 'player.reconnected', playerId: session.playerId },
-            { now: Date.now() },
+            { now },
           );
           room.sendReplayOrSnapshot(session.playerId, cmd.payload.lastSeq, ws);
         });
@@ -304,6 +306,7 @@ export class WsGateway {
           return;
         }
         void room.enqueue(() => {
+          room.touchActivity(Date.now());
           room.sendSnapshot(session.playerId, ws);
         });
         return;

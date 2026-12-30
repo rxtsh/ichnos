@@ -149,4 +149,32 @@ describe('Phase 9 ops endpoints (/metrics, /og, /r/:code meta, /replay)', () => 
       await spec.close();
     }
   });
+
+  it('restores lastActivityAt from latest activity (not createdAt) on replay', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ichnos-replay-ttl-'));
+    const dbPath = join(dir, 'test.sqlite');
+    const now = Date.now();
+    const tenMinAgo = now - 10 * 60_000;
+    const thirtySecAgo = now - 30_000;
+
+    const s1 = createIchnosServer({ dbPath, logLevel: 'silent' });
+    const room = s1.roomManager.createRoom('p1', 'Host', undefined, tenMinAgo);
+    if (room === undefined) throw new Error('Expected room');
+    room.applyEngineEvent(
+      { type: 'settings.update', playerId: 'p1', settings: { rounds: 1 } },
+      { now: thirtySecAgo },
+    );
+    s1.dbHandle.close();
+
+    const s2 = createIchnosServer({ dbPath, logLevel: 'silent' });
+    try {
+      const restored = s2.roomManager.getById(room.roomId);
+      expect(restored).toBeDefined();
+      expect(restored?.lastActivityAt).toBeGreaterThanOrEqual(thirtySecAgo);
+      expect(restored?.inactivityExpiresAt).toBeGreaterThan(now);
+    } finally {
+      s2.roomManager.shutdown();
+      s2.dbHandle.close();
+    }
+  });
 });

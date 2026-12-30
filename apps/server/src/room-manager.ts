@@ -106,8 +106,10 @@ export class RoomManager {
 
       const entries = this.eventLog.getEventsAfter(rec.roomId, 0);
       let maxSeq = 0;
+      let latestAt = rec.updatedAt;
       for (const entry of entries) {
         if (entry.seq > maxSeq) maxSeq = entry.seq;
+        if (entry.createdAt > latestAt) latestAt = entry.createdAt;
         const env = this.eventLog.parseLogEnvelope(entry);
         if (env.kind === 'input' && env.event !== undefined) {
           const ctx = this.eventLog.parseInputCtx(env);
@@ -119,6 +121,8 @@ export class RoomManager {
         }
       }
       actor.state = { ...actor.state, seq: maxSeq };
+      // Restore actual last activity (not createdAt) so restarts never prematurely close live rooms.
+      actor.lastActivityAt = Math.max(actor.lastActivityAt, latestAt);
       this.byId.set(rec.roomId, actor);
       this.byCode.set(rec.code, actor);
       restored++;
@@ -134,7 +138,10 @@ export class RoomManager {
       const emptyMs = actor.emptyDurationMs;
       const inactiveMs = now - actor.lastActivityAt;
       const expiredByEmpty = emptyMs !== undefined && emptyMs >= EMPTY_ROOM_TTL_MS;
-      const expiredByInactivity = inactiveMs >= ROOM_INACTIVITY_TTL_MS;
+      const isRoundActive =
+        (actor.state.phase === 'ROUND_LIVE' || actor.state.phase === 'ROUND_READY') &&
+        actor.connectedSocketCount > 0;
+      const expiredByInactivity = !isRoundActive && inactiveMs >= ROOM_INACTIVITY_TTL_MS;
       if (expiredByEmpty || expiredByInactivity) {
         actor.broadcastClosed('Room closed after 5 minutes of inactivity.');
         actor.destroy();
