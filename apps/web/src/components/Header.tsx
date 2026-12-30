@@ -1,62 +1,144 @@
+import { useState } from 'react';
+import { getPalette } from '../lib/colors.js';
 import { navigate } from '../lib/router.js';
 import { useGameStore } from '../store/game-store.js';
+import { SettingsModal } from './SettingsModal.js';
 
 export function Header() {
   const room = useGameStore((s) => s.room);
-  const colorblind = useGameStore((s) => s.colorblind);
-  const toggleColorblind = useGameStore((s) => s.toggleColorblind);
+  const theme = useGameStore((s) => s.theme);
+  const toggleTheme = useGameStore((s) => s.toggleTheme);
+  const paletteId = useGameStore((s) => s.paletteId);
+  const palette = getPalette(paletteId);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const me = room?.players.find((p) => p.playerId === room.you.playerId);
 
   return (
-    <header className="flex items-center justify-between border-b border-zinc-800 px-3 py-2.5 sm:px-5">
-      <button
-        type="button"
-        onClick={() => {
-          navigate('/');
+    <>
+      <header
+        className="sticky top-0 z-30 flex items-center justify-between border-b px-3 py-2.5 backdrop-blur-md sm:px-5"
+        style={{
+          borderColor: 'var(--border-subtle)',
+          backgroundColor: 'color-mix(in srgb, var(--bg-base) 76%, transparent)',
         }}
-        className="font-mono-wordmark text-lg font-bold tracking-tight text-zinc-100 hover:text-teal-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-500"
       >
-        ichnos
-      </button>
-
-      <div className="flex items-center gap-2 text-xs">
-        {room !== null && (
-          <div className="flex items-center gap-2 rounded-md border border-zinc-800 bg-zinc-900 px-2 py-1 font-mono text-zinc-300">
-            <span>{room.code}</span>
-            {me?.pingMs !== undefined && <span className="text-zinc-400">{me.pingMs}ms</span>}
-            {room.you.rttCreditMs > 0 && (
-              <span className="text-teal-400" title="RTT credit applied to your solves">
-                -{Math.round(room.you.rttCreditMs)}ms
-              </span>
-            )}
-          </div>
-        )}
-
-        <button
-          type="button"
-          onClick={toggleColorblind}
-          aria-pressed={colorblind}
-          className={`rounded-md border px-2 py-1 font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-500 ${
-            colorblind
-              ? 'border-blue-500 bg-blue-950/60 text-blue-200'
-              : 'border-zinc-700 bg-zinc-900 text-zinc-300 hover:border-zinc-500'
-          }`}
-          title="Toggle colorblind palette and symbols"
-        >
-          {colorblind ? '●▲■ CB' : 'CB'}
-        </button>
-
         <button
           type="button"
           onClick={() => {
-            navigate('/how-to-play');
+            navigate('/');
           }}
-          className="rounded-md border border-zinc-700 bg-zinc-900 px-2 py-1 text-zinc-300 hover:border-zinc-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-500"
+          className="group flex items-center gap-2 rounded-lg px-1 py-0.5 focus-visible:outline-2 focus-visible:outline-offset-2"
+          style={{ outlineColor: 'var(--accent)' }}
         >
-          Rules
+          {/* Minimal 3-tile logo mark */}
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <rect x="1" y="3" width="6" height="6" rx="1.5" fill={palette.C.hex} />
+            <rect x="9" y="3" width="6" height="6" rx="1.5" fill={palette.P.hex} />
+            <rect x="17" y="3" width="6" height="6" rx="1.5" fill={palette.A.hex} />
+            <rect x="1" y="11" width="6" height="6" rx="1.5" fill={palette.A.hex} />
+            <rect x="9" y="11" width="6" height="6" rx="1.5" fill={palette.C.hex} />
+            <rect x="17" y="11" width="6" height="6" rx="1.5" fill={palette.C.hex} />
+          </svg>
+          <span
+            className="font-mono-wordmark text-lg font-bold tracking-tight transition-colors"
+            style={{ color: 'var(--text-primary)' }}
+          >
+            ichnos
+          </span>
         </button>
-      </div>
-    </header>
+
+        <div className="flex items-center gap-1.5 text-xs sm:gap-2">
+          {room !== null && (
+            <div
+              className="flex items-center gap-2 rounded-lg border px-2.5 py-1 font-mono"
+              style={{
+                borderColor: 'var(--border-subtle)',
+                backgroundColor: 'var(--bg-surface)',
+                color: 'var(--text-secondary)',
+              }}
+            >
+              <span
+                className="h-1.5 w-1.5 rounded-full"
+                style={{ backgroundColor: 'var(--accent)' }}
+                aria-hidden="true"
+              />
+              <span style={{ color: 'var(--text-primary)' }}>{room.code}</span>
+              {me?.pingMs !== undefined && <span>{me.pingMs}ms</span>}
+              {room.you.rttCreditMs > 0 && (
+                <span style={{ color: 'var(--accent)' }} title="RTT credit applied to your solves">
+                  -{Math.round(room.you.rttCreditMs)}ms
+                </span>
+              )}
+            </div>
+          )}
+
+          {/* Dark / Light mode quick toggle */}
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            className="flex h-8 w-8 items-center justify-center rounded-lg border text-sm transition hover:opacity-90 focus-visible:outline-2"
+            style={{
+              borderColor: 'var(--border-subtle)',
+              backgroundColor: 'var(--bg-surface)',
+              color: 'var(--text-primary)',
+            }}
+          >
+            {theme === 'dark' ? '☀' : '☾'}
+          </button>
+
+          {/* Palette & appearance settings */}
+          <button
+            type="button"
+            onClick={() => {
+              setSettingsOpen(true);
+            }}
+            aria-label="Open appearance settings"
+            className="flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 font-medium transition hover:opacity-90 focus-visible:outline-2"
+            style={{
+              borderColor: 'var(--border-subtle)',
+              backgroundColor: 'var(--bg-surface)',
+              color: 'var(--text-primary)',
+            }}
+          >
+            <span className="flex gap-0.5" aria-hidden="true">
+              <span
+                className="h-2.5 w-2.5 rounded-[2px]"
+                style={{ backgroundColor: palette.C.hex }}
+              />
+              <span
+                className="h-2.5 w-2.5 rounded-[2px]"
+                style={{ backgroundColor: palette.P.hex }}
+              />
+            </span>
+            <span className="hidden sm:inline">Palette</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              navigate('/how-to-play');
+            }}
+            className="rounded-lg border px-2.5 py-1.5 font-medium transition hover:opacity-90 focus-visible:outline-2"
+            style={{
+              borderColor: 'var(--border-subtle)',
+              backgroundColor: 'var(--bg-surface)',
+              color: 'var(--text-secondary)',
+            }}
+          >
+            Rules
+          </button>
+        </div>
+      </header>
+
+      <SettingsModal
+        open={settingsOpen}
+        onClose={() => {
+          setSettingsOpen(false);
+        }}
+      />
+    </>
   );
 }

@@ -1,7 +1,7 @@
 import type { GuessRow, ProjectedRoomState } from '@ichnos/protocol';
-import { getPalette, tileEmoji } from './colors.js';
+import { getPalette, tileEmoji, type PaletteId } from './colors.js';
 
-export function buildShareText(state: ProjectedRoomState, colorblind: boolean): string {
+export function buildShareText(state: ProjectedRoomState, paletteId: PaletteId): string {
   const series = state.series;
   if (series === undefined) return '';
   const me = state.you.playerId;
@@ -14,18 +14,18 @@ export function buildShareText(state: ProjectedRoomState, colorblind: boolean): 
     const pts = pr?.points ?? 0;
     lines.push(`R${round.index + 1} ${statusLabel} (${pts} pts)`);
     for (const row of rows) {
-      lines.push(row.pattern.map((t) => tileEmoji(t, colorblind)).join(''));
+      lines.push(row.pattern.map((t) => tileEmoji(t, paletteId)).join(''));
     }
   }
 
   return lines.join('\n');
 }
 
-export function downloadShareCardPng(state: ProjectedRoomState, colorblind: boolean): void {
+export function downloadShareCardPng(state: ProjectedRoomState, paletteId: PaletteId): void {
   const series = state.series;
   if (series === undefined) return;
   const me = state.you.playerId;
-  const palette = getPalette(colorblind);
+  const palette = getPalette(paletteId);
   const rounds = series.rounds;
   const tile = 24;
   const gap = 4;
@@ -39,10 +39,10 @@ export function downloadShareCardPng(state: ProjectedRoomState, colorblind: bool
   const ctx = canvas.getContext('2d');
   if (ctx === null) return;
 
-  ctx.fillStyle = '#09090b';
+  ctx.fillStyle = '#050507';
   ctx.fillRect(0, 0, width, height);
 
-  ctx.fillStyle = '#18181b';
+  ctx.fillStyle = '#0e0e14';
   ctx.fillRect(16, 16, width - 32, height - 32);
 
   ctx.fillStyle = '#f4f4f5';

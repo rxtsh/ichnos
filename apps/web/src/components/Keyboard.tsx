@@ -1,5 +1,5 @@
 import type { GuessRow, Tile } from '@ichnos/protocol';
-import { getPalette } from '../lib/colors.js';
+import { getPalette, type PaletteId } from '../lib/colors.js';
 
 const ROWS = [
   ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'],
@@ -11,7 +11,7 @@ const RANK: Readonly<Record<Tile, number>> = { A: 1, P: 2, C: 3 };
 
 interface KeyboardProps {
   readonly rows: readonly GuessRow[];
-  readonly colorblind: boolean;
+  readonly paletteId: PaletteId;
   readonly disabled: boolean;
   readonly onChar: (ch: string) => void;
   readonly onBackspace: () => void;
@@ -20,13 +20,13 @@ interface KeyboardProps {
 
 export function Keyboard({
   rows,
-  colorblind,
+  paletteId,
   disabled,
   onChar,
   onBackspace,
   onEnter,
 }: KeyboardProps) {
-  const palette = getPalette(colorblind);
+  const palette = getPalette(paletteId);
   const keyStates = new Map<string, Tile>();
 
   for (const row of rows) {
@@ -43,7 +43,7 @@ export function Keyboard({
 
   return (
     <div
-      className="mx-auto flex w-full max-w-[480px] flex-col gap-1.5"
+      className="mx-auto flex w-full max-w-[490px] flex-col gap-1.5"
       aria-label="On-screen keyboard"
     >
       {ROWS.map((keys, rIdx) => (
@@ -51,10 +51,6 @@ export function Keyboard({
           {keys.map((key) => {
             const isAction = key === 'ENTER' || key === 'BACK';
             const state = isAction ? undefined : keyStates.get(key);
-            const cls =
-              state !== undefined
-                ? `${palette[state].bg} text-white`
-                : 'bg-zinc-800 text-zinc-100 hover:bg-zinc-700';
 
             return (
               <button
@@ -67,9 +63,18 @@ export function Keyboard({
                   else onChar(key);
                 }}
                 aria-label={key === 'BACK' ? 'Backspace' : key === 'ENTER' ? 'Submit guess' : key}
-                className={`flex h-12 items-center justify-center rounded-md font-mono text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal-400 disabled:opacity-40 sm:text-sm ${
-                  isAction ? 'min-w-[54px] px-2' : 'flex-1 min-w-0'
-                } ${cls}`}
+                style={
+                  state !== undefined
+                    ? { backgroundColor: palette[state].hex, color: '#ffffff' }
+                    : {
+                        backgroundColor: 'var(--bg-key)',
+                        color: 'var(--text-primary)',
+                        borderColor: 'var(--border-subtle)',
+                      }
+                }
+                className={`flex h-12 items-center justify-center rounded-lg border font-mono text-xs font-semibold transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-1 disabled:opacity-40 sm:text-sm ${
+                  isAction ? 'min-w-[54px] px-2.5' : 'flex-1 min-w-0'
+                }`}
               >
                 {key === 'BACK' ? '⌫' : key}
               </button>

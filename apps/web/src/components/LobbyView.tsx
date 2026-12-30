@@ -27,9 +27,17 @@ export function LobbyView({ room }: { readonly room: ProjectedRoomState }) {
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-4">
-      <div className="rounded-xl border border-zinc-800 bg-zinc-900/70 p-4 text-center">
-        <p className="text-xs tracking-wider text-zinc-400 uppercase">Room Code</p>
-        <p className="font-mono-wordmark mt-1 text-4xl font-bold tracking-[0.2em] text-teal-400">
+      <div className="surface-card rounded-2xl p-5 text-center">
+        <p
+          className="font-mono text-xs tracking-wider uppercase"
+          style={{ color: 'var(--text-muted)' }}
+        >
+          Room Code
+        </p>
+        <p
+          className="font-mono-wordmark mt-1 text-4xl font-bold tracking-[0.22em]"
+          style={{ color: 'var(--accent)' }}
+        >
           {room.code}
         </p>
         <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
@@ -38,26 +46,45 @@ export function LobbyView({ room }: { readonly room: ProjectedRoomState }) {
             onClick={() => {
               void copyLink();
             }}
-            className="rounded-md border border-zinc-700 bg-zinc-950 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:border-teal-500 focus-visible:outline-2 focus-visible:outline-teal-400"
+            className="rounded-lg border px-3 py-1.5 text-xs font-medium transition hover:opacity-90 focus-visible:outline-2"
+            style={{
+              borderColor: 'var(--border-strong)',
+              backgroundColor: 'var(--bg-input)',
+              color: 'var(--text-primary)',
+            }}
           >
             {copied ? 'Copied link ✓' : 'Copy invite link'}
           </button>
-          <span className="font-mono text-[11px] text-zinc-500">{inviteUrl}</span>
+          <span className="font-mono text-[11px]" style={{ color: 'var(--text-muted)' }}>
+            {inviteUrl}
+          </span>
         </div>
       </div>
 
-      <div className="rounded-xl border border-zinc-800 bg-zinc-900/70 p-4">
-        <h2 className="mb-2 text-xs font-semibold tracking-wider text-zinc-400 uppercase">
+      <div className="surface-card rounded-2xl p-4">
+        <h2
+          className="mb-2.5 font-mono text-xs font-semibold tracking-wider uppercase"
+          style={{ color: 'var(--text-muted)' }}
+        >
           Players ({room.players.length}/8)
         </h2>
         <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {room.players.map((p) => (
             <li
               key={p.playerId}
-              className="flex items-center justify-between rounded-md border border-zinc-800 bg-zinc-950 px-2.5 py-2 text-xs"
+              className="flex items-center justify-between rounded-lg border px-2.5 py-2 text-xs"
+              style={{
+                borderColor: 'var(--border-subtle)',
+                backgroundColor: 'var(--bg-input)',
+              }}
             >
-              <span className="truncate font-medium text-zinc-100">{p.name}</span>
-              <span className="ml-1 font-mono text-[10px] text-teal-400">
+              <span className="truncate font-medium" style={{ color: 'var(--text-primary)' }}>
+                {p.name}
+              </span>
+              <span
+                className="ml-1 font-mono text-[10px] font-bold"
+                style={{ color: 'var(--accent)' }}
+              >
                 {p.playerId === room.hostId ? 'HOST' : p.role === 'spectator' ? 'SPEC' : ''}
               </span>
             </li>
@@ -65,20 +92,28 @@ export function LobbyView({ room }: { readonly room: ProjectedRoomState }) {
         </ul>
       </div>
 
-      <div className="rounded-xl border border-zinc-800 bg-zinc-900/70 p-4">
-        <h2 className="mb-3 text-xs font-semibold tracking-wider text-zinc-400 uppercase">
+      <div className="surface-card rounded-2xl p-4">
+        <h2
+          className="mb-3 font-mono text-xs font-semibold tracking-wider uppercase"
+          style={{ color: 'var(--text-muted)' }}
+        >
           Settings {isHost ? '(Host)' : '(Host only)'}
         </h2>
         <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
           <label className="flex flex-col gap-1">
-            <span className="text-zinc-400">Rounds</span>
+            <span style={{ color: 'var(--text-secondary)' }}>Rounds</span>
             <select
               disabled={!isHost}
               value={room.settings.rounds}
               onChange={(e) => {
                 updateSettings({ rounds: Number(e.target.value) as 1 | 3 | 5 });
               }}
-              className="rounded-md border border-zinc-700 bg-zinc-950 px-2 py-1.5 text-zinc-100 disabled:opacity-60"
+              className="rounded-lg border px-2 py-1.5 disabled:opacity-60"
+              style={{
+                borderColor: 'var(--border-strong)',
+                backgroundColor: 'var(--bg-input)',
+                color: 'var(--text-primary)',
+              }}
             >
               <option value={1}>1</option>
               <option value={3}>3</option>
@@ -87,7 +122,7 @@ export function LobbyView({ room }: { readonly room: ProjectedRoomState }) {
           </label>
 
           <label className="flex flex-col gap-1">
-            <span className="text-zinc-400">Reveal Delay</span>
+            <span style={{ color: 'var(--text-secondary)' }}>Reveal Delay</span>
             <select
               disabled={!isHost}
               value={room.settings.revealDelayMs}
@@ -96,7 +131,12 @@ export function LobbyView({ room }: { readonly room: ProjectedRoomState }) {
                   revealDelayMs: Number(e.target.value) as 0 | 2000 | 4000 | 8000,
                 });
               }}
-              className="rounded-md border border-zinc-700 bg-zinc-950 px-2 py-1.5 text-zinc-100 disabled:opacity-60"
+              className="rounded-lg border px-2 py-1.5 disabled:opacity-60"
+              style={{
+                borderColor: 'var(--border-strong)',
+                backgroundColor: 'var(--bg-input)',
+                color: 'var(--text-primary)',
+              }}
             >
               <option value={0}>0s</option>
               <option value={2000}>2s</option>
@@ -106,7 +146,7 @@ export function LobbyView({ room }: { readonly room: ProjectedRoomState }) {
           </label>
 
           <label className="flex flex-col gap-1">
-            <span className="text-zinc-400">Sudden Death</span>
+            <span style={{ color: 'var(--text-secondary)' }}>Sudden Death</span>
             <select
               disabled={!isHost}
               value={room.settings.suddenDeathS}
@@ -116,7 +156,12 @@ export function LobbyView({ room }: { readonly room: ProjectedRoomState }) {
                   suddenDeathS: v === 'off' ? 'off' : (Number(v) as 30 | 45 | 60),
                 });
               }}
-              className="rounded-md border border-zinc-700 bg-zinc-950 px-2 py-1.5 text-zinc-100 disabled:opacity-60"
+              className="rounded-lg border px-2 py-1.5 disabled:opacity-60"
+              style={{
+                borderColor: 'var(--border-strong)',
+                backgroundColor: 'var(--bg-input)',
+                color: 'var(--text-primary)',
+              }}
             >
               <option value={30}>30s</option>
               <option value={45}>45s</option>
@@ -126,7 +171,7 @@ export function LobbyView({ room }: { readonly room: ProjectedRoomState }) {
           </label>
 
           <label className="flex flex-col gap-1">
-            <span className="text-zinc-400">Hard Mode</span>
+            <span style={{ color: 'var(--text-secondary)' }}>Hard Mode</span>
             <button
               type="button"
               disabled={!isHost}
@@ -134,11 +179,14 @@ export function LobbyView({ room }: { readonly room: ProjectedRoomState }) {
               onClick={() => {
                 updateSettings({ hardMode: !room.settings.hardMode });
               }}
-              className={`rounded-md border px-2 py-1.5 font-medium disabled:opacity-60 ${
-                room.settings.hardMode
-                  ? 'border-teal-500 bg-teal-950/60 text-teal-200'
-                  : 'border-zinc-700 bg-zinc-950 text-zinc-300'
-              }`}
+              className="rounded-lg border px-2 py-1.5 font-semibold transition disabled:opacity-60"
+              style={{
+                borderColor: room.settings.hardMode
+                  ? 'var(--accent-border)'
+                  : 'var(--border-strong)',
+                backgroundColor: room.settings.hardMode ? 'var(--accent-soft)' : 'var(--bg-input)',
+                color: room.settings.hardMode ? 'var(--accent)' : 'var(--text-secondary)',
+              }}
             >
               {room.settings.hardMode ? 'On' : 'Off'}
             </button>
@@ -150,7 +198,7 @@ export function LobbyView({ room }: { readonly room: ProjectedRoomState }) {
             type="button"
             disabled={!isHost || connectedPlayers.length < 2}
             onClick={startSeries}
-            className="w-full rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-500 focus-visible:outline-2 focus-visible:outline-teal-400 disabled:opacity-40"
+            className="accent-btn w-full rounded-xl px-4 py-2.5 text-sm font-semibold focus-visible:outline-2 disabled:opacity-40"
           >
             {isHost
               ? connectedPlayers.length < 2

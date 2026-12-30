@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import type { ProjectedRoomState } from '@ichnos/protocol';
+import type { PaletteId } from '../lib/colors.js';
 import { navigate } from '../lib/router.js';
 import { buildShareText, downloadShareCardPng } from '../lib/share.js';
 
 interface SeriesCompleteViewProps {
   readonly room: ProjectedRoomState;
-  readonly colorblind: boolean;
+  readonly paletteId: PaletteId;
 }
 
-export function SeriesCompleteView({ room, colorblind }: SeriesCompleteViewProps) {
+export function SeriesCompleteView({ room, paletteId }: SeriesCompleteViewProps) {
   const [copied, setCopied] = useState(false);
   const series = room.series;
   const standings = series?.finalStandings ?? [];
@@ -16,7 +17,7 @@ export function SeriesCompleteView({ room, colorblind }: SeriesCompleteViewProps
 
   const copyShare = async () => {
     try {
-      await navigator.clipboard.writeText(buildShareText(room, colorblind));
+      await navigator.clipboard.writeText(buildShareText(room, paletteId));
       setCopied(true);
       setTimeout(() => {
         setCopied(false);
@@ -27,10 +28,18 @@ export function SeriesCompleteView({ room, colorblind }: SeriesCompleteViewProps
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 rounded-xl border border-zinc-800 bg-zinc-900/80 p-5">
+    <div className="surface-card mx-auto flex w-full max-w-2xl flex-col gap-4 rounded-2xl p-6">
       <div className="text-center">
-        <p className="text-xs tracking-wider text-zinc-400 uppercase">Series Complete</p>
-        <h1 className="font-mono-wordmark mt-1 text-3xl font-bold text-zinc-100">
+        <p
+          className="font-mono text-xs tracking-wider uppercase"
+          style={{ color: 'var(--text-muted)' }}
+        >
+          Series Complete
+        </p>
+        <h1
+          className="font-mono-wordmark mt-1 text-3xl font-bold"
+          style={{ color: 'var(--text-primary)' }}
+        >
           Final Standings
         </h1>
       </div>
@@ -39,20 +48,33 @@ export function SeriesCompleteView({ room, colorblind }: SeriesCompleteViewProps
         {standings.map((s) => (
           <div
             key={s.playerId}
-            className={`flex items-center justify-between rounded-lg border px-4 py-3 text-sm ${
-              s.rank === 1 ? 'border-teal-500/70 bg-teal-950/30' : 'border-zinc-800 bg-zinc-950'
-            }`}
+            className="flex items-center justify-between rounded-xl border px-4 py-3 text-sm"
+            style={{
+              borderColor: s.rank === 1 ? 'var(--accent-border)' : 'var(--border-subtle)',
+              backgroundColor: s.rank === 1 ? 'var(--accent-soft)' : 'var(--bg-input)',
+            }}
           >
             <div className="flex items-center gap-3">
-              <span className="w-7 font-mono text-base font-bold text-teal-400">#{s.rank}</span>
-              <span className="font-semibold text-zinc-100">
+              <span
+                className="w-7 font-mono text-base font-bold"
+                style={{ color: 'var(--accent)' }}
+              >
+                #{s.rank}
+              </span>
+              <span className="font-semibold" style={{ color: 'var(--text-primary)' }}>
                 {nameById.get(s.playerId) ?? s.playerId}
               </span>
             </div>
-            <div className="flex items-center gap-4 font-mono text-xs text-zinc-300">
+            <div
+              className="flex items-center gap-4 font-mono text-xs"
+              style={{ color: 'var(--text-secondary)' }}
+            >
               <span>{(s.totalSolveMs / 1000).toFixed(2)}s</span>
               <span>{s.totalGuesses} g</span>
-              <span className="w-16 text-right text-sm font-bold text-teal-400">
+              <span
+                className="w-16 text-right text-sm font-bold"
+                style={{ color: 'var(--accent)' }}
+              >
                 {s.totalPoints} pts
               </span>
             </div>
@@ -61,13 +83,22 @@ export function SeriesCompleteView({ room, colorblind }: SeriesCompleteViewProps
       </div>
 
       {series !== undefined && (
-        <div className="flex flex-wrap justify-center gap-2 border-t border-zinc-800 pt-3">
+        <div
+          className="flex flex-wrap justify-center gap-2 border-t pt-3"
+          style={{ borderColor: 'var(--border-subtle)' }}
+        >
           {series.rounds.map((r) => (
             <span
               key={r.index}
-              className="rounded-md border border-zinc-800 bg-zinc-950 px-2.5 py-1 font-mono text-xs text-zinc-200"
+              className="rounded-lg border px-2.5 py-1 font-mono text-xs"
+              style={{
+                borderColor: 'var(--border-subtle)',
+                backgroundColor: 'var(--bg-input)',
+                color: 'var(--text-secondary)',
+              }}
             >
-              R{r.index + 1}: <strong className="text-teal-400">{r.settled?.word ?? '—'}</strong>
+              R{r.index + 1}:{' '}
+              <strong style={{ color: 'var(--accent)' }}>{r.settled?.word ?? '—'}</strong>
             </span>
           ))}
         </div>
@@ -79,16 +110,21 @@ export function SeriesCompleteView({ room, colorblind }: SeriesCompleteViewProps
           onClick={() => {
             void copyShare();
           }}
-          className="rounded-lg bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-500 focus-visible:outline-2 focus-visible:outline-teal-400"
+          className="accent-btn rounded-xl px-4 py-2 text-xs font-semibold focus-visible:outline-2"
         >
           {copied ? 'Copied emoji grid ✓' : 'Share text (spoiler-free)'}
         </button>
         <button
           type="button"
           onClick={() => {
-            downloadShareCardPng(room, colorblind);
+            downloadShareCardPng(room, paletteId);
           }}
-          className="rounded-lg border border-zinc-700 bg-zinc-950 px-4 py-2 text-xs font-semibold text-zinc-100 hover:border-zinc-500 focus-visible:outline-2 focus-visible:outline-teal-400"
+          className="rounded-xl border px-4 py-2 text-xs font-semibold transition hover:opacity-90 focus-visible:outline-2"
+          style={{
+            borderColor: 'var(--border-strong)',
+            backgroundColor: 'var(--bg-input)',
+            color: 'var(--text-primary)',
+          }}
         >
           Download PNG card
         </button>
@@ -97,7 +133,12 @@ export function SeriesCompleteView({ room, colorblind }: SeriesCompleteViewProps
           onClick={() => {
             navigate(`/r/${room.code}/replay`);
           }}
-          className="rounded-lg border border-zinc-700 bg-zinc-950 px-4 py-2 text-xs font-semibold text-zinc-100 hover:border-zinc-500 focus-visible:outline-2 focus-visible:outline-teal-400"
+          className="rounded-xl border px-4 py-2 text-xs font-semibold transition hover:opacity-90 focus-visible:outline-2"
+          style={{
+            borderColor: 'var(--border-strong)',
+            backgroundColor: 'var(--bg-input)',
+            color: 'var(--text-primary)',
+          }}
         >
           Open Replay
         </button>

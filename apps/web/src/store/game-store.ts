@@ -10,6 +10,7 @@ import {
   type WireSettings,
 } from '@ichnos/protocol';
 import { applyServerFrame } from './apply-frame.js';
+import { isPaletteId, type PaletteId, type ThemeMode } from '../lib/colors.js';
 
 export type ConnectionState =
   'idle' | 'connecting' | 'connected' | 'reconnecting' | 'resynced' | 'failed';
@@ -34,6 +35,8 @@ interface GameStore {
   pendingGuess: { readonly guessId: string; readonly word: string } | null;
   drainingMs: number | null;
   colorblind: boolean;
+  paletteId: PaletteId;
+  theme: ThemeMode;
   lastSeq: number;
   reconnectAttempts: number;
   desiredRoomCode: string | null;
@@ -52,6 +55,9 @@ interface GameStore {
   sendChat: (text: string) => void;
   sendReaction: (emoji: ReactionEmoji, targetPlayerId?: string) => void;
   toggleColorblind: () => void;
+  setPalette: (paletteId: PaletteId) => void;
+  toggleTheme: () => void;
+  setTheme: (theme: ThemeMode) => void;
   clearToast: () => void;
   handleVisibilityChange: () => void;
 }
@@ -109,6 +115,31 @@ function loadColorblind(): boolean {
   } catch {
     return false;
   }
+}
+
+function loadPalette(): PaletteId {
+  try {
+    const saved = localStorage.getItem('ichnos:palette');
+    return isPaletteId(saved) ? saved : 'trace';
+  } catch {
+    return 'trace';
+  }
+}
+
+function loadTheme(): ThemeMode {
+  try {
+    const saved = localStorage.getItem('ichnos:theme');
+    return saved === 'light' ? 'light' : 'dark';
+  } catch {
+    return 'dark';
+  }
+}
+
+function applyRootVisualAttrs(theme: ThemeMode, paletteId: PaletteId): void {
+  if (typeof document === 'undefined') return;
+  document.documentElement.dataset['theme'] = theme;
+  document.documentElement.dataset['palette'] = paletteId;
+  document.documentElement.classList.toggle('dark', theme === 'dark');
 }
 
 let reconnectTimer: number | undefined;
@@ -244,6 +275,8 @@ export const useGameStore = create<GameStore>((set, get) => {
     pendingGuess: null,
     drainingMs: null,
     colorblind: loadColorblind(),
+    paletteId: loadPalette(),
+    theme: loadTheme(),
     lastSeq: 0,
     reconnectAttempts: 0,
     desiredRoomCode: null,
@@ -387,6 +420,31 @@ export const useGameStore = create<GameStore>((set, get) => {
         // ignore
       }
       set({ colorblind: next });
+    },
+
+    setPalette: (paletteId) => {
+      try {
+        localStorage.setItem('ichnos:palette', paletteId);
+      } catch {
+        // ignore
+      }
+      applyRootVisualAttrs(get().theme, paletteId);
+      set({ paletteId });
+    },
+
+    toggleTheme: () => {
+      const next: ThemeMode = get().theme === 'dark' ? 'light' : 'dark';
+      get().setTheme(next);
+    },
+
+    setTheme: (theme) => {
+      try {
+        localStorage.setItem('ichnos:theme', theme);
+      } catch {
+        // ignore
+      }
+      applyRootVisualAttrs(theme, get().paletteId);
+      set({ theme });
     },
 
     clearToast: () => {

@@ -1,6 +1,13 @@
 import { useEffect, useState, type SubmitEvent } from 'react';
+import { HeroPreview } from '../components/HeroPreview.js';
 import { navigate } from '../lib/router.js';
 import { useGameStore } from '../store/game-store.js';
+
+const HIGHLIGHTS = [
+  { label: 'TIE BUCKET', value: '100ms' },
+  { label: 'REVEAL DELAY', value: '4s default' },
+  { label: 'FAIRNESS', value: 'SHA-256' },
+] as const;
 
 export function HomePage() {
   const [name, setName] = useState('');
@@ -30,72 +37,153 @@ export function HomePage() {
   };
 
   return (
-    <main className="mx-auto flex max-w-md flex-col gap-6 px-4 py-12">
-      <div className="text-center">
-        <h1 className="font-mono-wordmark text-5xl font-bold tracking-tight text-zinc-100">
+    <main className="mx-auto flex w-full max-w-5xl flex-col items-center gap-10 px-4 py-10 sm:py-14 lg:grid lg:grid-cols-[1.1fr_0.9fr] lg:items-center lg:gap-12 lg:py-20">
+      {/* Left hero column */}
+      <div className="flex flex-col items-center text-center lg:items-start lg:text-left">
+        <div
+          className="mb-4 inline-flex items-center gap-2 rounded-full border px-3 py-1 font-mono text-[11px] font-semibold tracking-wider uppercase"
+          style={{
+            borderColor: 'var(--accent-border)',
+            backgroundColor: 'var(--accent-soft)',
+            color: 'var(--accent)',
+          }}
+        >
+          <span
+            className="h-1.5 w-1.5 rounded-full animate-pulse"
+            style={{ backgroundColor: 'var(--accent)' }}
+            aria-hidden="true"
+          />
+          Live Word Race · 2–8 Players
+        </div>
+
+        <h1
+          className="font-mono-wordmark text-5xl font-bold tracking-tight sm:text-6xl"
+          style={{ color: 'var(--text-primary)' }}
+        >
           ichnos
         </h1>
-        <p className="mt-2 text-xs text-zinc-400">
-          ἴχνος (trace) — your opponents&apos; color patterns are the traces you follow to the
-          hidden word.
-        </p>
-        <p className="mt-1 text-sm font-medium text-teal-400">Follow the traces. Find the word.</p>
-      </div>
 
-      {toast !== null && (
-        <div
-          role="alert"
-          className="rounded-lg border border-amber-800 bg-amber-950/60 px-3 py-2 text-xs text-amber-200"
+        <p
+          className="mt-3 max-w-md text-sm leading-relaxed"
+          style={{ color: 'var(--text-secondary)' }}
         >
-          {toast}
-        </div>
-      )}
+          ἴχνος (<span className="italic">trace</span>) — same hidden word, same clock. Your
+          opponents&apos; color patterns are the only traces you get.
+        </p>
 
-      <div className="rounded-xl border border-zinc-800 bg-zinc-900/70 p-5">
-        <form onSubmit={onCreate} className="flex flex-col gap-3">
-          <label className="flex flex-col gap-1 text-xs">
-            <span className="text-zinc-400">Display name</span>
+        <p className="mt-2 font-mono text-sm font-semibold" style={{ color: 'var(--accent)' }}>
+          Follow the traces. Find the word.
+        </p>
+
+        {/* Action card */}
+        <div className="surface-card mt-6 w-full max-w-md rounded-2xl p-5">
+          {toast !== null && (
+            <div
+              role="alert"
+              className="mb-3 rounded-lg border border-amber-700/70 bg-amber-950/60 px-3 py-2 text-xs text-amber-200"
+            >
+              {toast}
+            </div>
+          )}
+
+          <form onSubmit={onCreate} className="flex flex-col gap-3">
+            <label className="flex flex-col gap-1.5 text-left text-xs">
+              <span
+                className="font-mono text-[11px] font-semibold tracking-wider uppercase"
+                style={{ color: 'var(--text-muted)' }}
+              >
+                Callsign
+              </span>
+              <input
+                type="text"
+                value={name}
+                maxLength={20}
+                onChange={(e) => {
+                  setName(e.target.value);
+                }}
+                placeholder="Enter your name"
+                className="rounded-lg border px-3 py-2.5 text-sm transition focus:outline-none"
+                style={{
+                  borderColor: 'var(--border-strong)',
+                  backgroundColor: 'var(--bg-input)',
+                  color: 'var(--text-primary)',
+                }}
+              />
+            </label>
+            <button
+              type="submit"
+              className="accent-btn w-full rounded-xl px-4 py-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
+            >
+              Create Room
+            </button>
+          </form>
+
+          <div className="my-4 flex items-center gap-3">
+            <div className="h-px flex-1" style={{ backgroundColor: 'var(--border-subtle)' }} />
+            <span
+              className="font-mono text-[10px] tracking-widest uppercase"
+              style={{ color: 'var(--text-muted)' }}
+            >
+              or join
+            </span>
+            <div className="h-px flex-1" style={{ backgroundColor: 'var(--border-subtle)' }} />
+          </div>
+
+          <form onSubmit={onJoin} className="flex gap-2">
             <input
               type="text"
-              value={name}
-              maxLength={20}
+              value={code}
+              maxLength={6}
               onChange={(e) => {
-                setName(e.target.value);
+                setCode(e.target.value.toUpperCase());
               }}
-              placeholder="Your name"
-              className="rounded-md border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder-zinc-500 focus:border-teal-500 focus:outline-none"
+              placeholder="ROOM CODE"
+              aria-label="6-character room code"
+              className="min-w-0 flex-1 rounded-lg border px-3 py-2.5 font-mono text-sm tracking-[0.2em] uppercase transition focus:outline-none"
+              style={{
+                borderColor: 'var(--border-strong)',
+                backgroundColor: 'var(--bg-input)',
+                color: 'var(--text-primary)',
+              }}
             />
-          </label>
-          <button
-            type="submit"
-            className="w-full rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-500 focus-visible:outline-2 focus-visible:outline-teal-400"
-          >
-            Create Room
-          </button>
-        </form>
+            <button
+              type="submit"
+              disabled={code.trim().length !== 6}
+              className="rounded-xl border px-5 py-2.5 text-sm font-semibold transition hover:opacity-90 focus-visible:outline-2 disabled:opacity-40"
+              style={{
+                borderColor: 'var(--border-strong)',
+                backgroundColor: 'var(--bg-input)',
+                color: 'var(--text-primary)',
+              }}
+            >
+              Join
+            </button>
+          </form>
+        </div>
 
-        <div className="my-4 border-t border-zinc-800" />
+        {/* Minimal gaming telemetry strip */}
+        <div className="mt-5 flex flex-wrap justify-center gap-2 lg:justify-start">
+          {HIGHLIGHTS.map((h) => (
+            <div
+              key={h.label}
+              className="flex items-center gap-2 rounded-lg border px-2.5 py-1.5 font-mono text-[11px]"
+              style={{
+                borderColor: 'var(--border-subtle)',
+                backgroundColor: 'var(--bg-surface)',
+              }}
+            >
+              <span style={{ color: 'var(--text-muted)' }}>{h.label}</span>
+              <span className="font-bold" style={{ color: 'var(--text-primary)' }}>
+                {h.value}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
 
-        <form onSubmit={onJoin} className="flex gap-2">
-          <input
-            type="text"
-            value={code}
-            maxLength={6}
-            onChange={(e) => {
-              setCode(e.target.value.toUpperCase());
-            }}
-            placeholder="ROOM CODE"
-            aria-label="6-character room code"
-            className="min-w-0 flex-1 rounded-md border border-zinc-700 bg-zinc-950 px-3 py-2 font-mono text-sm tracking-widest text-zinc-100 uppercase placeholder-zinc-500 focus:border-teal-500 focus:outline-none"
-          />
-          <button
-            type="submit"
-            disabled={code.trim().length !== 6}
-            className="rounded-lg border border-zinc-700 bg-zinc-950 px-4 py-2 text-sm font-semibold text-zinc-100 hover:border-teal-500 focus-visible:outline-2 focus-visible:outline-teal-400 disabled:opacity-40"
-          >
-            Join
-          </button>
-        </form>
+      {/* Right floating preview column */}
+      <div className="w-full">
+        <HeroPreview />
       </div>
     </main>
   );

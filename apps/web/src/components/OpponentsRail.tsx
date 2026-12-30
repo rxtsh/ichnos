@@ -1,13 +1,14 @@
 import type { ProjectedRoomState } from '@ichnos/protocol';
-import { getPalette } from '../lib/colors.js';
+import { getPalette, type PaletteId } from '../lib/colors.js';
 
 interface OpponentsRailProps {
   readonly room: ProjectedRoomState;
+  readonly paletteId: PaletteId;
   readonly colorblind: boolean;
 }
 
-export function OpponentsRail({ room, colorblind }: OpponentsRailProps) {
-  const palette = getPalette(colorblind);
+export function OpponentsRail({ room, paletteId, colorblind }: OpponentsRailProps) {
+  const palette = getPalette(paletteId);
   const series = room.series;
   const round = series?.rounds.find((r) => r.index === series.current);
   const opponents = room.players.filter(
@@ -16,7 +17,7 @@ export function OpponentsRail({ room, colorblind }: OpponentsRailProps) {
 
   if (opponents.length === 0) {
     return (
-      <div className="rounded-lg border border-zinc-800 bg-zinc-900/50 p-3 text-xs text-zinc-400">
+      <div className="surface-card rounded-xl p-3 text-xs" style={{ color: 'var(--text-muted)' }}>
         No opponents racing yet.
       </div>
     );
@@ -35,14 +36,25 @@ export function OpponentsRail({ room, colorblind }: OpponentsRailProps) {
           return (
             <div
               key={opp.playerId}
-              className={`min-w-[92px] shrink-0 rounded-lg border p-2 transition lg:min-w-0 ${
-                isSolved ? 'border-teal-600/70 bg-teal-950/20' : 'border-zinc-800 bg-zinc-900/70'
-              } ${isAbandoned ? 'opacity-45' : ''}`}
+              style={{
+                borderColor: isSolved ? 'var(--accent-border)' : 'var(--border-subtle)',
+                backgroundColor: isSolved
+                  ? 'color-mix(in srgb, var(--accent) 12%, var(--bg-surface))'
+                  : 'var(--bg-surface)',
+              }}
+              className={`min-w-[94px] shrink-0 rounded-xl border p-2.5 backdrop-blur-md transition lg:min-w-0 ${
+                isAbandoned ? 'opacity-45' : ''
+              }`}
             >
-              <div className="mb-1 flex items-center justify-between gap-1 text-[11px]">
-                <span className="truncate font-medium text-zinc-200">{opp.name}</span>
+              <div className="mb-1.5 flex items-center justify-between gap-1 text-[11px]">
+                <span className="truncate font-semibold" style={{ color: 'var(--text-primary)' }}>
+                  {opp.name}
+                </span>
                 {isSolved && (
-                  <span className={`rounded px-1 text-[10px] font-bold text-white ${palette.C.bg}`}>
+                  <span
+                    className="rounded px-1 text-[10px] font-bold text-white"
+                    style={{ backgroundColor: palette.C.hex }}
+                  >
                     ✓
                   </span>
                 )}
@@ -59,16 +71,20 @@ export function OpponentsRail({ room, colorblind }: OpponentsRailProps) {
                   const isPending = rowPattern === undefined && rIdx < totalRows;
                   return Array.from({ length: 5 }).map((__, cIdx) => {
                     const tile = rowPattern?.[cIdx];
-                    const cls =
-                      tile !== undefined
-                        ? palette[tile].bg
-                        : isPending
-                          ? 'bg-zinc-600/70 animate-pulse'
-                          : 'bg-zinc-800';
                     return (
                       <div
                         key={`${rIdx}-${cIdx}`}
-                        className={`flex items-center justify-center rounded-[2px] text-[6px] text-white/90 ${cls}`}
+                        style={{
+                          backgroundColor:
+                            tile !== undefined
+                              ? palette[tile].hex
+                              : isPending
+                                ? 'var(--text-muted)'
+                                : 'var(--bg-key)',
+                        }}
+                        className={`flex items-center justify-center rounded-[2px] text-[6px] text-white/90 ${
+                          isPending ? 'animate-pulse opacity-60' : ''
+                        }`}
                       >
                         {colorblind && tile !== undefined ? palette[tile].symbol : ''}
                       </div>
@@ -77,7 +93,10 @@ export function OpponentsRail({ room, colorblind }: OpponentsRailProps) {
                 })}
               </div>
 
-              <div className="mt-1 flex items-center justify-between font-mono text-[10px] text-zinc-400">
+              <div
+                className="mt-1.5 flex items-center justify-between font-mono text-[10px]"
+                style={{ color: 'var(--text-muted)' }}
+              >
                 <span>{totalRows}/6</span>
                 <span>
                   {opp.pingMs !== undefined

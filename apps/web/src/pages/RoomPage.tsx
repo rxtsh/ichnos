@@ -16,6 +16,7 @@ export function RoomPage({ code }: { readonly code: string }) {
   const currentInput = useGameStore((s) => s.currentInput);
   const pendingGuess = useGameStore((s) => s.pendingGuess);
   const colorblind = useGameStore((s) => s.colorblind);
+  const paletteId = useGameStore((s) => s.paletteId);
   const joinRoom = useGameStore((s) => s.joinRoom);
   const setInputChar = useGameStore((s) => s.setInputChar);
   const backspace = useGameStore((s) => s.backspace);
@@ -85,9 +86,17 @@ export function RoomPage({ code }: { readonly code: string }) {
     };
     return (
       <main className="mx-auto max-w-sm px-4 py-16">
-        <div className="rounded-xl border border-zinc-800 bg-zinc-900/70 p-5 text-center">
-          <p className="text-xs tracking-wider text-zinc-400 uppercase">Joining Room</p>
-          <p className="font-mono-wordmark mt-1 text-3xl font-bold tracking-[0.2em] text-teal-400">
+        <div className="surface-card rounded-2xl p-6 text-center">
+          <p
+            className="font-mono text-xs tracking-wider uppercase"
+            style={{ color: 'var(--text-muted)' }}
+          >
+            Joining Room
+          </p>
+          <p
+            className="font-mono-wordmark mt-1 text-3xl font-bold tracking-[0.2em]"
+            style={{ color: 'var(--accent)' }}
+          >
             {code}
           </p>
           <form onSubmit={onJoin} className="mt-4 flex flex-col gap-3">
@@ -100,11 +109,16 @@ export function RoomPage({ code }: { readonly code: string }) {
               }}
               placeholder="Enter your display name"
               aria-label="Display name"
-              className="rounded-md border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder-zinc-500 focus:border-teal-500 focus:outline-none"
+              className="rounded-lg border px-3 py-2.5 text-sm focus:outline-none"
+              style={{
+                borderColor: 'var(--border-strong)',
+                backgroundColor: 'var(--bg-input)',
+                color: 'var(--text-primary)',
+              }}
             />
             <button
               type="submit"
-              className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-500 focus-visible:outline-2 focus-visible:outline-teal-400"
+              className="accent-btn rounded-xl px-4 py-2.5 text-sm font-semibold focus-visible:outline-2"
             >
               Join Room
             </button>
@@ -156,7 +170,9 @@ export function RoomPage({ code }: { readonly code: string }) {
           <p className="text-xs tracking-wider text-zinc-400 uppercase">
             Round {(series?.current ?? 0) + 1} of {series?.roundCount ?? 3}
           </p>
-          <p className="font-mono-wordmark text-4xl font-bold text-teal-400">Get ready...</p>
+          <p className="font-mono-wordmark text-4xl font-bold" style={{ color: 'var(--accent)' }}>
+            Get ready...
+          </p>
           <p className="text-xs text-zinc-500">Same word. Same clock.</p>
         </div>
       )}
@@ -164,7 +180,7 @@ export function RoomPage({ code }: { readonly code: string }) {
       {room.phase === 'ROUND_LIVE' && (
         <div className="grid gap-4 lg:grid-cols-[200px_1fr_280px]">
           <div className="order-1">
-            <OpponentsRail room={room} colorblind={colorblind} />
+            <OpponentsRail room={room} paletteId={paletteId} colorblind={colorblind} />
           </div>
 
           <div className="order-2 flex flex-col items-center gap-3">
@@ -191,12 +207,13 @@ export function RoomPage({ code }: { readonly code: string }) {
               rows={ownRows}
               currentInput={currentInput}
               pendingWord={pendingGuess?.word ?? null}
+              paletteId={paletteId}
               colorblind={colorblind}
             />
 
             <Keyboard
               rows={ownRows}
-              colorblind={colorblind}
+              paletteId={paletteId}
               disabled={inputLocked}
               onChar={setInputChar}
               onBackspace={backspace}
@@ -210,11 +227,9 @@ export function RoomPage({ code }: { readonly code: string }) {
         </div>
       )}
 
-      {room.phase === 'ROUND_SETTLED' && <RoundSettledView room={room} colorblind={colorblind} />}
+      {room.phase === 'ROUND_SETTLED' && <RoundSettledView room={room} paletteId={paletteId} />}
 
-      {room.phase === 'SERIES_COMPLETE' && (
-        <SeriesCompleteView room={room} colorblind={colorblind} />
-      )}
+      {room.phase === 'SERIES_COMPLETE' && <SeriesCompleteView room={room} paletteId={paletteId} />}
     </main>
   );
 }

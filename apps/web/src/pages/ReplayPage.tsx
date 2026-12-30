@@ -44,29 +44,48 @@ export function ReplayPage({ code }: { readonly code: string }) {
   return (
     <main className="mx-auto flex max-w-2xl flex-col gap-4 px-4 py-8">
       <div className="flex items-center justify-between">
-        <h1 className="font-mono-wordmark text-2xl font-bold text-zinc-100">Replay · {code}</h1>
+        <h1
+          className="font-mono-wordmark text-2xl font-bold"
+          style={{ color: 'var(--text-primary)' }}
+        >
+          Replay · {code}
+        </h1>
         <button
           type="button"
           onClick={() => {
             navigate('/');
           }}
-          className="rounded-md border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs text-zinc-200 hover:border-zinc-500"
+          className="rounded-lg border px-3 py-1.5 text-xs font-medium transition hover:opacity-90"
+          style={{
+            borderColor: 'var(--border-strong)',
+            backgroundColor: 'var(--bg-surface)',
+            color: 'var(--text-primary)',
+          }}
         >
           Back home
         </button>
       </div>
 
       {error !== null ? (
-        <div className="rounded-lg border border-zinc-800 bg-zinc-900 p-6 text-center text-sm text-zinc-400">
+        <div
+          className="surface-card rounded-2xl p-6 text-center text-sm"
+          style={{ color: 'var(--text-muted)' }}
+        >
           {error}
         </div>
       ) : events.length === 0 ? (
-        <div className="rounded-lg border border-zinc-800 bg-zinc-900 p-6 text-center text-sm text-zinc-400">
+        <div
+          className="surface-card rounded-2xl p-6 text-center text-sm"
+          style={{ color: 'var(--text-muted)' }}
+        >
           Loading replay events...
         </div>
       ) : (
-        <div className="rounded-xl border border-zinc-800 bg-zinc-900/70 p-4">
-          <div className="mb-3 flex items-center justify-between text-xs text-zinc-400">
+        <div className="surface-card rounded-2xl p-4">
+          <div
+            className="mb-3 flex items-center justify-between text-xs"
+            style={{ color: 'var(--text-muted)' }}
+          >
             <span>
               Event {index + 1} / {events.length}
             </span>
@@ -82,10 +101,18 @@ export function ReplayPage({ code }: { readonly code: string }) {
               setIndex(Number(e.target.value));
             }}
             aria-label="Replay event scrubber"
-            className="w-full accent-teal-500"
+            className="w-full"
+            style={{ accentColor: 'var(--accent)' }}
           />
 
-          <pre className="mt-4 max-h-96 overflow-auto rounded-lg border border-zinc-800 bg-zinc-950 p-3 font-mono text-xs text-zinc-200">
+          <pre
+            className="mt-4 max-h-96 overflow-auto rounded-xl border p-3 font-mono text-xs"
+            style={{
+              borderColor: 'var(--border-subtle)',
+              backgroundColor: 'var(--bg-input)',
+              color: 'var(--text-primary)',
+            }}
+          >
             {JSON.stringify(current, null, 2)}
           </pre>
         </div>

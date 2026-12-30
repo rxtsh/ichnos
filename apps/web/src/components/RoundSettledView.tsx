@@ -1,18 +1,18 @@
 import { useEffect, useState } from 'react';
 import type { ProjectedRoomState } from '@ichnos/protocol';
-import { getPalette } from '../lib/colors.js';
+import { getPalette, type PaletteId } from '../lib/colors.js';
 import { verifyCommitReveal } from '../lib/verify.js';
 import { useGameStore } from '../store/game-store.js';
 
 interface RoundSettledViewProps {
   readonly room: ProjectedRoomState;
-  readonly colorblind: boolean;
+  readonly paletteId: PaletteId;
 }
 
-export function RoundSettledView({ room, colorblind }: RoundSettledViewProps) {
+export function RoundSettledView({ room, paletteId }: RoundSettledViewProps) {
   const skipSettled = useGameStore((s) => s.skipSettled);
   const [verified, setVerified] = useState<boolean | null>(null);
-  const palette = getPalette(colorblind);
+  const palette = getPalette(paletteId);
   const series = room.series;
   const round = series?.rounds.find((r) => r.index === series.current);
   const settled = round?.settled;
@@ -36,13 +36,19 @@ export function RoundSettledView({ room, colorblind }: RoundSettledViewProps) {
   const nameById = new Map(room.players.map((p) => [p.playerId, p.name]));
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 rounded-xl border border-zinc-800 bg-zinc-900/80 p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-3">
+    <div className="surface-card mx-auto flex w-full max-w-3xl flex-col gap-4 rounded-2xl p-5">
+      <div
+        className="flex flex-wrap items-center justify-between gap-2 border-b pb-3"
+        style={{ borderColor: 'var(--border-subtle)' }}
+      >
         <div>
-          <p className="text-xs tracking-wider text-zinc-400 uppercase">
+          <p className="text-xs tracking-wider uppercase" style={{ color: 'var(--text-muted)' }}>
             Round {round.index + 1} of {series.roundCount} Settled
           </p>
-          <p className="font-mono-wordmark mt-0.5 text-3xl font-bold tracking-[0.2em] text-teal-400">
+          <p
+            className="font-mono-wordmark mt-0.5 text-3xl font-bold tracking-[0.2em]"
+            style={{ color: 'var(--accent)' }}
+          >
             {settled.word}
           </p>
         </div>
@@ -69,7 +75,7 @@ export function RoundSettledView({ room, colorblind }: RoundSettledViewProps) {
             <button
               type="button"
               onClick={skipSettled}
-              className="rounded-md bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-500 focus-visible:outline-2 focus-visible:outline-teal-400"
+              className="accent-btn rounded-lg px-3 py-1.5 text-xs font-semibold focus-visible:outline-2"
             >
               {round.index + 1 < series.roundCount ? 'Next Round' : 'View Podium'}
             </button>
@@ -82,20 +88,29 @@ export function RoundSettledView({ room, colorblind }: RoundSettledViewProps) {
         {settled.standings.map((s) => (
           <div
             key={s.playerId}
-            className="flex items-center justify-between rounded-md border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs"
+            className="flex items-center justify-between rounded-lg border px-3 py-2 text-xs"
+            style={{
+              borderColor: 'var(--border-subtle)',
+              backgroundColor: 'var(--bg-input)',
+            }}
           >
             <div className="flex items-center gap-2">
-              <span className="w-6 font-mono font-bold text-zinc-400">
+              <span className="w-6 font-mono font-bold" style={{ color: 'var(--text-muted)' }}>
                 {s.placement !== undefined ? `#${s.placement}` : '—'}
               </span>
-              <span className="font-medium text-zinc-100">
+              <span className="font-medium" style={{ color: 'var(--text-primary)' }}>
                 {nameById.get(s.playerId) ?? s.playerId}
               </span>
             </div>
-            <div className="flex items-center gap-3 font-mono text-zinc-300">
+            <div
+              className="flex items-center gap-3 font-mono"
+              style={{ color: 'var(--text-secondary)' }}
+            >
               <span>{s.solveMs !== undefined ? `${(s.solveMs / 1000).toFixed(2)}s` : 'DNF'}</span>
               <span>{s.guessesUsed}/6</span>
-              <span className="w-12 text-right font-bold text-teal-400">+{s.points}</span>
+              <span className="w-12 text-right font-bold" style={{ color: 'var(--accent)' }}>
+                +{s.points}
+              </span>
             </div>
           </div>
         ))}
@@ -108,9 +123,16 @@ export function RoundSettledView({ room, colorblind }: RoundSettledViewProps) {
           return (
             <div
               key={s.playerId}
-              className="rounded-lg border border-zinc-800 bg-zinc-950 p-2 text-center"
+              className="rounded-xl border p-2.5 text-center"
+              style={{
+                borderColor: 'var(--border-subtle)',
+                backgroundColor: 'var(--bg-input)',
+              }}
             >
-              <p className="mb-1.5 truncate text-xs font-medium text-zinc-200">
+              <p
+                className="mb-1.5 truncate text-xs font-medium"
+                style={{ color: 'var(--text-primary)' }}
+              >
                 {nameById.get(s.playerId) ?? s.playerId}
               </p>
               <div className="mx-auto flex w-fit flex-col gap-0.5">
@@ -121,7 +143,8 @@ export function RoundSettledView({ room, colorblind }: RoundSettledViewProps) {
                       return (
                         <span
                           key={cIdx}
-                          className={`flex h-6 w-6 items-center justify-center rounded-[2px] font-mono text-[11px] font-bold text-white ${palette[tile].bg}`}
+                          style={{ backgroundColor: palette[tile].hex }}
+                          className="flex h-6 w-6 items-center justify-center rounded-[3px] font-mono text-[11px] font-bold text-white"
                         >
                           {ch}
                         </span>
