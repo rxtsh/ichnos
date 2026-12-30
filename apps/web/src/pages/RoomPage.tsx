@@ -270,14 +270,29 @@ export function RoomPage({ code }: { readonly code: string }) {
               </span>
               {round?.scoring !== undefined && (
                 <span
-                  className="rounded-lg border px-2.5 py-1 font-semibold"
-                  style={{
-                    borderColor: 'var(--border-subtle)',
-                    backgroundColor: 'var(--bg-surface)',
-                    color: 'var(--text-secondary)',
-                  }}
+                  title={`Par: ${Math.round(round.scoring.referenceMs / 1000)}s`}
+                  className="rounded-lg border px-2.5 py-1 font-semibold capitalize"
+                  style={
+                    round.scoring.tier === 'easy'
+                      ? {
+                          borderColor: 'rgba(20, 184, 166, 0.45)',
+                          backgroundColor: 'rgba(20, 184, 166, 0.14)',
+                          color: '#2dd4bf',
+                        }
+                      : round.scoring.tier === 'hard'
+                        ? {
+                            borderColor: 'rgba(244, 63, 94, 0.45)',
+                            backgroundColor: 'rgba(244, 63, 94, 0.14)',
+                            color: '#fb7185',
+                          }
+                        : {
+                            borderColor: 'rgba(245, 158, 11, 0.45)',
+                            backgroundColor: 'rgba(245, 158, 11, 0.14)',
+                            color: '#fbbf24',
+                          }
+                  }
                 >
-                  Par: {Math.round(round.scoring.referenceMs / 1000)}s
+                  {round.scoring.tier}
                 </span>
               )}
               <span
