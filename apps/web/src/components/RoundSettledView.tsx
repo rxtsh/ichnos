@@ -1,7 +1,5 @@
-import { useEffect, useState } from 'react';
 import type { ProjectedRoomState } from '@ichnos/protocol';
 import { getPalette, type PaletteId } from '../lib/colors.js';
-import { verifyCommitReveal } from '../lib/verify.js';
 import { useGameStore } from '../store/game-store.js';
 
 interface RoundSettledViewProps {
@@ -11,23 +9,11 @@ interface RoundSettledViewProps {
 
 export function RoundSettledView({ room, paletteId }: RoundSettledViewProps) {
   const skipSettled = useGameStore((s) => s.skipSettled);
-  const [verified, setVerified] = useState<boolean | null>(null);
   const palette = getPalette(paletteId);
   const series = room.series;
   const round = series?.rounds.find((r) => r.index === series.current);
   const settled = round?.settled;
   const isHost = room.hostId === room.you.playerId;
-
-  useEffect(() => {
-    if (round === undefined || settled === undefined) return;
-    let active = true;
-    void verifyCommitReveal(settled.word, settled.salt, round.commitment).then((ok) => {
-      if (active) setVerified(ok);
-    });
-    return () => {
-      active = false;
-    };
-  }, [round, settled]);
 
   if (round === undefined || settled === undefined || series === undefined) {
     return null;
@@ -58,23 +44,6 @@ export function RoundSettledView({ room, paletteId }: RoundSettledViewProps) {
         </div>
 
         <div className="flex items-center gap-2">
-          <span
-            className={`rounded-md border px-2.5 py-1 text-xs font-medium ${
-              verified === true
-                ? 'border-teal-600/60 bg-teal-950/60 text-teal-300'
-                : verified === false
-                  ? 'border-red-600/60 bg-red-950/60 text-red-300'
-                  : 'border-zinc-700 bg-zinc-950 text-zinc-400'
-            }`}
-            title={`SHA256(${settled.word}:${settled.salt})`}
-          >
-            {verified === true
-              ? 'commit-reveal verified ✓'
-              : verified === false
-                ? 'verification failed'
-                : 'verifying...'}
-          </span>
-
           {isHost ? (
             <button
               type="button"

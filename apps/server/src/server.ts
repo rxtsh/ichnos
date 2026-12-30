@@ -174,57 +174,94 @@ export function createIchnosServer(overrides: Partial<ServerConfig> = {}): Ichno
     return { roomId, code, matches };
   });
 
-  app.get<{ Params: { code: string } }>('/api/rooms/:code/replay', (req, reply) => {
-    const code = req.params.code.toUpperCase();
-    const room = roomManager.getByCode(code);
-    const stored = eventLog.getRoomByCode(code);
-    const roomId = room?.roomId ?? stored?.roomId;
-    if (roomId === undefined) {
-      return reply.code(404).send({ error: 'room_not_found' });
-    }
-    if (room !== undefined && room.state.phase !== 'SERIES_COMPLETE') {
-      return reply.code(409).send({ error: 'series_not_complete' });
-    }
-    const entries = eventLog.getEventsAfter(roomId, 0);
-    const players: Record<string, { name: string; avatar: string }> = {};
-    if (stored !== undefined) {
-      players[stored.hostId] = { name: stored.hostName, avatar: stored.hostAvatar ?? '🐺' };
-    }
-    if (room !== undefined) {
-      for (const [pid, info] of Object.entries(room.state.players)) {
-        players[pid] = { name: info.name, avatar: info.avatar ?? '🐺' };
+  app.get<{ Params: { code: string }; Querystring: { matchId?: string } }>(
+    '/api/rooms/:code/replay',
+    (req, reply) => {
+      const code = req.params.code.toUpperCase();
+      const room = roomManager.getByCode(code);
+      const stored = eventLog.getRoomByCode(code);
+      const roomId = room?.roomId ?? stored?.roomId;
+      if (roomId === undefined) {
+        return reply.code(404).send({ error: 'room_not_found' });
       }
-    }
-    const events = entries
-      .map((e) => ({ seq: e.seq, env: eventLog.parseLogEnvelope(e), createdAt: e.createdAt }))
-      .filter((e) => e.env.kind === 'emitted' || e.env.kind === 'chat')
-      .map((e) => {
-        const data = e.env.data as {
-          type?: string;
-          playerId?: string;
-          name?: string;
-          avatar?: string;
-        };
-        if (data.type === 'internal.round.secret') return null;
-        if (
-          data.type === 'player.joined' &&
-          data.playerId !== undefined &&
-          data.name !== undefined
-        ) {
-          players[data.playerId] = { name: data.name, avatar: data.avatar ?? '🐺' };
+      const matchIdRaw = req.query.matchId;
+      const requestedMatchId =
+        matchIdRaw !== undefined && /^\d+$/.test(matchIdRaw) ? Number(matchIdRaw) : undefined;
+      if (
+        requestedMatchId === undefined &&
+        room !== undefined &&
+        room.state.phase !== 'SERIES_COMPLETE'
+      ) {
+        return reply.code(409).send({ error: 'series_not_complete' });
+      }
+      const entries = eventLog.getEventsAfter(roomId, 0);
+      const players: Record<string, { name: string; avatar: string }> = {};
+      if (stored !== undefined) {
+        players[stored.hostId] = { name: stored.hostName, avatar: stored.hostAvatar ?? '🐺' };
+      }
+      if (room !== undefined) {
+        for (const [pid, info] of Object.entries(room.state.players)) {
+          players[pid] = { name: info.name, avatar: info.avatar ?? '🐺' };
         }
-        // Strip guessed words from timeline events so only color patterns & timings are exposed.
-        if (data.type === 'guess.accepted') {
-          const rest = Object.fromEntries(
-            Object.entries(e.env.data as Record<string, unknown>).filter(([k]) => k !== 'word'),
-          );
-          return { seq: e.seq, kind: e.env.kind, data: rest, createdAt: e.createdAt };
+      }
+      const allEvents = entries
+        .map((e) => ({ seq: e.seq, env: eventLog.parseLogEnvelope(e), createdAt: e.createdAt }))
+        .filter((e) => e.env.kind === 'emitted' || e.env.kind === 'chat')
+        .map((e) => {
+          const data = e.env.data as {
+            type?: string;
+            playerId?: string;
+            name?: string;
+            avatar?: string;
+          };
+          if (data.type === 'internal.round.secret') return null;
+          if (
+            data.type === 'player.joined' &&
+            data.playerId !== undefined &&
+            data.name !== undefined
+          ) {
+            players[data.playerId] = { name: data.name, avatar: data.avatar ?? '🐺' };
+          }
+          // Strip guessed words from timeline events so only color patterns & timings are exposed.
+          if (data.type === 'guess.accepted') {
+            const rest = Object.fromEntries(
+              Object.entries(e.env.data as Record<string, unknown>).filter(([k]) => k !== 'word'),
+            );
+            return { seq: e.seq, kind: e.env.kind, data: rest, createdAt: e.createdAt };
+          }
+          return { seq: e.seq, kind: e.env.kind, data: e.env.data, createdAt: e.createdAt };
+        })
+        .filter((e) => e !== null);
+
+      // Partition emitted events into completed series segments delimited by series.completed.
+      const completedSegments: (typeof allEvents)[] = [];
+      let current: typeof allEvents = [];
+      for (const ev of allEvents) {
+        const type = (ev.data as { type?: string }).type;
+        if (type === 'series.started' || type === 'series.restarted') {
+          current = [];
         }
-        return { seq: e.seq, kind: e.env.kind, data: e.env.data, createdAt: e.createdAt };
-      })
-      .filter((e) => e !== null);
-    return { roomId, code, players, events };
-  });
+        current.push(ev);
+        if (type === 'series.completed') {
+          completedSegments.push(current);
+          current = [];
+        }
+      }
+
+      if (requestedMatchId !== undefined) {
+        // match_history is returned newest-first; reverse to match chronological segment order.
+        const historyAsc = [...eventLog.getMatchHistory(roomId)].reverse();
+        const segIdx = historyAsc.findIndex((m) => m.id === requestedMatchId);
+        if (segIdx < 0 || segIdx >= completedSegments.length) {
+          return reply.code(404).send({ error: 'match_not_found' });
+        }
+        return { roomId, code, players, events: completedSegments[segIdx] ?? [] };
+      }
+
+      const latest = completedSegments[completedSegments.length - 1] ?? [];
+      return { roomId, code, players, events: latest };
+    },
+  );
 
   const staticDir = config.staticDir;
   if (staticDir !== undefined && existsSync(staticDir)) {

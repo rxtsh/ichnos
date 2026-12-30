@@ -128,11 +128,23 @@ describe('Phase 9 ops endpoints (/metrics, /og, /r/:code meta, /replay)', () => 
       const history = await srv.app.inject({ method: 'GET', url: `/api/rooms/${code}/history` });
       expect(history.statusCode).toBe(200);
       const historyBody = history.json<{
-        matches: { roundCount: number; standings: unknown[]; words: string[] }[];
+        matches: { id: number; roundCount: number; standings: unknown[]; words: string[] }[];
       }>();
       expect(historyBody.matches.length).toBe(1);
       expect(historyBody.matches[0]?.roundCount).toBe(1);
       expect(historyBody.matches[0]?.standings.length).toBe(2);
+
+      // Restart back to lobby and verify completed match timeline is still readable by matchId
+      const matchId = historyBody.matches[0]?.id;
+      a.send('series.restart', {});
+      await a.waitFor((f) => f.type === 'series.restarted');
+      const pastReplay = await srv.app.inject({
+        method: 'GET',
+        url: `/api/rooms/${code}/replay?matchId=${matchId}`,
+      });
+      expect(pastReplay.statusCode).toBe(200);
+      expect(pastReplay.body).not.toContain('internal.round.secret');
+      expect(pastReplay.body).toContain('series.completed');
     } finally {
       await a.close();
       await b.close();

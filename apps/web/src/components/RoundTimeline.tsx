@@ -80,11 +80,17 @@ function buildRounds(events: readonly ReplayEvent[]): RoundSummary[] {
 
 interface RoundTimelineProps {
   readonly code: string;
+  readonly matchId?: number;
   readonly compact?: boolean;
   readonly refreshKey?: string | number;
 }
 
-export function RoundTimeline({ code, compact = false, refreshKey = 0 }: RoundTimelineProps) {
+export function RoundTimeline({
+  code,
+  matchId,
+  compact = false,
+  refreshKey = 0,
+}: RoundTimelineProps) {
   const paletteId = useGameStore((s) => s.paletteId);
   const palette = getPalette(paletteId);
 
@@ -97,7 +103,11 @@ export function RoundTimeline({ code, compact = false, refreshKey = 0 }: RoundTi
   useEffect(() => {
     let active = true;
     setLoading(true);
-    fetch(`/api/rooms/${code}/replay`)
+    const url =
+      matchId !== undefined
+        ? `/api/rooms/${code}/replay?matchId=${matchId}`
+        : `/api/rooms/${code}/replay`;
+    fetch(url)
       .then(async (res) => {
         if (!res.ok) {
           throw new Error(res.status === 409 ? 'Series not complete yet.' : 'Replay not found.');
@@ -122,7 +132,7 @@ export function RoundTimeline({ code, compact = false, refreshKey = 0 }: RoundTi
     return () => {
       active = false;
     };
-  }, [code, refreshKey]);
+  }, [code, matchId, refreshKey]);
 
   const rounds = useMemo(() => buildRounds(events), [events]);
   const activeRound = rounds.find((r) => r.roundIndex === selectedRound) ?? rounds[0];
