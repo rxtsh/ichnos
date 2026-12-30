@@ -1,7 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { DEFAULT_AVATARS, isSingleEmoji } from '@ichnos/protocol';
-import { IconChevronDown } from './ui/Icons.js';
-import { Input } from './ui/Input.js';
 
 interface AvatarPickerProps {
   readonly value: string;
@@ -61,32 +59,56 @@ export function AvatarPicker({ value, onChange }: AvatarPickerProps) {
         aria-haspopup="dialog"
         aria-expanded={open}
         title="Choose avatar emoji"
-        className="ui-focus flex h-10 items-center gap-1.5 rounded-md border px-2.5 text-lg transition hover:bg-[var(--bg-inset)]"
+        className="flex h-[42px] items-center gap-1.5 rounded-lg border px-2.5 text-lg transition hover:opacity-90 focus-visible:outline-2"
         style={{
-          borderColor: open ? 'var(--accent)' : 'var(--border-strong)',
-          backgroundColor: 'var(--bg-panel)',
-          color: 'var(--text-muted)',
+          borderColor: open ? 'var(--accent-border)' : 'var(--border-strong)',
+          backgroundColor: open ? 'var(--accent-soft)' : 'var(--bg-input)',
+          boxShadow: open ? '0 0 0 2px var(--accent-soft)' : undefined,
         }}
       >
-        <span className="leading-none">{value}</span>
-        <IconChevronDown size={13} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
+        <span>{value}</span>
+        <svg
+          width="11"
+          height="11"
+          viewBox="0 0 12 12"
+          fill="none"
+          aria-hidden="true"
+          className={`transition-transform ${open ? 'rotate-180' : ''}`}
+          style={{ color: 'var(--text-muted)' }}
+        >
+          <path
+            d="M3 4.5L6 7.5L9 4.5"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
       </button>
 
       {open && (
         <div
           role="dialog"
           aria-label="Choose avatar emoji"
-          className="absolute left-0 z-40 mt-1.5 w-64 rounded-lg border p-3 shadow-lg"
+          className="absolute left-0 z-40 mt-2 w-64 rounded-2xl border p-3 shadow-2xl backdrop-blur-xl sm:right-0 sm:left-auto"
           style={{
             borderColor: 'var(--border-strong)',
             backgroundColor: 'var(--bg-elevated)',
           }}
         >
-          <p className="mb-2 text-[11px] font-semibold" style={{ color: 'var(--text-secondary)' }}>
-            Choose avatar
-          </p>
+          <div className="mb-2 flex items-center justify-between">
+            <span
+              className="font-mono text-[10px] font-semibold tracking-wider uppercase"
+              style={{ color: 'var(--text-muted)' }}
+            >
+              Pick an avatar
+            </span>
+            <span className="text-base" aria-hidden="true">
+              {value}
+            </span>
+          </div>
 
-          <div className="grid grid-cols-6 gap-1">
+          <div className="grid grid-cols-6 gap-1.5">
             {DEFAULT_AVATARS.map((emoji) => {
               const active = value === emoji;
               return (
@@ -101,10 +123,10 @@ export function AvatarPicker({ value, onChange }: AvatarPickerProps) {
                   }}
                   aria-label={`Choose avatar ${emoji}`}
                   aria-pressed={active}
-                  className="ui-focus flex h-9 items-center justify-center rounded-[4px] border text-lg transition hover:bg-[var(--bg-inset)]"
+                  className="flex h-9 items-center justify-center rounded-lg border text-lg transition hover:scale-105 focus-visible:outline-2"
                   style={{
-                    borderColor: active ? 'var(--accent)' : 'transparent',
-                    backgroundColor: active ? 'var(--accent-soft)' : 'transparent',
+                    borderColor: active ? 'var(--accent)' : 'var(--border-subtle)',
+                    backgroundColor: active ? 'var(--accent-soft)' : 'var(--bg-input)',
                   }}
                 >
                   {emoji}
@@ -114,11 +136,10 @@ export function AvatarPicker({ value, onChange }: AvatarPickerProps) {
           </div>
 
           <div className="mt-2.5 flex flex-col gap-1">
-            <Input
+            <input
               type="text"
               value={custom}
               maxLength={16}
-              invalid={error !== null}
               onChange={(e) => {
                 applyCustom(e.target.value);
               }}
@@ -130,14 +151,16 @@ export function AvatarPicker({ value, onChange }: AvatarPickerProps) {
               }}
               placeholder="Or paste any emoji..."
               aria-label="Custom emoji avatar"
-              className="h-8 w-full px-2.5 text-xs"
+              aria-invalid={error !== null}
+              className="w-full rounded-lg border px-2.5 py-1.5 text-xs focus:outline-none"
+              style={{
+                borderColor: error !== null ? '#ef4444' : 'var(--border-subtle)',
+                backgroundColor: 'var(--bg-input)',
+                color: 'var(--text-primary)',
+              }}
             />
             {error !== null && (
-              <p
-                role="alert"
-                className="text-[11px] font-medium"
-                style={{ color: 'var(--danger)' }}
-              >
+              <p role="alert" className="text-[11px] font-medium text-red-400">
                 {error}
               </p>
             )}

@@ -3,26 +3,18 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Ichnos — Real-time multiplayer word race</title>
+    <title>Ichnos — real-time multiplayer word race</title>
     <meta
       name="description"
       content="Follow the traces. Find the word. A real-time multiplayer word race."
     />
-    <meta name="theme-color" content="#0E0E10" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800;900&family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap"
-      rel="stylesheet"
-    />
+    <meta name="theme-color" content="#050507" />
     <script>
       try {
         var t = localStorage.getItem('ichnos:theme');
         if (t === 'light' || t === 'dark') {
           document.documentElement.dataset.theme = t;
           document.documentElement.classList.toggle('dark', t === 'dark');
-          var meta = document.querySelector('meta[name="theme-color"]');
-          if (meta) meta.setAttribute('content', t === 'light' ? '#F6F5F1' : '#0E0E10');
         }
         var p = localStorage.getItem('ichnos:palette');
         if (p === 'trace' || p === 'cobalt' || p === 'synth') {

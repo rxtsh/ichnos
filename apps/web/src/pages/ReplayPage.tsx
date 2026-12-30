@@ -1,35 +1,39 @@
 import { MatchHistoryCard } from '../components/MatchHistoryCard.js';
 import { RoundTimeline } from '../components/RoundTimeline.js';
-import { Button } from '../components/ui/Button.js';
-import { IconArrowLeft } from '../components/ui/Icons.js';
 import { navigate } from '../lib/router.js';
 
 export function ReplayPage({ code }: { readonly code: string }) {
   return (
     <main className="mx-auto flex w-full max-w-4xl flex-col gap-5 px-4 py-8">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <p className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
-            Match timeline
+          <p
+            className="font-mono text-[11px] tracking-wider uppercase"
+            style={{ color: 'var(--text-muted)' }}
+          >
+            Match Timeline
           </p>
           <h1
-            className="font-display text-2xl font-black tracking-[-0.03em]"
+            className="font-mono-wordmark text-2xl font-bold"
             style={{ color: 'var(--text-primary)' }}
           >
-            Replay · <span className="font-mono-num">{code}</span>
+            Replay · {code}
           </h1>
         </div>
-        <Button
-          variant="secondary"
-          size="sm"
-          className="rounded-lg"
+        <button
+          type="button"
           onClick={() => {
             navigate('/');
           }}
+          className="rounded-lg border px-3 py-1.5 text-xs font-medium transition hover:opacity-90"
+          style={{
+            borderColor: 'var(--border-strong)',
+            backgroundColor: 'var(--bg-surface)',
+            color: 'var(--text-primary)',
+          }}
         >
-          <IconArrowLeft size={14} />
           Back home
-        </Button>
+        </button>
       </div>
 
       <RoundTimeline code={code} />

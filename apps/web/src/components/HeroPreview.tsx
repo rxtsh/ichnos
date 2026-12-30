@@ -2,52 +2,37 @@ import { motion, useReducedMotion } from 'motion/react';
 import { getPalette } from '../lib/colors.js';
 import { useGameStore } from '../store/game-store.js';
 
-const TRACE_ROWS = [
-  [
-    { ch: 'S', tile: 'A' },
-    { ch: 'T', tile: 'P' },
-    { ch: 'A', tile: 'A' },
-    { ch: 'R', tile: 'P' },
-    { ch: 'E', tile: 'C' },
-  ],
-  [
-    { ch: 'C', tile: 'P' },
-    { ch: 'R', tile: 'P' },
-    { ch: 'A', tile: 'A' },
-    { ch: 'T', tile: 'P' },
-    { ch: 'E', tile: 'C' },
-  ],
-  [
-    { ch: 'T', tile: 'C' },
-    { ch: 'R', tile: 'C' },
-    { ch: 'A', tile: 'C' },
-    { ch: 'C', tile: 'C' },
-    { ch: 'E', tile: 'C' },
-  ],
+const DEMO_WORD = [
+  { ch: 'T', tile: 'C' },
+  { ch: 'R', tile: 'P' },
+  { ch: 'A', tile: 'A' },
+  { ch: 'C', tile: 'C' },
+  { ch: 'E', tile: 'C' },
 ] as const;
 
-const LIVE_TRACES = [
+const OPPONENT_SNIPS = [
   {
-    avatar: '🦊',
-    name: 'Maya',
-    time: '00:28',
-    solved: true,
+    name: 'ARIA',
+    ping: '24ms',
     rows: [
       ['A', 'P', 'A', 'A', 'C'],
       ['P', 'A', 'C', 'A', 'C'],
       ['C', 'C', 'C', 'C', 'C'],
     ] as const,
+    solved: true,
+    offset: 'animate-float-slow',
+    rotate: '-3deg',
   },
   {
-    avatar: '🦉',
-    name: 'Arjun',
-    time: '3/6',
-    solved: false,
+    name: 'KAI',
+    ping: '41ms',
     rows: [
       ['A', 'A', 'P', 'A', 'A'],
       ['A', 'C', 'A', 'P', 'C'],
-      ['P', 'C', 'A', 'C', 'C'],
     ] as const,
+    solved: false,
+    offset: 'animate-float-drift',
+    rotate: '3deg',
   },
 ] as const;
 
@@ -57,78 +42,49 @@ export function HeroPreview() {
   const reduceMotion = useReducedMotion() === true;
 
   return (
-    <div
-      className="ui-card mx-auto flex w-full max-w-[380px] flex-col gap-5 rounded-2xl p-5"
-      aria-hidden="true"
-    >
-      {/* Card header strip */}
-      <div
-        className="flex items-center justify-between border-b pb-3 text-xs"
-        style={{ borderColor: 'var(--border-subtle)' }}
-      >
-        <span className="font-display font-bold" style={{ color: 'var(--text-primary)' }}>
-          Round 2 · Medium
-        </span>
-        <span className="font-mono-num font-semibold" style={{ color: 'var(--accent)' }}>
-          00:34
-        </span>
-      </div>
-
-      {/* Main letterpress sample */}
-      <div className="flex flex-col gap-2">
-        {TRACE_ROWS.map((row, rIdx) => (
-          <div key={rIdx} className="grid grid-cols-5 gap-2">
-            {row.map((cell, cIdx) => (
-              <motion.div
-                key={`${paletteId}-${rIdx}-${cIdx}`}
-                initial={reduceMotion ? false : { opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={
-                  reduceMotion
-                    ? { duration: 0 }
-                    : { duration: 0.22, delay: rIdx * 0.08 + cIdx * 0.03 }
-                }
-                style={{
-                  backgroundColor: palette[cell.tile].hex,
-                  color: '#ffffff',
-                  boxShadow: 'inset 0 -3px 0 rgba(0, 0, 0, 0.2)',
-                }}
-                className="tile-letter flex aspect-square items-center justify-center rounded-lg text-2xl select-none"
-              >
-                {cell.ch}
-              </motion.div>
-            ))}
-          </div>
+    <div className="relative mx-auto flex w-full max-w-sm flex-col items-center gap-4">
+      {/* Live-flipping 5-letter hero word strip */}
+      <div className="surface-card flex items-center gap-2 rounded-2xl p-3" aria-hidden="true">
+        {DEMO_WORD.map((item, idx) => (
+          <motion.div
+            key={`${paletteId}-${item.ch}`}
+            initial={reduceMotion ? false : { rotateX: 90, opacity: 0.4 }}
+            animate={{ rotateX: 0, opacity: 1 }}
+            transition={reduceMotion ? { duration: 0 } : { duration: 0.45, delay: idx * 0.12 }}
+            className="relative flex h-12 w-12 items-center justify-center rounded-lg font-mono text-xl font-bold text-white shadow-lg sm:h-13 sm:w-13"
+            style={{
+              backgroundColor: palette[item.tile].hex,
+              boxShadow:
+                item.tile === 'C'
+                  ? `0 8px 24px -8px var(--accent-glow)`
+                  : item.tile === 'P'
+                    ? `0 8px 24px -8px var(--accent-2-glow)`
+                    : 'none',
+            }}
+          >
+            {item.ch}
+          </motion.div>
         ))}
       </div>
 
-      {/* Aligned opponent trace strip */}
-      <div
-        className="grid grid-cols-2 gap-3 border-t pt-4"
-        style={{ borderColor: 'var(--border-subtle)' }}
-      >
-        {LIVE_TRACES.map((opp) => (
+      {/* Two floating mini opponent trace cards */}
+      <div className="flex w-full items-start justify-center gap-3" aria-hidden="true">
+        {OPPONENT_SNIPS.map((opp, idx) => (
           <div
             key={opp.name}
-            className="rounded-xl border p-3"
+            className={`surface-card w-36 rounded-xl p-2.5 ${opp.offset}`}
             style={{
-              backgroundColor: 'var(--bg-inset)',
+              transform: `rotate(${opp.rotate})`,
+              animationDelay: `${idx * -3}s`,
               borderColor: opp.solved ? 'var(--accent-border)' : 'var(--border-subtle)',
             }}
           >
-            <div className="mb-2 flex items-center justify-between text-[11px]">
-              <span
-                className="flex items-center gap-1 font-semibold"
-                style={{ color: 'var(--text-primary)' }}
-              >
-                <span>{opp.avatar}</span>
+            <div className="mb-1.5 flex items-center justify-between font-mono text-[10px]">
+              <span className="font-bold" style={{ color: 'var(--text-primary)' }}>
                 {opp.name}
               </span>
-              <span
-                className="font-mono-num text-[10px] font-bold"
-                style={{ color: opp.solved ? 'var(--accent)' : 'var(--text-muted)' }}
-              >
-                {opp.solved ? `✓ ${opp.time}` : opp.time}
+              <span style={{ color: opp.solved ? 'var(--accent)' : 'var(--text-muted)' }}>
+                {opp.solved ? '✓ SOLVED' : opp.ping}
               </span>
             </div>
             <div className="flex flex-col gap-1">
@@ -137,7 +93,7 @@ export function HeroPreview() {
                   {row.map((tile, cIdx) => (
                     <span
                       key={cIdx}
-                      className="h-3 rounded-[3px]"
+                      className="h-4 rounded-[3px]"
                       style={{ backgroundColor: palette[tile].hex }}
                     />
                   ))}

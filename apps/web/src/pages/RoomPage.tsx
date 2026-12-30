@@ -11,16 +11,11 @@ import { ReactionOverlay } from '../components/ReactionOverlay.js';
 import { RoundSettledView } from '../components/RoundSettledView.js';
 import { SeriesCompleteView } from '../components/SeriesCompleteView.js';
 import { SuddenDeathPopup } from '../components/SuddenDeathPopup.js';
-import { Button } from '../components/ui/Button.js';
-import { IconClock, IconEye, IconZap } from '../components/ui/Icons.js';
-import { Input } from '../components/ui/Input.js';
 import { formatElapsedMs } from '../lib/format-time.js';
-import { loadSavedPlayerName, useGameStore } from '../store/game-store.js';
+import { useGameStore, loadSavedPlayerName } from '../store/game-store.js';
 
 export function RoomPage({ code }: { readonly code: string }) {
   const room = useGameStore((s) => s.room);
-  const toast = useGameStore((s) => s.toast);
-  const clearToast = useGameStore((s) => s.clearToast);
   const announcement = useGameStore((s) => s.announcement);
   const currentInput = useGameStore((s) => s.currentInput);
   const pendingGuess = useGameStore((s) => s.pendingGuess);
@@ -38,12 +33,14 @@ export function RoomPage({ code }: { readonly code: string }) {
   const [joinName, setJoinName] = useState(() => loadSavedPlayerName());
   const [now, setNow] = useState(() => Date.now());
 
+  // Automatically resume saved session on page refresh (no re-entering name).
   useEffect(() => {
     if (room === null || room.code !== code) {
       void resumeIfSaved(code);
     }
   }, [code, room, resumeIfSaved]);
 
+  // Tick countdown clock during live rounds
   useEffect(() => {
     if (room?.phase !== 'ROUND_LIVE') return;
     const id = window.setInterval(() => {
@@ -54,6 +51,7 @@ export function RoomPage({ code }: { readonly code: string }) {
     };
   }, [room?.phase]);
 
+  // Mobile backgrounding / tab wake health check (§12)
   useEffect(() => {
     document.addEventListener('visibilitychange', handleVisibilityChange);
     return () => {
@@ -61,6 +59,7 @@ export function RoomPage({ code }: { readonly code: string }) {
     };
   }, [handleVisibilityChange]);
 
+  // Physical keyboard support (§12)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -85,24 +84,19 @@ export function RoomPage({ code }: { readonly code: string }) {
     };
   }, [setInputChar, backspace, submitGuess]);
 
-  useEffect(() => {
-    if (toast === null) return;
-    const id = window.setTimeout(clearToast, 3_000);
-    return () => {
-      clearTimeout(id);
-    };
-  }, [toast, clearToast]);
-
   if (room === null || room.code !== code) {
     if (autoResuming) {
       return (
         <main className="mx-auto max-w-sm px-4 py-16">
-          <div className="ui-card rounded-2xl p-6 text-center">
-            <p className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
+          <div className="surface-card rounded-2xl p-6 text-center">
+            <p
+              className="font-mono text-xs tracking-wider uppercase"
+              style={{ color: 'var(--text-muted)' }}
+            >
               Rejoining Room
             </p>
             <p
-              className="font-mono-num mt-1 text-3xl font-bold tracking-[0.2em]"
+              className="font-mono-wordmark mt-1 text-3xl font-bold tracking-[0.2em]"
               style={{ color: 'var(--accent)' }}
             >
               {code}
@@ -114,7 +108,6 @@ export function RoomPage({ code }: { readonly code: string }) {
         </main>
       );
     }
-
     const onJoin = (e: SubmitEvent<HTMLFormElement>) => {
       e.preventDefault();
       void joinRoom(code, joinName.trim() || 'Player', avatar, false);
@@ -122,24 +115,25 @@ export function RoomPage({ code }: { readonly code: string }) {
     const onSpectate = () => {
       void joinRoom(code, joinName.trim() || 'Player', avatar, true);
     };
-
     return (
-      <main className="mx-auto max-w-sm px-4 py-14">
-        <div className="ui-card rounded-2xl p-6 text-center">
-          <p className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
+      <main className="mx-auto max-w-sm px-4 py-12">
+        <div className="surface-card rounded-2xl p-6 text-center">
+          <p
+            className="font-mono text-xs tracking-wider uppercase"
+            style={{ color: 'var(--text-muted)' }}
+          >
             Joining Room
           </p>
           <p
-            className="font-mono-num mt-1 text-3xl font-bold tracking-[0.2em]"
+            className="font-mono-wordmark mt-1 text-3xl font-bold tracking-[0.2em]"
             style={{ color: 'var(--accent)' }}
           >
             {code}
           </p>
-
-          <form onSubmit={onJoin} className="relative z-20 mt-5 flex flex-col gap-3">
+          <form onSubmit={onJoin} className="mt-4 flex flex-col gap-3">
             <div className="flex items-center gap-2">
               <AvatarPicker value={avatar} onChange={setAvatar} />
-              <Input
+              <input
                 type="text"
                 value={joinName}
                 maxLength={20}
@@ -148,28 +142,33 @@ export function RoomPage({ code }: { readonly code: string }) {
                 }}
                 placeholder="Enter your display name"
                 aria-label="Display name"
-                className="h-10 min-w-0 flex-1 rounded-lg"
+                className="h-[42px] min-w-0 flex-1 rounded-lg border px-3 text-sm focus:outline-none"
+                style={{
+                  borderColor: 'var(--border-strong)',
+                  backgroundColor: 'var(--bg-input)',
+                  color: 'var(--text-primary)',
+                }}
               />
             </div>
             <div className="grid grid-cols-2 gap-2">
-              <Button type="submit" variant="primary" size="md" className="rounded-xl">
+              <button
+                type="submit"
+                className="accent-btn rounded-xl px-4 py-2.5 text-sm font-semibold focus-visible:outline-2"
+              >
                 Join
-              </Button>
-              <Button
+              </button>
+              <button
                 type="button"
-                variant="secondary"
-                size="md"
                 onClick={onSpectate}
-                className="rounded-xl"
+                className="rounded-xl border px-4 py-2.5 text-sm font-semibold transition hover:opacity-90 focus-visible:outline-2"
                 style={{
                   borderColor: 'var(--accent-border)',
                   backgroundColor: 'var(--accent-soft)',
                   color: 'var(--accent)',
                 }}
               >
-                <IconEye size={15} />
                 Spectate
-              </Button>
+              </button>
             </div>
           </form>
         </div>
@@ -194,31 +193,21 @@ export function RoomPage({ code }: { readonly code: string }) {
       : 0;
 
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-3 py-4 sm:px-5">
+    <main className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-2 py-3 sm:px-4">
+      {/* Screen-reader ARIA live region announcing OWN results only (§12) */}
       <div className="sr-only" aria-live="polite" aria-atomic="true">
         {announcement}
       </div>
 
-      {toast !== null && (
-        <div
-          role="alert"
-          className="mx-auto rounded-xl border px-4 py-1.5 text-xs font-semibold"
-          style={{
-            borderColor: 'var(--accent-2-border)',
-            backgroundColor: 'var(--accent-2-soft)',
-            color: 'var(--accent-2)',
-          }}
-        >
-          {toast}
-        </div>
-      )}
-
       {isSpectator && room.phase !== 'LOBBY' && (
         <div
-          className="ui-panel mx-auto inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-medium"
-          style={{ color: 'var(--text-secondary)' }}
+          className="mx-auto rounded-full border px-3 py-1 font-mono text-[11px] font-semibold"
+          style={{
+            borderColor: 'var(--border-subtle)',
+            backgroundColor: 'var(--bg-surface)',
+            color: 'var(--text-secondary)',
+          }}
         >
-          <IconEye size={13} />
           Spectating
         </div>
       )}
@@ -230,7 +219,7 @@ export function RoomPage({ code }: { readonly code: string }) {
       )}
 
       {room.phase === 'ROUND_LIVE' && (
-        <div className="grid w-full items-start gap-5 lg:grid-cols-[1fr_minmax(0,500px)_1fr]">
+        <div className="grid w-full items-start gap-4 lg:grid-cols-[1fr_minmax(0,490px)_1fr]">
           <SuddenDeathPopup
             endsAt={round?.suddenDeathEndsAt}
             roundIndex={series?.current ?? 0}
@@ -240,53 +229,54 @@ export function RoomPage({ code }: { readonly code: string }) {
           {/* Empty left spacer on desktop so the game stays strictly centered */}
           <div className="hidden lg:order-1 lg:block" aria-hidden="true" />
 
-          <div className="order-1 w-full lg:order-3 lg:w-[228px] lg:justify-self-end">
+          <div className="order-1 w-full lg:order-3 lg:w-[220px] lg:justify-self-end">
             <OpponentsRail room={room} paletteId={paletteId} />
           </div>
 
-          <div className="order-2 flex w-full flex-col items-center gap-4">
-            {/* Structured round status pills */}
+          <div className="order-2 flex w-full flex-col items-center gap-3">
             <div
               data-player-id={room.you.playerId}
-              className="flex flex-wrap items-center justify-center gap-2 text-xs"
+              className="flex flex-wrap items-center justify-center gap-2 font-mono text-xs"
             >
               <span
-                className="ui-panel font-mono-num rounded-lg px-3 py-1.5 font-semibold"
-                style={{ color: 'var(--text-secondary)' }}
+                className="rounded-lg border px-2.5 py-1"
+                style={{
+                  borderColor: 'var(--border-subtle)',
+                  backgroundColor: 'var(--bg-surface)',
+                  color: 'var(--text-secondary)',
+                }}
               >
                 Round {(series?.current ?? 0) + 1}/{series?.roundCount ?? 3}
               </span>
-
               {round?.scoring !== undefined && (
                 <span
                   title={`Par: ${Math.round(round.scoring.referenceMs / 1000)}s`}
-                  className="font-display rounded-lg border px-3 py-1.5 font-bold capitalize"
+                  className="rounded-lg border px-2.5 py-1 font-semibold capitalize"
                   style={
                     round.scoring.tier === 'easy'
                       ? {
-                          borderColor: 'rgba(13, 148, 136, 0.42)',
-                          backgroundColor: 'rgba(13, 148, 136, 0.13)',
-                          color: '#0d9488',
+                          borderColor: 'rgba(20, 184, 166, 0.45)',
+                          backgroundColor: 'rgba(20, 184, 166, 0.14)',
+                          color: '#2dd4bf',
                         }
                       : round.scoring.tier === 'hard'
                         ? {
-                            borderColor: 'var(--danger-border)',
-                            backgroundColor: 'var(--danger-soft)',
-                            color: 'var(--danger)',
+                            borderColor: 'rgba(244, 63, 94, 0.45)',
+                            backgroundColor: 'rgba(244, 63, 94, 0.14)',
+                            color: '#fb7185',
                           }
                         : {
-                            borderColor: 'var(--accent-2-border)',
-                            backgroundColor: 'var(--accent-2-soft)',
-                            color: 'var(--accent-2)',
+                            borderColor: 'rgba(245, 158, 11, 0.45)',
+                            backgroundColor: 'rgba(245, 158, 11, 0.14)',
+                            color: '#fbbf24',
                           }
                   }
                 >
                   {round.scoring.tier}
                 </span>
               )}
-
               <span
-                className="font-mono-num inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 font-bold"
+                className="rounded-lg border px-2.5 py-1 font-bold"
                 style={{
                   borderColor: 'var(--accent-border)',
                   backgroundColor: 'var(--accent-soft)',
@@ -294,25 +284,21 @@ export function RoomPage({ code }: { readonly code: string }) {
                 }}
                 aria-label="Elapsed time"
               >
-                <IconClock size={13} />
-                {formatElapsedMs(elapsedMs)}
+                ⏱ {formatElapsedMs(elapsedMs)}
               </span>
-
               {suddenDeathRemainingMs !== null && (
                 <span
                   role="status"
-                  className="font-mono-num inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 font-bold"
+                  className="rounded-lg border px-2.5 py-1 font-bold"
                   style={{
-                    borderColor: 'var(--accent-2-border)',
-                    backgroundColor: 'var(--accent-2-soft)',
+                    borderColor: 'color-mix(in srgb, var(--accent-2) 65%, transparent)',
+                    backgroundColor: 'color-mix(in srgb, var(--accent-2) 18%, transparent)',
                     color: 'var(--accent-2)',
                   }}
                 >
-                  <IconZap size={13} />
-                  {formatElapsedMs(suddenDeathRemainingMs)}
+                  ⚡ {formatElapsedMs(suddenDeathRemainingMs)}
                 </span>
               )}
-
               {myRound?.status === 'solved' && (
                 <span className="font-semibold" style={{ color: 'var(--accent)' }}>
                   Solved! Input locked.
@@ -348,11 +334,15 @@ export function RoomPage({ code }: { readonly code: string }) {
 
       {room.phase === 'SERIES_COMPLETE' && <SeriesCompleteView room={room} />}
 
-      <div className="mt-3 pb-16">
+      {/* Separate quick emoji reaction bar (6 defaults + custom + button) */}
+      <div className="mt-2 pb-16">
         <ReactionBar />
       </div>
 
+      {/* Instagram-Live-style floating emoji bursts originating from sender boxes */}
       <ReactionOverlay />
+
+      {/* Floating website-chatbot-style room chat popup */}
       <ChatWidget />
     </main>
   );

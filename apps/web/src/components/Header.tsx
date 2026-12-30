@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { getPalette } from '../lib/colors.js';
 import { navigate } from '../lib/router.js';
 import { useGameStore } from '../store/game-store.js';
+import { RulesModal } from './RulesModal.js';
 import { SettingsModal } from './SettingsModal.js';
-import { IconBook, IconLogOut, IconMoon, IconSun } from './ui/Icons.js';
 
 export function Header() {
   const room = useGameStore((s) => s.room);
@@ -13,16 +13,17 @@ export function Header() {
   const paletteId = useGameStore((s) => s.paletteId);
   const palette = getPalette(paletteId);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [rulesOpen, setRulesOpen] = useState(false);
 
   const me = room?.players.find((p) => p.playerId === room.you.playerId);
 
   return (
     <>
       <header
-        className="sticky top-0 z-30 flex h-[58px] items-center justify-between border-b px-4 sm:px-6"
+        className="sticky top-0 z-30 flex items-center justify-between border-b px-3 py-2.5 backdrop-blur-md sm:px-5"
         style={{
           borderColor: 'var(--border-subtle)',
-          backgroundColor: 'var(--bg-panel)',
+          backgroundColor: 'color-mix(in srgb, var(--bg-base) 76%, transparent)',
         }}
       >
         <button
@@ -30,31 +31,33 @@ export function Header() {
           onClick={() => {
             navigate('/');
           }}
-          className="ui-focus flex items-center gap-2.5 rounded-lg py-1"
+          className="group flex items-center gap-2 rounded-lg px-1 py-0.5 focus-visible:outline-2 focus-visible:outline-offset-2"
+          style={{ outlineColor: 'var(--accent)' }}
         >
-          <span className="flex items-center gap-[3px]" aria-hidden="true">
-            <span className="h-4 w-4 rounded-[3px]" style={{ backgroundColor: palette.C.hex }} />
-            <span className="h-4 w-4 rounded-[3px]" style={{ backgroundColor: palette.P.hex }} />
-            <span
-              className="h-4 w-4 rounded-[3px]"
-              style={{ backgroundColor: 'var(--tile-absent)' }}
-            />
-          </span>
+          {/* Minimal 3-tile logo mark */}
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <rect x="1" y="3" width="6" height="6" rx="1.5" fill={palette.C.hex} />
+            <rect x="9" y="3" width="6" height="6" rx="1.5" fill={palette.P.hex} />
+            <rect x="17" y="3" width="6" height="6" rx="1.5" fill={palette.A.hex} />
+            <rect x="1" y="11" width="6" height="6" rx="1.5" fill={palette.A.hex} />
+            <rect x="9" y="11" width="6" height="6" rx="1.5" fill={palette.C.hex} />
+            <rect x="17" y="11" width="6" height="6" rx="1.5" fill={palette.C.hex} />
+          </svg>
           <span
-            className="font-display text-lg font-extrabold tracking-[-0.03em]"
+            className="font-mono-wordmark text-lg font-bold tracking-tight transition-colors"
             style={{ color: 'var(--text-primary)' }}
           >
             Ichnos
           </span>
         </button>
 
-        <div className="flex items-center gap-2 text-xs">
+        <div className="flex items-center gap-1.5 text-xs sm:gap-2">
           {room !== null && (
             <div
-              className="font-mono-num hidden items-center gap-2.5 rounded-lg border px-3 py-1.5 text-[11px] sm:flex"
+              className="flex items-center gap-2 rounded-lg border px-2.5 py-1 font-mono"
               style={{
                 borderColor: 'var(--border-subtle)',
-                backgroundColor: 'var(--bg-inset)',
+                backgroundColor: 'var(--bg-surface)',
                 color: 'var(--text-secondary)',
               }}
             >
@@ -63,9 +66,7 @@ export function Header() {
                 style={{ backgroundColor: 'var(--accent)' }}
                 aria-hidden="true"
               />
-              <span className="font-semibold" style={{ color: 'var(--text-primary)' }}>
-                {room.code}
-              </span>
+              <span style={{ color: 'var(--text-primary)' }}>{room.code}</span>
               {me?.pingMs !== undefined && <span>{me.pingMs}ms</span>}
               {room.you.rttCreditMs > 0 && (
                 <span style={{ color: 'var(--accent)' }} title="RTT credit applied to your solves">
@@ -75,35 +76,37 @@ export function Header() {
             </div>
           )}
 
+          {/* Dark / Light mode quick toggle */}
           <button
             type="button"
             onClick={toggleTheme}
             aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
             title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-            className="ui-focus flex h-9 w-9 items-center justify-center rounded-lg border transition hover:bg-[var(--bg-inset)]"
+            className="flex h-8 w-8 items-center justify-center rounded-lg border text-sm transition hover:opacity-90 focus-visible:outline-2"
             style={{
               borderColor: 'var(--border-subtle)',
-              backgroundColor: 'var(--bg-inset)',
+              backgroundColor: 'var(--bg-surface)',
               color: 'var(--text-primary)',
             }}
           >
-            {theme === 'dark' ? <IconSun size={15} /> : <IconMoon size={15} />}
+            {theme === 'dark' ? '☀' : '☾'}
           </button>
 
+          {/* Palette & appearance settings */}
           <button
             type="button"
             onClick={() => {
               setSettingsOpen(true);
             }}
             aria-label="Open appearance settings"
-            className="ui-focus flex h-9 items-center gap-2 rounded-lg border px-3 font-medium transition hover:bg-[var(--bg-inset)]"
+            className="flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 font-medium transition hover:opacity-90 focus-visible:outline-2"
             style={{
               borderColor: 'var(--border-subtle)',
-              backgroundColor: 'var(--bg-inset)',
+              backgroundColor: 'var(--bg-surface)',
               color: 'var(--text-primary)',
             }}
           >
-            <span className="flex gap-[3px]" aria-hidden="true">
+            <span className="flex gap-0.5" aria-hidden="true">
               <span
                 className="h-2.5 w-2.5 rounded-[2px]"
                 style={{ backgroundColor: palette.C.hex }}
@@ -119,17 +122,16 @@ export function Header() {
           <button
             type="button"
             onClick={() => {
-              navigate('/how-to-play');
+              setRulesOpen(true);
             }}
-            className="ui-focus flex h-9 items-center gap-1.5 rounded-lg border px-3 font-medium transition hover:bg-[var(--bg-inset)]"
+            className="rounded-lg border px-2.5 py-1.5 font-medium transition hover:opacity-90 focus-visible:outline-2"
             style={{
               borderColor: 'var(--border-subtle)',
-              backgroundColor: 'var(--bg-inset)',
+              backgroundColor: 'var(--bg-surface)',
               color: 'var(--text-secondary)',
             }}
           >
-            <IconBook size={14} />
-            <span className="hidden sm:inline">Rules</span>
+            Rules
           </button>
 
           {room !== null && (
@@ -140,15 +142,14 @@ export function Header() {
                 navigate('/');
               }}
               aria-label="Leave room"
-              className="ui-focus flex h-9 items-center gap-1.5 rounded-lg border px-3 font-semibold transition hover:opacity-90"
+              className="rounded-lg border px-2.5 py-1.5 font-medium transition hover:opacity-90 focus-visible:outline-2"
               style={{
-                borderColor: 'var(--danger-border)',
-                backgroundColor: 'var(--danger-soft)',
-                color: 'var(--danger)',
+                borderColor: 'rgba(239, 68, 68, 0.45)',
+                backgroundColor: 'rgba(239, 68, 68, 0.12)',
+                color: '#f87171',
               }}
             >
-              <IconLogOut size={14} />
-              <span className="hidden sm:inline">Leave</span>
+              Leave
             </button>
           )}
         </div>
@@ -158,6 +159,12 @@ export function Header() {
         open={settingsOpen}
         onClose={() => {
           setSettingsOpen(false);
+        }}
+      />
+      <RulesModal
+        open={rulesOpen}
+        onClose={() => {
+          setRulesOpen(false);
         }}
       />
     </>

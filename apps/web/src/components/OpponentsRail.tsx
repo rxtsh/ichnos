@@ -2,7 +2,6 @@ import type { ProjectedRoomState } from '@ichnos/protocol';
 import { getPalette, type PaletteId } from '../lib/colors.js';
 import { formatElapsedMs } from '../lib/format-time.js';
 import { useGameStore } from '../store/game-store.js';
-import { IconCheck } from './ui/Icons.js';
 
 interface OpponentsRailProps {
   readonly room: ProjectedRoomState;
@@ -20,18 +19,15 @@ export function OpponentsRail({ room, paletteId }: OpponentsRailProps) {
 
   if (opponents.length === 0) {
     return (
-      <div
-        className="ui-panel rounded-xl px-4 py-3 text-xs font-medium lg:text-right"
-        style={{ color: 'var(--text-muted)' }}
-      >
-        Solo round — no opponents
+      <div className="surface-card rounded-xl p-3 text-xs" style={{ color: 'var(--text-muted)' }}>
+        No opponents racing yet.
       </div>
     );
   }
 
   return (
     <section aria-label="Opponents" className="w-full">
-      <div className="flex gap-2.5 overflow-x-auto pb-1 lg:flex-col lg:overflow-x-visible">
+      <div className="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:overflow-x-visible">
         {opponents.map((opp) => {
           const pr = round?.players[opp.playerId];
           const revealed = pr?.revealedPatterns ?? [];
@@ -57,16 +53,16 @@ export function OpponentsRail({ room, paletteId }: OpponentsRailProps) {
               style={{
                 borderColor: isSolved ? 'var(--accent-border)' : 'var(--border-subtle)',
                 backgroundColor: isSolved
-                  ? 'color-mix(in srgb, var(--accent) 8%, var(--bg-panel))'
-                  : 'var(--bg-panel)',
+                  ? 'color-mix(in srgb, var(--accent) 12%, var(--bg-surface))'
+                  : 'var(--bg-surface)',
               }}
-              className={`ui-panel min-w-[116px] shrink-0 rounded-xl p-3 transition lg:min-w-0 ${
+              className={`min-w-[104px] shrink-0 rounded-xl border p-2.5 backdrop-blur-md transition lg:min-w-0 ${
                 isAbandoned ? 'opacity-45' : ''
               }`}
             >
-              <div className="mb-2 flex items-center justify-between gap-1.5 text-xs">
+              <div className="mb-1.5 flex items-center justify-between gap-1 text-[11px]">
                 <span
-                  className="flex min-w-0 items-center gap-1.5 font-semibold"
+                  className="flex min-w-0 items-center gap-1 font-semibold"
                   style={{ color: 'var(--text-primary)' }}
                 >
                   <span aria-hidden="true" className="text-sm leading-none">
@@ -76,18 +72,18 @@ export function OpponentsRail({ room, paletteId }: OpponentsRailProps) {
                 </span>
                 {isSolved && (
                   <span
-                    className="font-mono-num inline-flex shrink-0 items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-bold text-white"
+                    className="shrink-0 rounded px-1 font-mono text-[10px] font-bold text-white"
                     style={{ backgroundColor: palette.C.hex }}
                   >
-                    <IconCheck size={10} />
-                    {pr.solveMs !== undefined ? formatElapsedMs(pr.solveMs) : ''}
+                    ✓ {pr.solveMs !== undefined ? formatElapsedMs(pr.solveMs) : ''}
                   </span>
                 )}
               </div>
 
+              {/* Pure-color 6x5 mini grid (~70x60px) — never letters before settlement */}
               <div
-                className="mx-auto grid grid-cols-5 gap-[3px] rounded-lg p-1.5"
-                style={{ width: 82, height: 68, backgroundColor: 'var(--bg-inset)' }}
+                className="mx-auto grid grid-cols-5 gap-[2px]"
+                style={{ width: 68, height: 58 }}
                 aria-label={`${opp.name} board: ${totalRows} guesses, ${pr?.status ?? 'waiting'}`}
               >
                 {Array.from({ length: 6 }).map((_, rIdx) => {
@@ -104,7 +100,7 @@ export function OpponentsRail({ room, paletteId }: OpponentsRailProps) {
                               ? palette[tile].hex
                               : isPending
                                 ? 'var(--text-muted)'
-                                : 'var(--bg-panel)',
+                                : 'var(--bg-key)',
                         }}
                         className={`rounded-[2px] ${isPending ? 'animate-pulse opacity-60' : ''}`}
                       />
@@ -114,7 +110,7 @@ export function OpponentsRail({ room, paletteId }: OpponentsRailProps) {
               </div>
 
               <div
-                className="font-mono-num mt-2 flex items-center justify-between text-[10px]"
+                className="mt-1.5 flex items-center justify-between font-mono text-[10px]"
                 style={{ color: 'var(--text-muted)' }}
               >
                 <span>{totalRows}/6</span>
@@ -133,11 +129,11 @@ export function OpponentsRail({ room, paletteId }: OpponentsRailProps) {
                   onClick={() => {
                     voteKick(opp.playerId);
                   }}
-                  className="ui-focus font-mono-num mt-2 w-full rounded-md border py-1 text-[10px] font-semibold transition hover:opacity-90"
+                  className="mt-1.5 w-full rounded-md border py-0.5 font-mono text-[9px] font-semibold transition hover:opacity-90"
                   style={{
-                    borderColor: hasVoted ? 'var(--danger-border)' : 'var(--border-subtle)',
-                    backgroundColor: hasVoted ? 'var(--danger-soft)' : 'var(--bg-inset)',
-                    color: hasVoted ? 'var(--danger)' : 'var(--text-muted)',
+                    borderColor: hasVoted ? '#ef4444' : 'var(--border-subtle)',
+                    backgroundColor: hasVoted ? 'rgba(239, 68, 68, 0.16)' : 'var(--bg-input)',
+                    color: hasVoted ? '#f87171' : 'var(--text-muted)',
                   }}
                   title="Vote to kick this player (requires all other players)"
                 >

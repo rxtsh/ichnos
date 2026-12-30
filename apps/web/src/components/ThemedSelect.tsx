@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { IconCheck, IconChevronDown } from './ui/Icons.js';
 
 export interface SelectOption<T extends string | number> {
   readonly value: T;
@@ -56,25 +55,39 @@ export function ThemedSelect<T extends string | number>({
         onClick={() => {
           setOpen((prev) => !prev);
         }}
-        className="ui-focus flex h-9 w-full items-center justify-between gap-2 rounded-md border px-3 text-left text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-50"
+        className="flex w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-left text-xs font-medium transition focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-55"
         style={{
-          borderColor: open ? 'var(--accent)' : 'var(--border-strong)',
-          backgroundColor: 'var(--bg-panel)',
+          borderColor: open ? 'var(--accent-border)' : 'var(--border-strong)',
+          backgroundColor: 'var(--bg-input)',
           color: 'var(--text-primary)',
+          boxShadow: open ? '0 0 0 2px var(--accent-soft)' : undefined,
         }}
       >
         <span className="truncate">{selected?.label ?? String(value)}</span>
-        <IconChevronDown
-          size={14}
+        <svg
+          width="12"
+          height="12"
+          viewBox="0 0 12 12"
+          fill="none"
+          aria-hidden="true"
           className={`shrink-0 transition-transform ${open ? 'rotate-180' : ''}`}
-        />
+          style={{ color: 'var(--text-muted)' }}
+        >
+          <path
+            d="M3 4.5L6 7.5L9 4.5"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
       </button>
 
       {open && !disabled && (
         <ul
           role="listbox"
           aria-label={ariaLabel}
-          className="absolute right-0 left-0 z-40 mt-1 overflow-hidden rounded-md border p-1 shadow-lg"
+          className="absolute right-0 left-0 z-40 mt-1.5 overflow-hidden rounded-xl border p-1 shadow-2xl backdrop-blur-xl"
           style={{
             borderColor: 'var(--border-strong)',
             backgroundColor: 'var(--bg-elevated)',
@@ -90,14 +103,18 @@ export function ThemedSelect<T extends string | number>({
                     onChange(opt.value);
                     setOpen(false);
                   }}
-                  className="flex w-full items-center justify-between rounded-[4px] px-2.5 py-1.5 text-left text-xs font-medium transition hover:bg-[var(--bg-inset)]"
+                  className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs font-medium transition"
                   style={{
-                    backgroundColor: active ? 'var(--accent-soft)' : undefined,
+                    backgroundColor: active ? 'var(--accent-soft)' : 'transparent',
                     color: active ? 'var(--accent)' : 'var(--text-primary)',
                   }}
                 >
                   <span>{opt.label}</span>
-                  {active && <IconCheck size={13} />}
+                  {active && (
+                    <span aria-hidden="true" className="text-[11px] font-bold">
+                      ✓
+                    </span>
+                  )}
                 </button>
               </li>
             );

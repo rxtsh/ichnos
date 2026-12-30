@@ -4,7 +4,6 @@ import { navigate } from '../lib/router.js';
 import { useGameStore } from '../store/game-store.js';
 import { MatchHistoryCard } from './MatchHistoryCard.js';
 import { RoundTimeline } from './RoundTimeline.js';
-import { Button } from './ui/Button.js';
 
 interface SeriesCompleteViewProps {
   readonly room: ProjectedRoomState;
@@ -59,24 +58,31 @@ export function SeriesCompleteView({ room }: SeriesCompleteViewProps) {
   });
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-5 py-2">
-      <div className="ui-card flex flex-col gap-5 rounded-2xl p-6">
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-5">
+      <div className="surface-card flex flex-col gap-5 rounded-2xl p-6">
         <div className="text-center">
-          <p className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
-            Series complete · Room {room.code}
+          <p
+            className="font-mono text-xs tracking-wider uppercase"
+            style={{ color: 'var(--text-muted)' }}
+          >
+            Series Complete
           </p>
           <h1
-            className="font-display mt-1 text-3xl font-black tracking-[-0.03em]"
+            className="font-mono-wordmark mt-1 text-3xl font-bold"
             style={{ color: 'var(--text-primary)' }}
           >
             Final Standings
           </h1>
         </div>
 
+        {/* Responsive standings table with human-readable metrics */}
         <div className="overflow-x-auto">
           <table className="w-full min-w-[540px] border-separate border-spacing-y-2 text-left text-xs">
             <thead>
-              <tr className="text-[11px] font-semibold" style={{ color: 'var(--text-muted)' }}>
+              <tr
+                className="font-mono text-[10px] tracking-wider uppercase"
+                style={{ color: 'var(--text-muted)' }}
+              >
                 <th className="px-3 pb-1">Player</th>
                 <th className="px-2 pb-1 text-center">Solved</th>
                 <th className="px-2 pb-1 text-right">Avg Time</th>
@@ -90,7 +96,7 @@ export function SeriesCompleteView({ room }: SeriesCompleteViewProps) {
                 <tr
                   key={s.playerId}
                   style={{
-                    backgroundColor: s.rank === 1 ? 'var(--accent-soft)' : 'var(--bg-inset)',
+                    backgroundColor: s.rank === 1 ? 'var(--accent-soft)' : 'var(--bg-input)',
                   }}
                 >
                   <td
@@ -101,8 +107,8 @@ export function SeriesCompleteView({ room }: SeriesCompleteViewProps) {
                   >
                     <div className="flex items-center gap-2.5">
                       <span
-                        className="font-mono-num w-6 text-sm font-bold"
-                        style={{ color: s.rank === 1 ? 'var(--accent)' : 'var(--text-muted)' }}
+                        className="w-6 font-mono text-sm font-bold"
+                        style={{ color: 'var(--accent)' }}
                       >
                         #{s.rank}
                       </span>
@@ -118,7 +124,7 @@ export function SeriesCompleteView({ room }: SeriesCompleteViewProps) {
                     </div>
                   </td>
                   <td
-                    className="font-mono-num border-y px-2 py-3 text-center font-semibold"
+                    className="border-y px-2 py-3 text-center font-mono font-semibold"
                     style={{
                       borderColor: s.rank === 1 ? 'var(--accent-border)' : 'var(--border-subtle)',
                       color: 'var(--text-primary)',
@@ -127,7 +133,7 @@ export function SeriesCompleteView({ room }: SeriesCompleteViewProps) {
                     {s.wordsSolved}/{s.roundCount}
                   </td>
                   <td
-                    className="font-mono-num border-y px-2 py-3 text-right"
+                    className="border-y px-2 py-3 text-right font-mono"
                     style={{
                       borderColor: s.rank === 1 ? 'var(--accent-border)' : 'var(--border-subtle)',
                       color: 'var(--text-secondary)',
@@ -136,7 +142,7 @@ export function SeriesCompleteView({ room }: SeriesCompleteViewProps) {
                     {s.avgSolveMs !== null ? formatElapsedMs(s.avgSolveMs) : '—'}
                   </td>
                   <td
-                    className="font-mono-num border-y px-2 py-3 text-right"
+                    className="border-y px-2 py-3 text-right font-mono"
                     style={{
                       borderColor: s.rank === 1 ? 'var(--accent-border)' : 'var(--border-subtle)',
                       color: 'var(--text-secondary)',
@@ -145,7 +151,7 @@ export function SeriesCompleteView({ room }: SeriesCompleteViewProps) {
                     {formatElapsedMs(s.totalSolveMs)}
                   </td>
                   <td
-                    className="font-mono-num border-y px-2 py-3 text-right"
+                    className="border-y px-2 py-3 text-right font-mono"
                     style={{
                       borderColor: s.rank === 1 ? 'var(--accent-border)' : 'var(--border-subtle)',
                       color: 'var(--text-secondary)',
@@ -154,7 +160,7 @@ export function SeriesCompleteView({ room }: SeriesCompleteViewProps) {
                     {s.avgGuesses.toFixed(1)}
                   </td>
                   <td
-                    className="font-mono-num rounded-r-xl border-y border-r px-3 py-3 text-right text-sm font-bold"
+                    className="rounded-r-xl border-y border-r px-3 py-3 text-right font-mono text-sm font-bold"
                     style={{
                       borderColor: s.rank === 1 ? 'var(--accent-border)' : 'var(--border-subtle)',
                       color: 'var(--accent)',
@@ -169,76 +175,87 @@ export function SeriesCompleteView({ room }: SeriesCompleteViewProps) {
         </div>
 
         {detailed.some((s, idx) => idx > 0 && s.rank === detailed[idx - 1]?.rank) && (
-          <p className="text-center text-[11px]" style={{ color: 'var(--text-muted)' }}>
-            Scores within ±0.05 tie and break on total elapsed (DNF = 300s), then total guesses.
+          <p className="text-center font-mono text-[11px]" style={{ color: 'var(--text-muted)' }}>
+            Shared placement: scores within ±0.05 tie and break on total elapsed (DNF = 300s), then
+            total guesses.
           </p>
         )}
 
         {series !== undefined && (
           <div
-            className="flex flex-wrap justify-center gap-2 border-t pt-4"
+            className="flex flex-wrap justify-center gap-2 border-t pt-3"
             style={{ borderColor: 'var(--border-subtle)' }}
           >
             {series.rounds.map((r) => (
               <span
                 key={r.index}
-                className="font-mono-num rounded-lg border px-3 py-1 text-xs"
+                className="rounded-lg border px-2.5 py-1 font-mono text-xs"
                 style={{
                   borderColor: 'var(--border-subtle)',
-                  backgroundColor: 'var(--bg-inset)',
+                  backgroundColor: 'var(--bg-input)',
                   color: 'var(--text-secondary)',
                 }}
               >
                 R{r.index + 1}:{' '}
-                <strong className="font-display tracking-wide" style={{ color: 'var(--accent)' }}>
-                  {r.settled?.word ?? '—'}
-                </strong>
-                {r.scoring !== undefined ? ` · ${r.scoring.tier}` : ''}
+                <strong style={{ color: 'var(--accent)' }}>{r.settled?.word ?? '—'}</strong>
+                {r.scoring !== undefined
+                  ? ` (Par ${Math.round(r.scoring.referenceMs / 1000)}s)`
+                  : ''}
               </span>
             ))}
           </div>
         )}
 
-        <div className="flex flex-wrap justify-center gap-2.5 pt-1">
+        <div className="flex flex-wrap justify-center gap-2 pt-1">
           {isHost ? (
-            <Button variant="primary" size="md" className="rounded-xl" onClick={restartSeries}>
+            <button
+              type="button"
+              onClick={restartSeries}
+              className="accent-btn rounded-xl px-5 py-2.5 text-xs font-semibold focus-visible:outline-2"
+            >
               Back to Lobby (New Game)
-            </Button>
+            </button>
           ) : (
             <span
               className="flex items-center rounded-xl border px-3.5 py-2 text-xs"
               style={{
                 borderColor: 'var(--border-subtle)',
-                backgroundColor: 'var(--bg-inset)',
+                backgroundColor: 'var(--bg-input)',
                 color: 'var(--text-muted)',
               }}
             >
               Waiting for host to restart...
             </span>
           )}
-          <Button
-            variant="secondary"
-            size="md"
-            className="rounded-xl"
+          <button
+            type="button"
             onClick={() => {
               navigate(`/r/${room.code}/replay`);
             }}
+            className="rounded-xl border px-4 py-2.5 text-xs font-semibold transition hover:opacity-90 focus-visible:outline-2"
+            style={{
+              borderColor: 'var(--border-strong)',
+              backgroundColor: 'var(--bg-input)',
+              color: 'var(--text-primary)',
+            }}
           >
             Open Replay
-          </Button>
+          </button>
         </div>
       </div>
 
-      <div className="ui-card rounded-2xl p-5">
+      {/* Full round-by-round timeline directly on the end-game dashboard */}
+      <div className="surface-card rounded-2xl p-5">
         <h2
-          className="font-display mb-4 text-sm font-bold"
-          style={{ color: 'var(--text-primary)' }}
+          className="mb-3 font-mono text-xs font-semibold tracking-wider uppercase"
+          style={{ color: 'var(--text-muted)' }}
         >
           Round Timelines
         </h2>
         <RoundTimeline code={room.code} compact refreshKey={room.phase} />
       </div>
 
+      {/* Room match history visible to everyone in the room */}
       <MatchHistoryCard code={room.code} refreshKey={room.phase} />
     </div>
   );

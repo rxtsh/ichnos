@@ -148,7 +148,7 @@ export function RoundTimeline({
         className="rounded-xl border p-4 text-center text-xs"
         style={{
           borderColor: 'var(--border-subtle)',
-          backgroundColor: 'var(--bg-inset)',
+          backgroundColor: 'var(--bg-input)',
           color: 'var(--text-muted)',
         }}
       >
@@ -163,7 +163,7 @@ export function RoundTimeline({
         className="rounded-xl border p-4 text-center text-xs"
         style={{
           borderColor: 'var(--border-subtle)',
-          backgroundColor: 'var(--bg-inset)',
+          backgroundColor: 'var(--bg-input)',
           color: 'var(--text-muted)',
         }}
       >
@@ -173,20 +173,19 @@ export function RoundTimeline({
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap gap-2" role="tablist">
+    <div className="flex flex-col gap-3">
+      {/* Round selector tabs */}
+      <div className="flex flex-wrap gap-2">
         {rounds.map((r) => {
           const active = r.roundIndex === activeRound.roundIndex;
           return (
             <button
               key={r.roundIndex}
               type="button"
-              role="tab"
-              aria-selected={active}
               onClick={() => {
                 setSelectedRound(r.roundIndex);
               }}
-              className={`ui-focus rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
+              className={`rounded-xl border px-3.5 py-1.5 font-mono text-xs font-semibold transition ${
                 active ? 'accent-btn' : ''
               }`}
               style={
@@ -194,45 +193,47 @@ export function RoundTimeline({
                   ? undefined
                   : {
                       borderColor: 'var(--border-subtle)',
-                      backgroundColor: 'var(--bg-inset)',
+                      backgroundColor: 'var(--bg-input)',
                       color: 'var(--text-secondary)',
                     }
               }
             >
-              Round {r.roundIndex + 1} · <span className="font-display">{r.word}</span>
+              Round {r.roundIndex + 1} · {r.word}
             </button>
           );
         })}
       </div>
 
+      {/* Round summary + chronological timeline */}
       <div
-        className={`rounded-2xl border ${compact ? 'p-4' : 'ui-card p-5'}`}
+        className={`rounded-2xl border ${compact ? 'p-4' : 'surface-card p-5'}`}
         style={{
           borderColor: 'var(--border-subtle)',
-          backgroundColor: compact ? 'var(--bg-inset)' : undefined,
+          backgroundColor: compact ? 'var(--bg-input)' : undefined,
         }}
       >
         <div
-          className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b pb-3"
+          className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b pb-2.5"
           style={{ borderColor: 'var(--border-subtle)' }}
         >
-          <div className="flex gap-1.5">
-            {Array.from(activeRound.word).map((ch, idx) => (
-              <span
-                key={idx}
-                style={{ backgroundColor: palette.C.hex, color: '#ffffff' }}
-                className="tile-letter flex h-9 w-9 items-center justify-center rounded-md text-base uppercase"
-              >
-                {ch}
-              </span>
-            ))}
+          <div>
+            <p className="font-mono text-[10px] uppercase" style={{ color: 'var(--text-muted)' }}>
+              Round {activeRound.roundIndex + 1} Word
+            </p>
+            <p
+              className="font-mono-wordmark text-2xl font-bold tracking-[0.2em]"
+              style={{ color: 'var(--accent)' }}
+            >
+              {activeRound.word}
+            </p>
           </div>
-          <div className="font-mono-num text-right text-xs" style={{ color: 'var(--text-muted)' }}>
+          <div className="text-right font-mono text-xs" style={{ color: 'var(--text-muted)' }}>
             <p>Started</p>
             <p style={{ color: 'var(--text-primary)' }}>{formatClockTime(activeRound.startedAt)}</p>
           </div>
         </div>
 
+        {/* Per-player round summary cards with solve time and guess count */}
         {activeRound.standings.length > 0 && (
           <div className="mb-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {activeRound.standings.map((s) => {
@@ -240,14 +241,14 @@ export function RoundTimeline({
               return (
                 <div
                   key={s.playerId}
-                  className="flex items-center justify-between rounded-xl border px-3 py-2.5 text-xs"
+                  className="flex items-center justify-between rounded-xl border px-3 py-2 text-xs"
                   style={{
                     borderColor: 'var(--border-subtle)',
-                    backgroundColor: 'var(--bg-panel)',
+                    backgroundColor: compact ? 'var(--bg-elevated)' : 'var(--bg-input)',
                   }}
                 >
                   <div className="flex min-w-0 items-center gap-2">
-                    <span className="font-mono-num font-bold" style={{ color: 'var(--accent)' }}>
+                    <span className="font-mono font-bold" style={{ color: 'var(--accent)' }}>
                       {s.placement !== undefined ? `#${s.placement}` : 'DNF'}
                     </span>
                     <span aria-hidden="true" className="text-base">
@@ -261,12 +262,12 @@ export function RoundTimeline({
                     </span>
                   </div>
                   <div
-                    className="font-mono-num shrink-0 text-right text-[11px]"
+                    className="shrink-0 text-right font-mono text-[11px]"
                     style={{ color: 'var(--text-secondary)' }}
                   >
                     <p>{s.solveMs !== undefined ? formatPreciseMs(s.solveMs) : '—'}</p>
                     <p style={{ color: 'var(--accent)' }}>
-                      {s.guessesUsed}/6 · {(s.finalScore ?? s.points).toFixed(2)} pts
+                      {s.guessesUsed}/6 guesses · {(s.finalScore ?? s.points).toFixed(2)} pts
                     </p>
                   </div>
                 </div>
@@ -275,7 +276,10 @@ export function RoundTimeline({
           </div>
         )}
 
-        <h3 className="mb-3 text-xs font-semibold" style={{ color: 'var(--text-muted)' }}>
+        <h3
+          className="mb-2.5 font-mono text-[11px] font-semibold tracking-wider uppercase"
+          style={{ color: 'var(--text-muted)' }}
+        >
           Round Timeline
         </h3>
 
@@ -291,7 +295,7 @@ export function RoundTimeline({
             return (
               <li key={ev.seq} className="relative text-xs">
                 <span
-                  className="absolute top-2.5 -left-[25px] h-2.5 w-2.5 rounded-full border-2"
+                  className="absolute top-2 -left-[25px] h-2.5 w-2.5 rounded-full border-2"
                   style={{
                     backgroundColor:
                       t === 'player.solved'
@@ -313,14 +317,14 @@ export function RoundTimeline({
                   className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2"
                   style={{
                     borderColor: 'var(--border-subtle)',
-                    backgroundColor: 'var(--bg-panel)',
+                    backgroundColor: compact ? 'var(--bg-elevated)' : 'var(--bg-input)',
                   }}
                 >
                   <div className="flex flex-wrap items-center gap-2">
                     <span
-                      className="font-mono-num rounded-md px-1.5 py-0.5 text-[10px] font-bold"
+                      className="rounded px-1.5 py-0.5 font-mono text-[10px] font-bold"
                       style={{
-                        backgroundColor: 'var(--bg-inset)',
+                        backgroundColor: 'var(--bg-key)',
                         color: 'var(--text-primary)',
                       }}
                     >
@@ -340,17 +344,17 @@ export function RoundTimeline({
                           {player.name}
                         </span>
                         <span
-                          className="font-mono-num text-[11px]"
+                          className="font-mono text-[11px]"
                           style={{ color: 'var(--text-muted)' }}
                         >
                           Guess {(ev.data.row ?? 0) + 1}/6
                         </span>
-                        <span className="flex items-center gap-1" aria-label="Color pattern">
+                        <span className="flex items-center gap-0.5" aria-label="Color pattern">
                           {(ev.data.pattern ?? []).map((tile, idx) => (
                             <span
                               key={idx}
                               style={{ backgroundColor: palette[tile].hex }}
-                              className="inline-block h-4.5 w-4.5 rounded-[3px]"
+                              className="inline-block h-5 w-5 rounded-[3px]"
                               title={palette[tile].label}
                               aria-hidden="true"
                             />
@@ -379,8 +383,8 @@ export function RoundTimeline({
                     )}
 
                     {t === 'sudden_death.started' && (
-                      <span className="font-bold" style={{ color: 'var(--accent-2)' }}>
-                        Sudden death started
+                      <span className="font-bold" style={{ color: palette.P.hex }}>
+                        ⚡ Sudden Death started
                       </span>
                     )}
 
@@ -391,10 +395,7 @@ export function RoundTimeline({
                     )}
                   </div>
 
-                  <span
-                    className="font-mono-num text-[10px]"
-                    style={{ color: 'var(--text-muted)' }}
-                  >
+                  <span className="font-mono text-[10px]" style={{ color: 'var(--text-muted)' }}>
                     {formatClockTime(ev.createdAt)}
                   </span>
                 </div>
