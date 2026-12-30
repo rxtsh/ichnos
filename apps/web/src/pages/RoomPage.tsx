@@ -10,6 +10,7 @@ import { ReactionBar } from '../components/ReactionBar.js';
 import { ReactionOverlay } from '../components/ReactionOverlay.js';
 import { RoundSettledView } from '../components/RoundSettledView.js';
 import { SeriesCompleteView } from '../components/SeriesCompleteView.js';
+import { SuddenDeathPopup } from '../components/SuddenDeathPopup.js';
 import { formatElapsedMs } from '../lib/format-time.js';
 import { useGameStore } from '../store/game-store.js';
 
@@ -183,20 +184,17 @@ export function RoomPage({ code }: { readonly code: string }) {
 
       {room.phase === 'ROUND_LIVE' && (
         <div className="grid gap-4 lg:grid-cols-[220px_1fr]">
+          <SuddenDeathPopup
+            endsAt={round?.suddenDeathEndsAt}
+            roundIndex={series?.current ?? 0}
+            remainingMs={suddenDeathRemainingMs ?? 0}
+          />
+
           <div className="order-1">
             <OpponentsRail room={room} paletteId={paletteId} colorblind={colorblind} />
           </div>
 
           <div className="order-2 flex flex-col items-center gap-3">
-            {suddenDeathRemainingMs !== null && (
-              <div
-                role="status"
-                className="w-full max-w-md rounded-xl border border-amber-500/70 bg-amber-950/60 px-3 py-1.5 text-center font-mono text-xs font-bold text-amber-300"
-              >
-                SUDDEN DEATH — {formatElapsedMs(suddenDeathRemainingMs)} remaining
-              </div>
-            )}
-
             <div
               data-player-id={room.you.playerId}
               className="flex flex-wrap items-center justify-center gap-2 font-mono text-xs"
@@ -222,6 +220,19 @@ export function RoomPage({ code }: { readonly code: string }) {
               >
                 ⏱ {formatElapsedMs(elapsedMs)}
               </span>
+              {suddenDeathRemainingMs !== null && (
+                <span
+                  role="status"
+                  className="rounded-lg border px-2.5 py-1 font-bold"
+                  style={{
+                    borderColor: 'color-mix(in srgb, var(--accent-2) 65%, transparent)',
+                    backgroundColor: 'color-mix(in srgb, var(--accent-2) 18%, transparent)',
+                    color: 'var(--accent-2)',
+                  }}
+                >
+                  ⚡ {formatElapsedMs(suddenDeathRemainingMs)}
+                </span>
+              )}
               {myRound?.status === 'solved' && (
                 <span className="font-semibold" style={{ color: 'var(--accent)' }}>
                   Solved! Input locked.
@@ -256,7 +267,7 @@ export function RoomPage({ code }: { readonly code: string }) {
 
       {room.phase === 'ROUND_SETTLED' && <RoundSettledView room={room} paletteId={paletteId} />}
 
-      {room.phase === 'SERIES_COMPLETE' && <SeriesCompleteView room={room} paletteId={paletteId} />}
+      {room.phase === 'SERIES_COMPLETE' && <SeriesCompleteView room={room} />}
 
       {/* Separate quick emoji reaction bar (6 defaults + custom + button) */}
       <div className="mt-2 pb-16">

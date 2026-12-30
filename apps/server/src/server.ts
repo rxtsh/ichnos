@@ -128,7 +128,8 @@ export function createIchnosServer(overrides: Partial<ServerConfig> = {}): Ichno
   app.get<{ Params: { code: string } }>('/api/rooms/:code/replay', (req, reply) => {
     const code = req.params.code.toUpperCase();
     const room = roomManager.getByCode(code);
-    const roomId = room?.roomId ?? eventLog.getRoomByCode(code)?.roomId;
+    const stored = eventLog.getRoomByCode(code);
+    const roomId = room?.roomId ?? stored?.roomId;
     if (roomId === undefined) {
       return reply.code(404).send({ error: 'room_not_found' });
     }
@@ -136,16 +137,37 @@ export function createIchnosServer(overrides: Partial<ServerConfig> = {}): Ichno
       return reply.code(409).send({ error: 'series_not_complete' });
     }
     const entries = eventLog.getEventsAfter(roomId, 0);
+    const players: Record<string, { name: string; avatar: string }> = {};
+    if (stored !== undefined) {
+      players[stored.hostId] = { name: stored.hostName, avatar: stored.hostAvatar ?? '🐺' };
+    }
+    if (room !== undefined) {
+      for (const [pid, info] of Object.entries(room.state.players)) {
+        players[pid] = { name: info.name, avatar: info.avatar ?? '🐺' };
+      }
+    }
     const events = entries
       .map((e) => ({ seq: e.seq, env: eventLog.parseLogEnvelope(e), createdAt: e.createdAt }))
       .filter((e) => e.env.kind === 'emitted' || e.env.kind === 'chat')
       .map((e) => {
-        const data = e.env.data as { type?: string };
+        const data = e.env.data as {
+          type?: string;
+          playerId?: string;
+          name?: string;
+          avatar?: string;
+        };
         if (data.type === 'internal.round.secret') return null;
+        if (
+          data.type === 'player.joined' &&
+          data.playerId !== undefined &&
+          data.name !== undefined
+        ) {
+          players[data.playerId] = { name: data.name, avatar: data.avatar ?? '🐺' };
+        }
         return { seq: e.seq, kind: e.env.kind, data: e.env.data, createdAt: e.createdAt };
       })
       .filter((e) => e !== null);
-    return { roomId, code, events };
+    return { roomId, code, players, events };
   });
 
   const staticDir = config.staticDir;

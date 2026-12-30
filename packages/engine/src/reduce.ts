@@ -52,7 +52,7 @@ export function reduce(state: RoomState, event: DomainEvent, ctx: Ctx): ReduceRe
     case 'timer.hard_cap':
       return handleRoundEndTimer(state, ctx);
     case 'timer.settled_end':
-      return handleSettledEnd(state, ctx);
+      return handleSettledEnd(state);
     case 'timer.grace_expired':
       return handleGraceExpired(state, event, ctx);
   }

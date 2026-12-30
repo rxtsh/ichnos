@@ -320,6 +320,21 @@ export const useGameStore = create<GameStore>((set, get) => {
       set({ desiredRoomCode: null, lastSeq: 0 });
       navigate('/');
     }
+
+    // No matter what screen a player has open (rules, replay, home), pull them into the game
+    // as soon as the host starts/advances/restarts a round.
+    if (
+      next.room !== null &&
+      (frame.type === 'series.started' ||
+        frame.type === 'round.ready' ||
+        frame.type === 'round.started' ||
+        frame.type === 'series.restarted')
+    ) {
+      const target = `/r/${next.room.code}`;
+      if (window.location.pathname !== target) {
+        navigate(target);
+      }
+    }
   };
 
   return {

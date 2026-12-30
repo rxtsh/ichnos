@@ -1,38 +1,62 @@
-import { useState } from 'react';
 import type { ProjectedRoomState } from '@ichnos/protocol';
-import type { PaletteId } from '../lib/colors.js';
+import { formatElapsedMs } from '../lib/format-time.js';
 import { navigate } from '../lib/router.js';
-import { buildShareText, downloadShareCardPng } from '../lib/share.js';
 import { useGameStore } from '../store/game-store.js';
 
 interface SeriesCompleteViewProps {
   readonly room: ProjectedRoomState;
-  readonly paletteId: PaletteId;
 }
 
-export function SeriesCompleteView({ room, paletteId }: SeriesCompleteViewProps) {
+interface DetailedStanding {
+  readonly playerId: string;
+  readonly rank: number;
+  readonly totalPoints: number;
+  readonly wordsSolved: number;
+  readonly roundCount: number;
+  readonly totalSolveMs: number;
+  readonly avgSolveMs: number | null;
+  readonly avgGuesses: number;
+}
+
+export function SeriesCompleteView({ room }: SeriesCompleteViewProps) {
   const restartSeries = useGameStore((s) => s.restartSeries);
-  const [copied, setCopied] = useState(false);
   const isHost = room.hostId === room.you.playerId;
   const series = room.series;
-  const standings = series?.finalStandings ?? [];
+  const baseStandings = series?.finalStandings ?? [];
   const nameById = new Map(room.players.map((p) => [p.playerId, p.name]));
   const avatarById = new Map(room.players.map((p) => [p.playerId, p.avatar ?? '🐺']));
 
-  const copyShare = async () => {
-    try {
-      await navigator.clipboard.writeText(buildShareText(room, paletteId));
-      setCopied(true);
-      setTimeout(() => {
-        setCopied(false);
-      }, 1800);
-    } catch {
-      // ignore
+  const detailed: DetailedStanding[] = baseStandings.map((s) => {
+    const rounds = series?.rounds ?? [];
+    let wordsSolved = 0;
+    let solvedTimeSum = 0;
+    let totalGuesses = 0;
+
+    for (const r of rounds) {
+      const pr = r.players[s.playerId];
+      if (pr === undefined) continue;
+      totalGuesses += pr.totalRows;
+      if (pr.status === 'solved') {
+        wordsSolved += 1;
+        solvedTimeSum += pr.solveMs ?? pr.ownRows?.[pr.ownRows.length - 1]?.solveMs ?? 0;
+      }
     }
-  };
+
+    const roundCount = rounds.length;
+    return {
+      playerId: s.playerId,
+      rank: s.rank,
+      totalPoints: s.totalPoints,
+      wordsSolved,
+      roundCount,
+      totalSolveMs: s.totalSolveMs,
+      avgSolveMs: wordsSolved > 0 ? solvedTimeSum / wordsSolved : null,
+      avgGuesses: roundCount > 0 ? totalGuesses / roundCount : 0,
+    };
+  });
 
   return (
-    <div className="surface-card mx-auto flex w-full max-w-2xl flex-col gap-4 rounded-2xl p-6">
+    <div className="surface-card mx-auto flex w-full max-w-3xl flex-col gap-5 rounded-2xl p-6">
       <div className="text-center">
         <p
           className="font-mono text-xs tracking-wider uppercase"
@@ -48,45 +72,103 @@ export function SeriesCompleteView({ room, paletteId }: SeriesCompleteViewProps)
         </h1>
       </div>
 
-      <div className="space-y-2">
-        {standings.map((s) => (
-          <div
-            key={s.playerId}
-            className="flex items-center justify-between rounded-xl border px-4 py-3 text-sm"
-            style={{
-              borderColor: s.rank === 1 ? 'var(--accent-border)' : 'var(--border-subtle)',
-              backgroundColor: s.rank === 1 ? 'var(--accent-soft)' : 'var(--bg-input)',
-            }}
-          >
-            <div className="flex items-center gap-3">
-              <span
-                className="w-7 font-mono text-base font-bold"
-                style={{ color: 'var(--accent)' }}
-              >
-                #{s.rank}
-              </span>
-              <span aria-hidden="true" className="text-lg leading-none">
-                {avatarById.get(s.playerId) ?? '🐺'}
-              </span>
-              <span className="font-semibold" style={{ color: 'var(--text-primary)' }}>
-                {nameById.get(s.playerId) ?? s.playerId}
-              </span>
-            </div>
-            <div
-              className="flex items-center gap-4 font-mono text-xs"
-              style={{ color: 'var(--text-secondary)' }}
+      {/* Responsive standings table with human-readable metrics */}
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[540px] border-separate border-spacing-y-2 text-left text-xs">
+          <thead>
+            <tr
+              className="font-mono text-[10px] tracking-wider uppercase"
+              style={{ color: 'var(--text-muted)' }}
             >
-              <span>{(s.totalSolveMs / 1000).toFixed(2)}s</span>
-              <span>{s.totalGuesses} g</span>
-              <span
-                className="w-16 text-right text-sm font-bold"
-                style={{ color: 'var(--accent)' }}
+              <th className="px-3 pb-1">Player</th>
+              <th className="px-2 pb-1 text-center">Solved</th>
+              <th className="px-2 pb-1 text-right">Avg Time</th>
+              <th className="px-2 pb-1 text-right">Total Time</th>
+              <th className="px-2 pb-1 text-right">Avg Guesses</th>
+              <th className="px-3 pb-1 text-right">Points</th>
+            </tr>
+          </thead>
+          <tbody>
+            {detailed.map((s) => (
+              <tr
+                key={s.playerId}
+                style={{
+                  backgroundColor: s.rank === 1 ? 'var(--accent-soft)' : 'var(--bg-input)',
+                }}
               >
-                {s.totalPoints} pts
-              </span>
-            </div>
-          </div>
-        ))}
+                <td
+                  className="rounded-l-xl border-y border-l px-3 py-3"
+                  style={{
+                    borderColor: s.rank === 1 ? 'var(--accent-border)' : 'var(--border-subtle)',
+                  }}
+                >
+                  <div className="flex items-center gap-2.5">
+                    <span
+                      className="w-6 font-mono text-sm font-bold"
+                      style={{ color: 'var(--accent)' }}
+                    >
+                      #{s.rank}
+                    </span>
+                    <span aria-hidden="true" className="text-lg leading-none">
+                      {avatarById.get(s.playerId) ?? '🐺'}
+                    </span>
+                    <span
+                      className="text-sm font-semibold"
+                      style={{ color: 'var(--text-primary)' }}
+                    >
+                      {nameById.get(s.playerId) ?? s.playerId}
+                    </span>
+                  </div>
+                </td>
+                <td
+                  className="border-y px-2 py-3 text-center font-mono font-semibold"
+                  style={{
+                    borderColor: s.rank === 1 ? 'var(--accent-border)' : 'var(--border-subtle)',
+                    color: 'var(--text-primary)',
+                  }}
+                >
+                  {s.wordsSolved}/{s.roundCount}
+                </td>
+                <td
+                  className="border-y px-2 py-3 text-right font-mono"
+                  style={{
+                    borderColor: s.rank === 1 ? 'var(--accent-border)' : 'var(--border-subtle)',
+                    color: 'var(--text-secondary)',
+                  }}
+                >
+                  {s.avgSolveMs !== null ? formatElapsedMs(s.avgSolveMs) : '—'}
+                </td>
+                <td
+                  className="border-y px-2 py-3 text-right font-mono"
+                  style={{
+                    borderColor: s.rank === 1 ? 'var(--accent-border)' : 'var(--border-subtle)',
+                    color: 'var(--text-secondary)',
+                  }}
+                >
+                  {formatElapsedMs(s.totalSolveMs)}
+                </td>
+                <td
+                  className="border-y px-2 py-3 text-right font-mono"
+                  style={{
+                    borderColor: s.rank === 1 ? 'var(--accent-border)' : 'var(--border-subtle)',
+                    color: 'var(--text-secondary)',
+                  }}
+                >
+                  {s.avgGuesses.toFixed(1)}
+                </td>
+                <td
+                  className="rounded-r-xl border-y border-r px-3 py-3 text-right font-mono text-sm font-bold"
+                  style={{
+                    borderColor: s.rank === 1 ? 'var(--accent-border)' : 'var(--border-subtle)',
+                    color: 'var(--accent)',
+                  }}
+                >
+                  {s.totalPoints} pts
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
 
       {series !== undefined && (
@@ -111,18 +193,18 @@ export function SeriesCompleteView({ room, paletteId }: SeriesCompleteViewProps)
         </div>
       )}
 
-      <div className="flex flex-wrap justify-center gap-2 pt-2">
+      <div className="flex flex-wrap justify-center gap-2 pt-1">
         {isHost ? (
           <button
             type="button"
             onClick={restartSeries}
-            className="accent-btn rounded-xl px-4 py-2 text-xs font-semibold focus-visible:outline-2"
+            className="accent-btn rounded-xl px-5 py-2.5 text-xs font-semibold focus-visible:outline-2"
           >
             Back to Lobby (New Game)
           </button>
         ) : (
           <span
-            className="flex items-center rounded-xl border px-3 py-2 text-xs"
+            className="flex items-center rounded-xl border px-3.5 py-2 text-xs"
             style={{
               borderColor: 'var(--border-subtle)',
               backgroundColor: 'var(--bg-input)',
@@ -135,37 +217,9 @@ export function SeriesCompleteView({ room, paletteId }: SeriesCompleteViewProps)
         <button
           type="button"
           onClick={() => {
-            void copyShare();
-          }}
-          className="rounded-xl border px-4 py-2 text-xs font-semibold transition hover:opacity-90 focus-visible:outline-2"
-          style={{
-            borderColor: 'var(--border-strong)',
-            backgroundColor: 'var(--bg-input)',
-            color: 'var(--text-primary)',
-          }}
-        >
-          {copied ? 'Copied emoji grid ✓' : 'Share text (spoiler-free)'}
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            downloadShareCardPng(room, paletteId);
-          }}
-          className="rounded-xl border px-4 py-2 text-xs font-semibold transition hover:opacity-90 focus-visible:outline-2"
-          style={{
-            borderColor: 'var(--border-strong)',
-            backgroundColor: 'var(--bg-input)',
-            color: 'var(--text-primary)',
-          }}
-        >
-          Download PNG card
-        </button>
-        <button
-          type="button"
-          onClick={() => {
             navigate(`/r/${room.code}/replay`);
           }}
-          className="rounded-xl border px-4 py-2 text-xs font-semibold transition hover:opacity-90 focus-visible:outline-2"
+          className="rounded-xl border px-4 py-2.5 text-xs font-semibold transition hover:opacity-90 focus-visible:outline-2"
           style={{
             borderColor: 'var(--border-strong)',
             backgroundColor: 'var(--bg-input)',

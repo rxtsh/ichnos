@@ -1,4 +1,4 @@
-import { READY_COUNTDOWN_MS, SETTLED_INTERSTITIAL_MS } from '../constants.js';
+import { READY_COUNTDOWN_MS } from '../constants.js';
 import {
   createInitialRoundPlayers,
   getCurrentRound,
@@ -17,7 +17,6 @@ import type {
   RoomState,
   RoundState,
   SeriesState,
-  TimerOp,
 } from '../types.js';
 
 export function settleRound(state: RoomState, round: RoundState, ctx: Ctx): ReduceResult {
@@ -54,13 +53,9 @@ export function settleRound(state: RoomState, round: RoundState, ctx: Ctx): Redu
     },
   };
 
-  const settledEndsAt = ctx.now + SETTLED_INTERSTITIAL_MS;
-  const timers: TimerOp[] = [
-    ...cancelAllRoundTimers(round),
-    scheduleTimer(settledEndKey(round.index), 'settled_end', settledEndsAt, {
-      roundIndex: round.index,
-    }),
-  ];
+  const settledEndsAt = ctx.now;
+  // No auto-advance timer: only the host may advance to the next round or podium.
+  const timers = cancelAllRoundTimers(round);
 
   const events: EmittedEvent[] = [
     {

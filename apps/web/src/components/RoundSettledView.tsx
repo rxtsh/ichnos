@@ -72,14 +72,25 @@ export function RoundSettledView({ room, paletteId }: RoundSettledViewProps) {
                 : 'verifying...'}
           </span>
 
-          {isHost && (
+          {isHost ? (
             <button
               type="button"
               onClick={skipSettled}
-              className="accent-btn rounded-lg px-3 py-1.5 text-xs font-semibold focus-visible:outline-2"
+              className="accent-btn rounded-lg px-3.5 py-2 text-xs font-semibold focus-visible:outline-2"
             >
-              {round.index + 1 < series.roundCount ? 'Next Round' : 'View Podium'}
+              {round.index + 1 < series.roundCount ? 'Next Round →' : 'View Podium →'}
             </button>
+          ) : (
+            <span
+              className="rounded-lg border px-3 py-1.5 text-xs"
+              style={{
+                borderColor: 'var(--border-subtle)',
+                backgroundColor: 'var(--bg-input)',
+                color: 'var(--text-muted)',
+              }}
+            >
+              Waiting for host...
+            </span>
           )}
         </div>
       </div>

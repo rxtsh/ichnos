@@ -3,7 +3,6 @@ import {
   PRESENCE_GRACE_MS,
   READY_COUNTDOWN_MS,
   ROUND_HARD_CAP_MS,
-  SETTLED_INTERSTITIAL_MS,
   createRoomState,
   reduce,
   type Ctx,
@@ -174,11 +173,17 @@ describe('engine lifecycle & edge cases', () => {
       p2Solved.timers.some((t) => t.op === 'cancel' && t.key === 'round:0:sudden_death_end'),
     ).toBe(true);
 
-    // Advance settled -> SERIES_COMPLETE
+    // Auto-advance timer does nothing; only host can advance settled -> SERIES_COMPLETE
+    const noAuto = reduce(p2Solved.state, { type: 'timer.settled_end' }, makeCtx(50_000));
+    expect(noAuto.state.phase).toBe('ROUND_SETTLED');
+    expect(p2Solved.timers.some((t) => t.op === 'schedule' && t.kind === 'settled_end')).toBe(
+      false,
+    );
+
     const completed = reduce(
       p2Solved.state,
-      { type: 'timer.settled_end' },
-      makeCtx(12_000 + SETTLED_INTERSTITIAL_MS),
+      { type: 'round.skip_settled', playerId: 'p1' },
+      makeCtx(12_500),
     );
     expect(completed.state.phase).toBe('SERIES_COMPLETE');
     expect(completed.events.some((e) => e.type === 'series.completed')).toBe(true);

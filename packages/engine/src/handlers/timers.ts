@@ -15,7 +15,7 @@ import type {
   RoomState,
   RoundState,
 } from '../types.js';
-import { advanceAfterSettled, settleRound } from './series.js';
+import { settleRound } from './series.js';
 import { pruneKickVotes } from './vote-kick.js';
 
 export function handleReadyEnd(state: RoomState, ctx: Ctx): ReduceResult {
@@ -152,8 +152,9 @@ export function handleRoundEndTimer(state: RoomState, ctx: Ctx): ReduceResult {
   return settleRound(state, round, ctx);
 }
 
-export function handleSettledEnd(state: RoomState, ctx: Ctx): ReduceResult {
-  return advanceAfterSettled(state, ctx);
+export function handleSettledEnd(state: RoomState): ReduceResult {
+  // Rounds never auto-advance; only host round.skip_settled proceeds.
+  return noop(state);
 }
 
 export function handleGraceExpired(
