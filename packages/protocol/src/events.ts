@@ -14,6 +14,7 @@ import type {
 export interface ProjectedPlayerInfo {
   readonly playerId: PlayerId;
   readonly name: string;
+  readonly avatar?: string;
   readonly presence: Presence;
   readonly role: Role;
   readonly joinedAt: number;
@@ -80,11 +81,13 @@ export interface ServerEnvelope<T extends string = string, P = unknown> {
 export interface ChatMessagePayload {
   readonly playerId: PlayerId;
   readonly name: string;
+  readonly avatar?: string;
   readonly text: string;
   readonly sentAt: number;
 }
 
 export interface ReactionBurstPayload {
+  readonly playerId: PlayerId;
   readonly emoji: ReactionEmoji;
   readonly count: number;
   readonly targetPlayerId?: PlayerId;

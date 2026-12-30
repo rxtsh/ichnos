@@ -84,6 +84,7 @@ export function LobbyView({ room }: { readonly room: ProjectedRoomState }) {
             return (
               <li
                 key={p.playerId}
+                data-player-id={p.playerId}
                 className="flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs"
                 style={{
                   borderColor: 'var(--border-subtle)',
@@ -92,13 +93,17 @@ export function LobbyView({ room }: { readonly room: ProjectedRoomState }) {
               >
                 <div className="flex min-w-0 items-center gap-2">
                   <span
-                    className="h-2 w-2 shrink-0 rounded-full"
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-sm"
                     style={{
-                      backgroundColor:
-                        p.presence === 'connected' ? 'var(--accent)' : 'var(--accent-2)',
+                      borderColor:
+                        p.presence === 'connected' ? 'var(--accent-border)' : 'var(--accent-2)',
+                      backgroundColor: 'var(--bg-surface)',
                     }}
                     title={p.presence}
-                  />
+                    aria-hidden="true"
+                  >
+                    {p.avatar ?? '🐺'}
+                  </span>
                   <span className="truncate font-medium" style={{ color: 'var(--text-primary)' }}>
                     {p.name}
                   </span>

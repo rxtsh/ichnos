@@ -14,6 +14,7 @@ import {
   getCurrentRound,
   getNextHostId,
   noop,
+  sanitizeAvatar,
   sanitizeName,
   withUpdatedRound,
 } from '../helpers.js';
@@ -69,8 +70,10 @@ export function handleJoin(
 
   const role = state.phase === 'LOBBY' ? 'player' : 'spectator';
   const name = sanitizeName(event.name) || 'Player';
+  const avatar = sanitizeAvatar(event.avatar);
   const info: PlayerInfo = {
     name,
+    avatar,
     presence: 'connected',
     role,
     joinedAt: ctx.now,
@@ -86,6 +89,7 @@ export function handleJoin(
         type: 'player.joined',
         playerId: event.playerId,
         name,
+        avatar,
         role,
         joinedAt: ctx.now,
       },

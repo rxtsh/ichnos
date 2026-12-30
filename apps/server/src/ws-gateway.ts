@@ -150,7 +150,11 @@ export class WsGateway {
     const cmd = parsed.data;
     switch (cmd.type) {
       case 'room.create': {
-        const room = this.roomManager.createRoom(session.playerId, cmd.payload.name);
+        const room = this.roomManager.createRoom(
+          session.playerId,
+          cmd.payload.name,
+          cmd.payload.avatar,
+        );
         if (room === undefined) {
           this.sendDirectError(ws, 'room_full', 'Server room capacity reached', true);
           return;
@@ -205,7 +209,12 @@ export class WsGateway {
           const existing = room.state.players[session.playerId];
           if (existing === undefined) {
             room.applyEngineEvent(
-              { type: 'player.join', playerId: session.playerId, name: cmd.payload.name },
+              {
+                type: 'player.join',
+                playerId: session.playerId,
+                name: cmd.payload.name,
+                ...(cmd.payload.avatar !== undefined ? { avatar: cmd.payload.avatar } : {}),
+              },
               { now: Date.now() },
               session.playerId,
             );

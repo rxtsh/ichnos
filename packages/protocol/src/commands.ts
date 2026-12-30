@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  AvatarSchema,
   PROTOCOL_VERSION,
   PartialSettingsSchema,
   ReactionEmojiSchema,
@@ -16,13 +17,17 @@ const CmdBase = {
 export const RoomCreateCommandSchema = z.object({
   ...CmdBase,
   type: z.literal('room.create'),
-  payload: z.object({ name: PlayerNameSchema }),
+  payload: z.object({ name: PlayerNameSchema, avatar: AvatarSchema.optional() }),
 });
 
 export const RoomJoinCommandSchema = z.object({
   ...CmdBase,
   type: z.literal('room.join'),
-  payload: z.object({ code: RoomCodeSchema, name: PlayerNameSchema }),
+  payload: z.object({
+    code: RoomCodeSchema,
+    name: PlayerNameSchema,
+    avatar: AvatarSchema.optional(),
+  }),
 });
 
 export const RoomLeaveCommandSchema = z.object({

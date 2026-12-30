@@ -58,6 +58,15 @@ describe('@ichnos/protocol', () => {
         type: 'reaction.send',
         payload: { emoji: '🚀' },
       }).success,
+    ).toBe(true);
+
+    expect(
+      ClientCommandSchema.safeParse({
+        v: 1,
+        cmdId: 'c5',
+        type: 'reaction.send',
+        payload: { emoji: '   ' },
+      }).success,
     ).toBe(false);
   });
 

@@ -32,6 +32,7 @@ export interface Settings {
 
 export interface PlayerInfo {
   readonly name: string;
+  readonly avatar?: string;
   readonly presence: Presence;
   readonly role: Role;
   readonly joinedAt: number;
@@ -139,7 +140,12 @@ export interface TimerOpCancel {
 export type TimerOp = TimerOpSchedule | TimerOpCancel;
 
 export type InboundEvent =
-  | { readonly type: 'player.join'; readonly playerId: PlayerId; readonly name: string }
+  | {
+      readonly type: 'player.join';
+      readonly playerId: PlayerId;
+      readonly name: string;
+      readonly avatar?: string;
+    }
   | { readonly type: 'player.leave'; readonly playerId: PlayerId }
   | { readonly type: 'player.disconnected'; readonly playerId: PlayerId }
   | { readonly type: 'player.reconnected'; readonly playerId: PlayerId }
@@ -186,6 +192,7 @@ export type EmittedEvent =
       readonly type: 'player.joined';
       readonly playerId: PlayerId;
       readonly name: string;
+      readonly avatar?: string;
       readonly role: Role;
       readonly joinedAt: number;
     }

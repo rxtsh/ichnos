@@ -11,8 +11,24 @@ export const RoomCodeSchema = z
   .transform((s) => s.toUpperCase());
 
 export const REACTION_EMOJIS = ['🔥', '👏', '😂', '😱', '💀', '❤️'] as const;
-export const ReactionEmojiSchema = z.enum(REACTION_EMOJIS);
+export const ReactionEmojiSchema = z.string().trim().min(1).max(16);
 export type ReactionEmoji = z.infer<typeof ReactionEmojiSchema>;
+
+export const DEFAULT_AVATARS = [
+  '🐺',
+  '🦊',
+  '🐙',
+  '🦉',
+  '🐸',
+  '🦁',
+  '🐼',
+  '🐉',
+  '👻',
+  '🤖',
+  '⚡',
+  '🎯',
+] as const;
+export const AvatarSchema = z.string().trim().min(1).max(16);
 
 export const ErrorCodeSchema = z.enum([
   'bad_length',

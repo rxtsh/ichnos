@@ -66,7 +66,7 @@ export class RoomActor {
   private readonly spectatorTimers: NodeJS.Timeout[] = [];
   private readonly reactionBuckets = new Map<
     string,
-    { emoji: ReactionEmoji; count: number; targetPlayerId?: PlayerId }
+    { playerId: PlayerId; emoji: ReactionEmoji; count: number; targetPlayerId?: PlayerId }
   >();
   private reactionFlushTimer: NodeJS.Timeout | undefined;
   private pingTimer: NodeJS.Timeout | undefined;
@@ -477,9 +477,17 @@ export class RoomActor {
           return;
         }
         const p = payload as { text: string };
-        const name = this.state.players[playerId]?.name ?? 'Player';
+        const info = this.state.players[playerId];
+        const name = info?.name ?? 'Player';
+        const avatar = info?.avatar;
         const seq = this.nextSeq();
-        const chatPayload = { playerId, name, text: p.text, sentAt: now };
+        const chatPayload = {
+          playerId,
+          name,
+          ...(avatar !== undefined ? { avatar } : {}),
+          text: p.text,
+          sentAt: now,
+        };
         this.appendLog(seq, 'chat.message', { kind: 'chat', data: chatPayload }, now);
         this.state = { ...this.state, seq };
         const frame: ServerEnvelope = {
@@ -501,12 +509,13 @@ export class RoomActor {
           return;
         }
         const p = payload as { emoji: ReactionEmoji; targetPlayerId?: PlayerId };
-        const bucketKey = `${p.emoji}:${p.targetPlayerId ?? ''}`;
+        const bucketKey = `${playerId}:${p.emoji}:${p.targetPlayerId ?? ''}`;
         const existing = this.reactionBuckets.get(bucketKey);
         if (existing !== undefined) {
           existing.count += 1;
         } else {
           this.reactionBuckets.set(bucketKey, {
+            playerId,
             emoji: p.emoji,
             count: 1,
             ...(p.targetPlayerId !== undefined ? { targetPlayerId: p.targetPlayerId } : {}),

@@ -27,7 +27,12 @@ export class RoomManager {
     return this.byId.size;
   }
 
-  createRoom(hostId: string, hostName: string, now: number = Date.now()): RoomActor | undefined {
+  createRoom(
+    hostId: string,
+    hostName: string,
+    hostAvatar?: string,
+    now: number = Date.now(),
+  ): RoomActor | undefined {
     if (this.byId.size >= this.maxRooms) {
       return undefined;
     }
@@ -43,6 +48,7 @@ export class RoomManager {
       code,
       hostId,
       hostName,
+      ...(hostAvatar !== undefined ? { hostAvatar } : {}),
       now,
     });
     this.eventLog.upsertRoom(initialState, now, null);
@@ -83,6 +89,7 @@ export class RoomManager {
         code: rec.code,
         hostId: rec.hostId,
         hostName: rec.hostName,
+        ...(rec.hostAvatar !== null ? { hostAvatar: rec.hostAvatar } : {}),
         now: rec.createdAt,
         settings,
       });

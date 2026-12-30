@@ -95,6 +95,7 @@ export function applyServerFrame(prev: FrameStatePatch, frame: ServerEnvelope): 
       if (room.players.some((pl) => pl.playerId === playerId)) {
         return { ...prev, room: { ...room, seq: frame.seq } };
       }
+      const avatar = typeof p['avatar'] === 'string' ? p['avatar'] : undefined;
       return {
         ...prev,
         room: {
@@ -105,6 +106,7 @@ export function applyServerFrame(prev: FrameStatePatch, frame: ServerEnvelope): 
             {
               playerId,
               name: asStr(p['name'], 'Player'),
+              ...(avatar !== undefined ? { avatar } : {}),
               presence: 'connected',
               role: (p['role'] as Role | undefined) ?? 'spectator',
               joinedAt: Number(p['joinedAt'] ?? Date.now()),
@@ -224,11 +226,15 @@ export function applyServerFrame(prev: FrameStatePatch, frame: ServerEnvelope): 
 
     case 'series.restarted': {
       const playersMap = p['players'] as Readonly<
-        Record<PlayerId, { name: string; presence: Presence; role: Role; joinedAt: number }>
+        Record<
+          PlayerId,
+          { name: string; avatar?: string; presence: Presence; role: Role; joinedAt: number }
+        >
       >;
       const players = Object.entries(playersMap).map(([playerId, info]) => ({
         playerId,
         name: info.name,
+        ...(info.avatar !== undefined ? { avatar: info.avatar } : {}),
         presence: info.presence,
         role: info.role,
         joinedAt: info.joinedAt,

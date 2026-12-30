@@ -50,6 +50,7 @@ export function OpponentsRail({ room, paletteId, colorblind }: OpponentsRailProp
           return (
             <div
               key={opp.playerId}
+              data-player-id={opp.playerId}
               style={{
                 borderColor: isSolved ? 'var(--accent-border)' : 'var(--border-subtle)',
                 backgroundColor: isSolved
@@ -61,8 +62,14 @@ export function OpponentsRail({ room, paletteId, colorblind }: OpponentsRailProp
               }`}
             >
               <div className="mb-1.5 flex items-center justify-between gap-1 text-[11px]">
-                <span className="truncate font-semibold" style={{ color: 'var(--text-primary)' }}>
-                  {opp.name}
+                <span
+                  className="flex min-w-0 items-center gap-1 font-semibold"
+                  style={{ color: 'var(--text-primary)' }}
+                >
+                  <span aria-hidden="true" className="text-sm leading-none">
+                    {opp.avatar ?? '🐺'}
+                  </span>
+                  <span className="truncate">{opp.name}</span>
                 </span>
                 {isSolved && (
                   <span

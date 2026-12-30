@@ -30,12 +30,18 @@ export interface CreateRoomParams {
   readonly code: string;
   readonly hostId: PlayerId;
   readonly hostName: string;
+  readonly hostAvatar?: string;
   readonly now: number;
   readonly settings?: Partial<Settings>;
 }
 
 export function sanitizeName(raw: string): string {
   return raw.trim().slice(0, MAX_NAME_LENGTH);
+}
+
+export function sanitizeAvatar(raw: string | undefined): string {
+  const trimmed = (raw ?? '').trim();
+  return trimmed.length > 0 ? trimmed.slice(0, 16) : '🐺';
 }
 
 export function createRoomState(params: CreateRoomParams): RoomState {
@@ -52,6 +58,7 @@ export function createRoomState(params: CreateRoomParams): RoomState {
     players: {
       [params.hostId]: {
         name: sanitizeName(params.hostName) || 'Host',
+        avatar: sanitizeAvatar(params.hostAvatar),
         presence: 'connected',
         role: 'player',
         joinedAt: params.now,

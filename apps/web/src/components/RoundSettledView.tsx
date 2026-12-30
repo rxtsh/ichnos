@@ -34,6 +34,7 @@ export function RoundSettledView({ room, paletteId }: RoundSettledViewProps) {
   }
 
   const nameById = new Map(room.players.map((p) => [p.playerId, p.name]));
+  const avatarById = new Map(room.players.map((p) => [p.playerId, p.avatar ?? '🐺']));
 
   return (
     <div className="surface-card mx-auto flex w-full max-w-3xl flex-col gap-4 rounded-2xl p-5">
@@ -98,6 +99,9 @@ export function RoundSettledView({ room, paletteId }: RoundSettledViewProps) {
               <span className="w-6 font-mono font-bold" style={{ color: 'var(--text-muted)' }}>
                 {s.placement !== undefined ? `#${s.placement}` : '—'}
               </span>
+              <span aria-hidden="true" className="text-base leading-none">
+                {avatarById.get(s.playerId) ?? '🐺'}
+              </span>
               <span className="font-medium" style={{ color: 'var(--text-primary)' }}>
                 {nameById.get(s.playerId) ?? s.playerId}
               </span>
@@ -133,6 +137,9 @@ export function RoundSettledView({ room, paletteId }: RoundSettledViewProps) {
                 className="mb-1.5 truncate text-xs font-medium"
                 style={{ color: 'var(--text-primary)' }}
               >
+                <span aria-hidden="true" className="mr-1">
+                  {avatarById.get(s.playerId) ?? '🐺'}
+                </span>
                 {nameById.get(s.playerId) ?? s.playerId}
               </p>
               <div className="mx-auto flex w-fit flex-col gap-0.5">

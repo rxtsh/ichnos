@@ -38,14 +38,19 @@ interface GameStore {
   colorblind: boolean;
   paletteId: PaletteId;
   theme: ThemeMode;
+  avatar: string;
+  customEmojis: readonly string[];
+  chatOpen: boolean;
+  unreadChat: number;
+  lastChatPopup: { readonly id: string; readonly msg: ChatMessagePayload } | null;
   lastSeq: number;
   reconnectAttempts: number;
   desiredRoomCode: string | null;
   desiredName: string;
 
   connect: () => Promise<void>;
-  createRoom: (name: string) => Promise<void>;
-  joinRoom: (code: string, name: string) => Promise<void>;
+  createRoom: (name: string, avatar?: string) => Promise<void>;
+  joinRoom: (code: string, name: string, avatar?: string) => Promise<void>;
   leaveRoom: () => void;
   updateSettings: (partial: Partial<WireSettings>) => void;
   startSeries: () => void;
@@ -61,6 +66,11 @@ interface GameStore {
   setPalette: (paletteId: PaletteId) => void;
   toggleTheme: () => void;
   setTheme: (theme: ThemeMode) => void;
+  setAvatar: (emoji: string) => void;
+  addCustomEmoji: (emoji: string) => void;
+  removeCustomEmoji: (emoji: string) => void;
+  setChatOpen: (open: boolean) => void;
+  dismissChatPopup: () => void;
   clearToast: () => void;
   handleVisibilityChange: () => void;
 }
@@ -135,6 +145,28 @@ function loadTheme(): ThemeMode {
     return saved === 'light' ? 'light' : 'dark';
   } catch {
     return 'dark';
+  }
+}
+
+function loadAvatar(): string {
+  try {
+    const saved = localStorage.getItem('ichnos:avatar');
+    return saved !== null && saved.trim().length > 0 ? saved.trim() : '🐺';
+  } catch {
+    return '🐺';
+  }
+}
+
+function loadCustomEmojis(): string[] {
+  try {
+    const raw = localStorage.getItem('ichnos:customEmojis');
+    if (raw === null) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed)
+      ? parsed.filter((x): x is string => typeof x === 'string' && x.trim().length > 0).slice(0, 18)
+      : [];
+  } catch {
+    return [];
   }
 }
 
@@ -250,11 +282,22 @@ export const useGameStore = create<GameStore>((set, get) => {
       }
     }
 
+    const chatAdded = frame.type === 'chat.message' && next.chat.length > prev.chat.length;
+    const latestChat = chatAdded ? next.chat[next.chat.length - 1] : undefined;
+    const isForeignChat =
+      latestChat !== undefined && latestChat.playerId !== next.room?.you.playerId;
+
     set({
       ...next,
       lastSeq: nextLastSeq,
       ...(frame.type === 'snapshot' || frame.type === 'room.created'
         ? { connState: 'connected', reconnectAttempts: 0 }
+        : {}),
+      ...(isForeignChat && !prev.chatOpen
+        ? {
+            unreadChat: prev.unreadChat + 1,
+            lastChatPopup: { id: `${frame.seq}-${Date.now()}`, msg: latestChat },
+          }
         : {}),
     });
 
@@ -285,6 +328,11 @@ export const useGameStore = create<GameStore>((set, get) => {
     colorblind: loadColorblind(),
     paletteId: loadPalette(),
     theme: loadTheme(),
+    avatar: loadAvatar(),
+    customEmojis: loadCustomEmojis(),
+    chatOpen: false,
+    unreadChat: 0,
+    lastChatPopup: null,
     lastSeq: 0,
     reconnectAttempts: 0,
     desiredRoomCode: null,
@@ -326,21 +374,30 @@ export const useGameStore = create<GameStore>((set, get) => {
       return connectPromise;
     },
 
-    createRoom: async (name: string) => {
-      set({ desiredName: name, chat: [], reactions: [], toast: null });
+    createRoom: async (name: string, avatar?: string) => {
+      const chosenAvatar = avatar ?? get().avatar;
+      set({
+        desiredName: name,
+        chat: [],
+        reactions: [],
+        toast: null,
+        unreadChat: 0,
+        lastChatPopup: null,
+      });
       await get().connect();
-      sendRaw('room.create', { name });
+      sendRaw('room.create', { name, avatar: chosenAvatar });
     },
 
-    joinRoom: async (code: string, name: string) => {
+    joinRoom: async (code: string, name: string, avatar?: string) => {
       const upper = code.toUpperCase();
+      const chosenAvatar = avatar ?? get().avatar;
       set({ desiredRoomCode: upper, desiredName: name, toast: null });
       await get().connect();
       const saved = loadSession(upper);
       if (saved !== undefined && get().room?.code !== upper) {
         set({ resumeToken: saved.resumeToken });
       }
-      sendRaw('room.join', { code: upper, name });
+      sendRaw('room.join', { code: upper, name, avatar: chosenAvatar });
     },
 
     leaveRoom: () => {
@@ -461,6 +518,60 @@ export const useGameStore = create<GameStore>((set, get) => {
       }
       applyRootVisualAttrs(theme, get().paletteId);
       set({ theme });
+    },
+
+    setAvatar: (emoji) => {
+      const clean = emoji.trim().slice(0, 16) || '🐺';
+      try {
+        localStorage.setItem('ichnos:avatar', clean);
+      } catch {
+        // ignore
+      }
+      set({ avatar: clean });
+    },
+
+    addCustomEmoji: (emoji) => {
+      const trimmed = emoji.trim();
+      if (trimmed.length === 0) return;
+      const segmenter =
+        typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function'
+          ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+          : undefined;
+      const first =
+        segmenter !== undefined
+          ? Array.from(segmenter.segment(trimmed))[0]?.segment
+          : trimmed.slice(0, 4);
+      if (first === undefined || first.length === 0) return;
+      const prev = get().customEmojis;
+      if (prev.includes(first)) return;
+      const next = [...prev, first].slice(-18);
+      try {
+        localStorage.setItem('ichnos:customEmojis', JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      set({ customEmojis: next });
+    },
+
+    removeCustomEmoji: (emoji) => {
+      const next = get().customEmojis.filter((e) => e !== emoji);
+      try {
+        localStorage.setItem('ichnos:customEmojis', JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      set({ customEmojis: next });
+    },
+
+    setChatOpen: (open) => {
+      set({
+        chatOpen: open,
+        ...(open ? { unreadChat: 0, lastChatPopup: null } : {}),
+      });
+    },
+
+    dismissChatPopup: () => {
+      set({ lastChatPopup: null });
     },
 
     clearToast: () => {

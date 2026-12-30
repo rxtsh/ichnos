@@ -16,6 +16,7 @@ export interface StoredRoomRecord {
   readonly phase: string;
   readonly hostId: string;
   readonly hostName: string;
+  readonly hostAvatar: string | null;
   readonly settingsJson: string;
   readonly seriesSeed: string | null;
   readonly dictVersion: string | null;
@@ -41,6 +42,7 @@ export class EventLog {
 
   upsertRoom(state: RoomState, createdAt: number, finishedAt: number | null): void {
     const hostName = state.players[state.hostId]?.name ?? 'Host';
+    const hostAvatar = state.players[state.hostId]?.avatar ?? null;
     this.handle.db
       .insert(roomsTable)
       .values({
@@ -49,6 +51,7 @@ export class EventLog {
         phase: state.phase,
         hostId: state.hostId,
         hostName,
+        hostAvatar,
         settingsJson: JSON.stringify(state.settings),
         seriesSeed: state.series?.seed ?? null,
         dictVersion: state.series?.dictVersion ?? null,
@@ -62,6 +65,7 @@ export class EventLog {
           phase: state.phase,
           hostId: state.hostId,
           hostName,
+          hostAvatar,
           settingsJson: JSON.stringify(state.settings),
           seriesSeed: state.series?.seed ?? null,
           dictVersion: state.series?.dictVersion ?? null,

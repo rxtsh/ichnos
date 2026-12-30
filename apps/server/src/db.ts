@@ -11,6 +11,7 @@ export const roomsTable = sqliteTable(
     phase: text('phase').notNull(),
     hostId: text('host_id').notNull(),
     hostName: text('host_name').notNull(),
+    hostAvatar: text('host_avatar'),
     settingsJson: text('settings_json').notNull(),
     seriesSeed: text('series_seed'),
     dictVersion: text('dict_version'),
@@ -51,6 +52,7 @@ export function openDatabase(dbPath: string): DatabaseHandle {
       phase TEXT NOT NULL,
       host_id TEXT NOT NULL,
       host_name TEXT NOT NULL,
+      host_avatar TEXT,
       settings_json TEXT NOT NULL,
       series_seed TEXT,
       dict_version TEXT,
@@ -69,6 +71,13 @@ export function openDatabase(dbPath: string): DatabaseHandle {
       PRIMARY KEY (room_id, seq)
     );
   `);
+
+  // Safe additive migration for existing SQLite volumes.
+  try {
+    sqlite.exec(`ALTER TABLE rooms ADD COLUMN host_avatar TEXT`);
+  } catch {
+    // column already exists
+  }
 
   const db = drizzle(sqlite);
   return {

@@ -1,4 +1,5 @@
 import { useEffect, useState, type SubmitEvent } from 'react';
+import { AvatarPicker } from '../components/AvatarPicker.js';
 import { HeroPreview } from '../components/HeroPreview.js';
 import { navigate } from '../lib/router.js';
 import { useGameStore } from '../store/game-store.js';
@@ -14,6 +15,8 @@ export function HomePage() {
   const [code, setCode] = useState('');
   const room = useGameStore((s) => s.room);
   const toast = useGameStore((s) => s.toast);
+  const avatar = useGameStore((s) => s.avatar);
+  const setAvatar = useGameStore((s) => s.setAvatar);
   const createRoom = useGameStore((s) => s.createRoom);
   const joinRoom = useGameStore((s) => s.joinRoom);
 
@@ -26,14 +29,14 @@ export function HomePage() {
   const onCreate = (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     const clean = name.trim() || 'Player';
-    void createRoom(clean);
+    void createRoom(clean, avatar);
   };
 
   const onJoin = (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     const cleanCode = code.trim().toUpperCase();
     if (cleanCode.length !== 6) return;
-    void joinRoom(cleanCode, name.trim() || 'Player');
+    void joinRoom(cleanCode, name.trim() || 'Player', avatar);
   };
 
   return (
@@ -110,6 +113,8 @@ export function HomePage() {
                 }}
               />
             </label>
+            <AvatarPicker value={avatar} onChange={setAvatar} />
+
             <button
               type="submit"
               className="accent-btn w-full rounded-xl px-4 py-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"

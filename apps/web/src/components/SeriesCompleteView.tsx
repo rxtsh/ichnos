@@ -17,6 +17,7 @@ export function SeriesCompleteView({ room, paletteId }: SeriesCompleteViewProps)
   const series = room.series;
   const standings = series?.finalStandings ?? [];
   const nameById = new Map(room.players.map((p) => [p.playerId, p.name]));
+  const avatarById = new Map(room.players.map((p) => [p.playerId, p.avatar ?? '🐺']));
 
   const copyShare = async () => {
     try {
@@ -63,6 +64,9 @@ export function SeriesCompleteView({ room, paletteId }: SeriesCompleteViewProps)
                 style={{ color: 'var(--accent)' }}
               >
                 #{s.rank}
+              </span>
+              <span aria-hidden="true" className="text-lg leading-none">
+                {avatarById.get(s.playerId) ?? '🐺'}
               </span>
               <span className="font-semibold" style={{ color: 'var(--text-primary)' }}>
                 {nameById.get(s.playerId) ?? s.playerId}

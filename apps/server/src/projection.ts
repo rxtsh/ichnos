@@ -90,6 +90,7 @@ export function projectStateFor(
     return {
       playerId,
       name: info.name,
+      ...(info.avatar !== undefined ? { avatar: info.avatar } : {}),
       presence: info.presence,
       role: info.role,
       joinedAt: info.joinedAt,

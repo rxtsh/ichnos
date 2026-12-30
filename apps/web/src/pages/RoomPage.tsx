@@ -1,10 +1,13 @@
 import { useEffect, useState, type SubmitEvent } from 'react';
+import { AvatarPicker } from '../components/AvatarPicker.js';
 import { Board } from '../components/Board.js';
-import { ChatPanel } from '../components/ChatPanel.js';
+import { ChatWidget } from '../components/ChatWidget.js';
 import { CountdownOverlay } from '../components/CountdownOverlay.js';
 import { Keyboard } from '../components/Keyboard.js';
 import { LobbyView } from '../components/LobbyView.js';
 import { OpponentsRail } from '../components/OpponentsRail.js';
+import { ReactionBar } from '../components/ReactionBar.js';
+import { ReactionOverlay } from '../components/ReactionOverlay.js';
 import { RoundSettledView } from '../components/RoundSettledView.js';
 import { SeriesCompleteView } from '../components/SeriesCompleteView.js';
 import { formatElapsedMs } from '../lib/format-time.js';
@@ -19,6 +22,8 @@ export function RoomPage({ code }: { readonly code: string }) {
   const pendingGuess = useGameStore((s) => s.pendingGuess);
   const colorblind = useGameStore((s) => s.colorblind);
   const paletteId = useGameStore((s) => s.paletteId);
+  const avatar = useGameStore((s) => s.avatar);
+  const setAvatar = useGameStore((s) => s.setAvatar);
   const joinRoom = useGameStore((s) => s.joinRoom);
   const setInputChar = useGameStore((s) => s.setInputChar);
   const backspace = useGameStore((s) => s.backspace);
@@ -84,10 +89,10 @@ export function RoomPage({ code }: { readonly code: string }) {
   if (room === null || room.code !== code) {
     const onJoin = (e: SubmitEvent<HTMLFormElement>) => {
       e.preventDefault();
-      void joinRoom(code, joinName.trim() || 'Player');
+      void joinRoom(code, joinName.trim() || 'Player', avatar);
     };
     return (
-      <main className="mx-auto max-w-sm px-4 py-16">
+      <main className="mx-auto max-w-sm px-4 py-12">
         <div className="surface-card rounded-2xl p-6 text-center">
           <p
             className="font-mono text-xs tracking-wider uppercase"
@@ -118,6 +123,7 @@ export function RoomPage({ code }: { readonly code: string }) {
                 color: 'var(--text-primary)',
               }}
             />
+            <AvatarPicker value={avatar} onChange={setAvatar} />
             <button
               type="submit"
               className="accent-btn rounded-xl px-4 py-2.5 text-sm font-semibold focus-visible:outline-2"
@@ -176,7 +182,7 @@ export function RoomPage({ code }: { readonly code: string }) {
       )}
 
       {room.phase === 'ROUND_LIVE' && (
-        <div className="grid gap-4 lg:grid-cols-[200px_1fr_280px]">
+        <div className="grid gap-4 lg:grid-cols-[220px_1fr]">
           <div className="order-1">
             <OpponentsRail room={room} paletteId={paletteId} colorblind={colorblind} />
           </div>
@@ -191,7 +197,10 @@ export function RoomPage({ code }: { readonly code: string }) {
               </div>
             )}
 
-            <div className="flex flex-wrap items-center justify-center gap-2 font-mono text-xs">
+            <div
+              data-player-id={room.you.playerId}
+              className="flex flex-wrap items-center justify-center gap-2 font-mono text-xs"
+            >
               <span
                 className="rounded-lg border px-2.5 py-1"
                 style={{
@@ -242,16 +251,23 @@ export function RoomPage({ code }: { readonly code: string }) {
               onEnter={submitGuess}
             />
           </div>
-
-          <div className="order-3">
-            <ChatPanel />
-          </div>
         </div>
       )}
 
       {room.phase === 'ROUND_SETTLED' && <RoundSettledView room={room} paletteId={paletteId} />}
 
       {room.phase === 'SERIES_COMPLETE' && <SeriesCompleteView room={room} paletteId={paletteId} />}
+
+      {/* Separate quick emoji reaction bar (6 defaults + custom + button) */}
+      <div className="mt-2 pb-16">
+        <ReactionBar />
+      </div>
+
+      {/* Instagram-Live-style floating emoji bursts originating from sender boxes */}
+      <ReactionOverlay />
+
+      {/* Floating website-chatbot-style room chat popup */}
+      <ChatWidget />
     </main>
   );
 }
