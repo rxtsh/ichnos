@@ -1,14 +1,33 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DNF_SCORE,
   DNF_TIME_PENALTY_MS,
+  SCORING_CONFIG,
+  calculateScore,
   computeRoundStandings,
   computeSeriesStandings,
-  pointsForPlacement,
+  elapsedMs,
+  formatScore,
+  rttCreditMs,
+  sharesPlacement,
+  tierForRound,
   type PlayerRound,
+  type RoundScoringConfig,
   type RoundState,
 } from '../src/index.js';
 
-function solvedPlayer(solveMs: number, guessesUsed: number): PlayerRound {
+const MEDIUM_SCORING: RoundScoringConfig = {
+  tier: 'medium',
+  referenceMs: 90_000,
+  referenceSource: 'tier_default',
+  guessWeight: 0.5,
+  timeWeight: 0.5,
+  tieEpsilon: 0.05,
+  scoringVersion: 2,
+};
+
+function solvedPlayer(solveMs: number, guessesUsed: number, referenceMs = 90_000): PlayerRound {
+  const breakdown = calculateScore(guessesUsed, solveMs, referenceMs);
   const rows = Array.from({ length: guessesUsed }, (_, i) => ({
     word: i === guessesUsed - 1 ? 'CRANE' : `AAAA${String.fromCharCode(65 + i)}`,
     pattern:
@@ -16,9 +35,15 @@ function solvedPlayer(solveMs: number, guessesUsed: number): PlayerRound {
         ? (['C', 'C', 'C', 'C', 'C'] as const)
         : (['A', 'A', 'A', 'A', 'A'] as const),
     receivedAt: solveMs,
-    ...(i === guessesUsed - 1 ? { solveMs } : {}),
+    ...(i === guessesUsed - 1 ? { solveMs, ...breakdown } : {}),
   }));
-  return { status: 'solved', rows, revealedRows: rows.length, points: 0 };
+  return {
+    status: 'solved',
+    rows,
+    revealedRows: rows.length,
+    points: breakdown.finalScore,
+    ...breakdown,
+  };
 }
 
 function dnfPlayer(status: 'exhausted' | 'dnf' | 'racing', guessesUsed = 0): PlayerRound {
@@ -27,108 +52,103 @@ function dnfPlayer(status: 'exhausted' | 'dnf' | 'racing', guessesUsed = 0): Pla
     pattern: ['A', 'A', 'A', 'A', 'A'] as const,
     receivedAt: 1000 * (i + 1),
   }));
-  return { status, rows, revealedRows: rows.length, points: 0 };
+  return { status, rows, revealedRows: rows.length, points: 0, ...DNF_SCORE };
 }
 
-describe('pointsForPlacement (§6.3)', () => {
-  it('matches the binding points table', () => {
-    expect(pointsForPlacement(1)).toBe(10);
-    expect(pointsForPlacement(2)).toBe(7);
-    expect(pointsForPlacement(3)).toBe(5);
-    expect(pointsForPlacement(4)).toBe(3);
-    expect(pointsForPlacement(5)).toBe(2);
-    expect(pointsForPlacement(6)).toBe(1);
-    expect(pointsForPlacement(7)).toBe(1);
-    expect(pointsForPlacement(8)).toBe(1);
-    expect(pointsForPlacement(undefined)).toBe(0);
+describe('SCORING.MD v2 reference formula & acceptance tests (§13)', () => {
+  it('matches every §13 acceptance vector (par = 90,000ms)', () => {
+    const cases: readonly [number, number, number, number, number][] = [
+      [1, 90_000, 100, 50, 75.0],
+      [3, 90_000, 66.67, 50, 58.33],
+      [6, 90_000, 16.67, 50, 33.33],
+      [3, 45_000, 66.67, 66.67, 66.67],
+      [3, 180_000, 66.67, 33.33, 50.0],
+      [6, 240_000, 16.67, 27.27, 21.97],
+    ];
+    for (const [g, t, expG, expT, expF] of cases) {
+      const s = calculateScore(g, t, 90_000);
+      expect(Number(formatScore(s.guessScore))).toBe(expG);
+      expect(Number(formatScore(s.timeScore))).toBe(expT);
+      expect(Number(formatScore(s.finalScore))).toBe(expF);
+    }
+    expect(DNF_SCORE).toEqual({ guessScore: 0, timeScore: 0, finalScore: 0 });
   });
-});
 
-describe('computeRoundStandings (§6.3)', () => {
-  it('gives shared placement for solves <= 100ms apart with equal guesses (E7)', () => {
-    const standings = computeRoundStandings({
-      p1: solvedPlayer(10_000, 3),
-      p2: solvedPlayer(10_100, 3),
-      p3: solvedPlayer(10_101, 3),
-    });
+  it('caps RTT credit at 150ms, returns 0 for missing RTT, and clamps elapsed to >= 1ms', () => {
+    expect(rttCreditMs(1_000)).toBe(150);
+    expect(rttCreditMs(80)).toBe(40);
+    expect(rttCreditMs(undefined)).toBe(0);
+    expect(rttCreditMs(-10)).toBe(0);
+    expect(elapsedMs(100, 100, 40)).toBe(1);
+    expect(elapsedMs(15_000, 10_000, 40)).toBe(4_960);
+  });
 
+  it('shares placement within the 0.05 epsilon (§6.3)', () => {
+    const a = calculateScore(3, 60_000, 90_000).finalScore;
+    const b = calculateScore(4, 27_391, 90_000).finalScore;
+    expect(sharesPlacement(a, b, SCORING_CONFIG.tieEpsilon)).toBe(true);
+
+    const standings = computeRoundStandings(
+      {
+        alice: solvedPlayer(60_000, 3),
+        bob: solvedPlayer(27_391, 4),
+        charlie: solvedPlayer(90_000, 3),
+      },
+      MEDIUM_SCORING,
+    );
+    const byId = Object.fromEntries(standings.map((s) => [s.playerId, s]));
+    expect(byId['alice']?.placement).toBe(1);
+    expect(byId['bob']?.placement).toBe(1);
+    // Competition ranking: 1, 1, 3
+    expect(byId['charlie']?.placement).toBe(3);
+  });
+
+  it('scores exhausted, cutoff, and abandoned players as DNF = 0 with failureReason', () => {
+    const standings = computeRoundStandings(
+      {
+        p1: solvedPlayer(50_000, 4),
+        p2: dnfPlayer('exhausted', 6),
+        p3: dnfPlayer('racing', 2),
+        p4: dnfPlayer('dnf', 0),
+      },
+      MEDIUM_SCORING,
+    );
     const byId = Object.fromEntries(standings.map((s) => [s.playerId, s]));
     expect(byId['p1']?.placement).toBe(1);
-    expect(byId['p1']?.points).toBe(10);
-    expect(byId['p2']?.placement).toBe(1);
-    expect(byId['p2']?.points).toBe(10);
-    // Competition ranking: next player after two 1sts is 3rd (5 pts).
-    expect(byId['p3']?.placement).toBe(3);
-    expect(byId['p3']?.points).toBe(5);
-  });
-
-  it('ranks fewer guesses ahead inside a 100ms tie bucket', () => {
-    const standings = computeRoundStandings({
-      pSlowFewer: solvedPlayer(10_060, 2),
-      pFastMore: solvedPlayer(10_000, 4),
-      pMidFewer: solvedPlayer(10_080, 2),
-    });
-
-    const byId = Object.fromEntries(standings.map((s) => [s.playerId, s]));
-    expect(byId['pSlowFewer']?.placement).toBe(1);
-    expect(byId['pSlowFewer']?.points).toBe(10);
-    expect(byId['pMidFewer']?.placement).toBe(1);
-    expect(byId['pMidFewer']?.points).toBe(10);
-    expect(byId['pFastMore']?.placement).toBe(3);
-    expect(byId['pFastMore']?.points).toBe(5);
-  });
-
-  it('scores exhausted, racing, and abandoned players as DNF (0 pts)', () => {
-    const standings = computeRoundStandings({
-      p1: solvedPlayer(50_000, 6),
-      p2: dnfPlayer('exhausted', 6),
-      p3: dnfPlayer('racing', 2),
-      p4: dnfPlayer('dnf', 0),
-    });
-
-    const byId = Object.fromEntries(standings.map((s) => [s.playerId, s]));
-    expect(byId['p1']?.placement).toBe(1);
-    expect(byId['p1']?.points).toBe(10);
+    expect(byId['p1']?.finalScore).toBeGreaterThan(0);
+    expect(byId['p2']?.failureReason).toBe('exhausted');
+    expect(byId['p3']?.failureReason).toBe('cutoff');
+    expect(byId['p4']?.failureReason).toBe('abandoned');
     for (const id of ['p2', 'p3', 'p4']) {
       expect(byId[id]?.placement).toBeUndefined();
       expect(byId[id]?.points).toBe(0);
-      expect(byId[id]?.status).toBe('dnf');
+      expect(byId[id]?.finalScore).toBe(0);
     }
   });
 
-  it('handles 8 players with 6+ getting 1 point', () => {
-    const players: Record<string, PlayerRound> = {};
-    for (let i = 1; i <= 8; i++) {
-      players[`p${i}`] = solvedPlayer(i * 1_000, 3);
-    }
-    const standings = computeRoundStandings(players);
-    expect(standings.map((s) => [s.placement, s.points])).toEqual([
-      [1, 10],
-      [2, 7],
-      [3, 5],
-      [4, 3],
-      [5, 2],
-      [6, 1],
-      [7, 1],
-      [8, 1],
+  it('maps round tiers consistently with words selection schedule', () => {
+    expect(tierForRound(1, 0)).toBe('medium');
+    expect([0, 1, 2].map((i) => tierForRound(3, i))).toEqual(['easy', 'medium', 'medium']);
+    expect([0, 1, 2, 3, 4].map((i) => tierForRound(5, i))).toEqual([
+      'easy',
+      'medium',
+      'medium',
+      'hard',
+      'hard',
     ]);
   });
-});
 
-describe('computeSeriesStandings (§6.3)', () => {
-  it('breaks ties by total points DESC -> cumulative solve time ASC (DNF=300s) -> total guesses ASC', () => {
+  it('ranks series by sum of round scores DESC, then elapsed ASC (DNF=300s), then guesses ASC', () => {
     const r0: RoundState = {
       index: 0,
       commitment: 'c0',
       startedAt: 0,
       hardEndsAt: 240_000,
+      scoring: MEDIUM_SCORING,
       players: {
-        // p1 wins r0 (10 pts, 10s, 3 guesses), DNFs r1 (0 pts, 300s, 6 guesses) -> 10 pts, 310s, 9 guesses
-        p1: { ...solvedPlayer(10_000, 3), placement: 1, points: 10 },
-        // p2 DNFs r0 (0 pts, 300s, 4 guesses), wins r1 (10 pts, 10s, 2 guesses) -> 10 pts, 310s, 6 guesses
-        p2: { ...dnfPlayer('dnf', 4), points: 0 },
-        // p3 gets 10 pts, 20s + 300s = 320s
-        p3: { ...solvedPlayer(20_000, 2), placement: 1, points: 10 },
+        p1: solvedPlayer(30_000, 3),
+        p2: dnfPlayer('dnf', 4),
+        p3: solvedPlayer(90_000, 3),
       },
       settled: { word: 'CRANE', salt: 's0', standings: [] },
     };
@@ -137,37 +157,36 @@ describe('computeSeriesStandings (§6.3)', () => {
       commitment: 'c1',
       startedAt: 0,
       hardEndsAt: 240_000,
+      scoring: MEDIUM_SCORING,
       players: {
-        p1: { ...dnfPlayer('exhausted', 6), points: 0 },
-        p2: { ...solvedPlayer(10_000, 2), placement: 1, points: 10 },
-        p3: { ...dnfPlayer('dnf', 0), points: 0 },
+        p1: solvedPlayer(90_000, 4),
+        p2: solvedPlayer(30_000, 3),
+        p3: dnfPlayer('exhausted', 6),
       },
       settled: { word: 'TRACE', salt: 's1', standings: [] },
     };
 
     const standings = computeSeriesStandings([r0, r1], ['p1', 'p2', 'p3']);
-    expect(standings.map((s) => s.playerId)).toEqual(['p2', 'p1', 'p3']);
-    expect(standings[0]?.totalSolveMs).toBe(10_000 + DNF_TIME_PENALTY_MS);
-    expect(standings[0]?.totalGuesses).toBe(6);
-    expect(standings[1]?.totalSolveMs).toBe(10_000 + DNF_TIME_PENALTY_MS);
-    expect(standings[1]?.totalGuesses).toBe(9);
-    expect(standings[2]?.totalSolveMs).toBe(20_000 + DNF_TIME_PENALTY_MS);
+    // p1 solved both rounds (~121.67); p2 solved 1 (~70.83); p3 solved 1 slower (~58.33)
+    expect(standings.map((s) => s.playerId)).toEqual(['p1', 'p2', 'p3']);
+    expect(standings[1]?.totalSolveMs).toBe(30_000 + DNF_TIME_PENALTY_MS);
+    expect(standings[2]?.totalSolveMs).toBe(90_000 + DNF_TIME_PENALTY_MS);
   });
 
-  it('assigns shared victory when all three criteria tie', () => {
+  it('assigns shared victory when score, elapsed, and guesses all tie', () => {
     const r0: RoundState = {
       index: 0,
       commitment: 'c0',
       startedAt: 0,
       hardEndsAt: 240_000,
+      scoring: MEDIUM_SCORING,
       players: {
-        p1: { ...solvedPlayer(10_000, 3), placement: 1, points: 10 },
-        p2: { ...solvedPlayer(10_000, 3), placement: 1, points: 10 },
-        p3: { ...solvedPlayer(12_000, 3), placement: 3, points: 5 },
+        p1: solvedPlayer(60_000, 3),
+        p2: solvedPlayer(60_000, 3),
+        p3: solvedPlayer(90_000, 3),
       },
       settled: { word: 'CRANE', salt: 's0', standings: [] },
     };
-
     const standings = computeSeriesStandings([r0], ['p1', 'p2', 'p3']);
     expect(standings[0]?.rank).toBe(1);
     expect(standings[1]?.rank).toBe(1);

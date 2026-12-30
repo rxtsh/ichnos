@@ -139,6 +139,15 @@ describe('engine lifecycle & edge cases', () => {
       commitment: 'c0',
       startedAt: 4_000,
       hardEndsAt: 4_000 + ROUND_HARD_CAP_MS,
+      scoring: {
+        tier: 'medium',
+        referenceMs: 90_000,
+        referenceSource: 'tier_default',
+        guessWeight: 0.5,
+        timeWeight: 0.5,
+        tieEpsilon: 0.05,
+        scoringVersion: 2,
+      },
     });
     expect(JSON.stringify(live.state)).not.toContain(SECRET_0.word);
     expect(JSON.stringify(live.state)).not.toContain(SECRET_0.salt);

@@ -8,6 +8,7 @@ import type {
   ProjectedRoomState,
   ReactionBurstPayload,
   Role,
+  RoundScoringConfig,
   ServerEnvelope,
   SeriesStanding,
   Standing,
@@ -181,6 +182,7 @@ export function applyServerFrame(prev: FrameStatePatch, frame: ServerEnvelope): 
 
     case 'player.left': {
       const playerId = asStr(p['playerId']);
+      const leaving = room.players.find((pl) => pl.playerId === playerId);
       const players =
         room.phase === 'LOBBY'
           ? room.players.filter((pl) => pl.playerId !== playerId)
@@ -190,7 +192,22 @@ export function applyServerFrame(prev: FrameStatePatch, frame: ServerEnvelope): 
       const kickVotes = Object.fromEntries(
         Object.entries(room.kickVotes ?? {}).filter(([targetId]) => targetId !== playerId),
       );
-      return { ...prev, room: { ...room, seq: frame.seq, players, kickVotes } };
+      const leaveNotice: ChatMessagePayload | null =
+        leaving !== undefined
+          ? {
+              playerId,
+              name: leaving.name,
+              ...(leaving.avatar !== undefined ? { avatar: leaving.avatar } : {}),
+              text: 'left the room',
+              sentAt: Date.now(),
+              system: true,
+            }
+          : null;
+      return {
+        ...prev,
+        chat: leaveNotice !== null ? [...prev.chat.slice(-99), leaveNotice] : prev.chat,
+        room: { ...room, seq: frame.seq, players, kickVotes },
+      };
     }
 
     case 'player.kicked': {
@@ -224,8 +241,27 @@ export function applyServerFrame(prev: FrameStatePatch, frame: ServerEnvelope): 
       const playerId = asStr(p['playerId']);
       const presence = (p['presence'] as Presence | undefined) ?? 'connected';
       const role = (p['role'] as Role | undefined) ?? 'player';
+      const target = room.players.find((pl) => pl.playerId === playerId);
+      let presenceNotice: ChatMessagePayload | null = null;
+      if (target !== undefined && target.presence !== presence) {
+        const text =
+          presence === 'reconnecting'
+            ? 'disconnected'
+            : presence === 'abandoned'
+              ? 'left (timed out)'
+              : 'reconnected';
+        presenceNotice = {
+          playerId,
+          name: target.name,
+          ...(target.avatar !== undefined ? { avatar: target.avatar } : {}),
+          text,
+          sentAt: Date.now(),
+          system: true,
+        };
+      }
       return {
         ...prev,
+        chat: presenceNotice !== null ? [...prev.chat.slice(-99), presenceNotice] : prev.chat,
         room: {
           ...room,
           seq: frame.seq,
@@ -347,11 +383,13 @@ export function applyServerFrame(prev: FrameStatePatch, frame: ServerEnvelope): 
           };
         }
       }
+      const scoring = p['scoring'] as RoundScoringConfig | undefined;
       const round = {
         index: roundIndex,
         commitment: asStr(p['commitment']),
         startedAt: Number(p['startedAt'] ?? 0),
         hardEndsAt: Number(p['hardEndsAt'] ?? 0),
+        ...(scoring !== undefined ? { scoring } : {}),
         players,
       };
       const existing = room.series.rounds.filter((r) => r.index !== roundIndex);
@@ -379,12 +417,20 @@ export function applyServerFrame(prev: FrameStatePatch, frame: ServerEnvelope): 
       const word = asStr(p['word']);
       const pattern = p['pattern'] as Pattern;
       const solveMs = typeof p['solveMs'] === 'number' ? p['solveMs'] : undefined;
+      const rttCreditMs = typeof p['rttCreditMs'] === 'number' ? p['rttCreditMs'] : undefined;
+      const guessScore = typeof p['guessScore'] === 'number' ? p['guessScore'] : undefined;
+      const timeScore = typeof p['timeScore'] === 'number' ? p['timeScore'] : undefined;
+      const finalScore = typeof p['finalScore'] === 'number' ? p['finalScore'] : undefined;
       const me = room.you.playerId;
       const newRow: GuessRow = {
         word,
         pattern,
         receivedAt: Date.now(),
         ...(solveMs !== undefined ? { solveMs } : {}),
+        ...(rttCreditMs !== undefined ? { rttCreditMs } : {}),
+        ...(guessScore !== undefined ? { guessScore } : {}),
+        ...(timeScore !== undefined ? { timeScore } : {}),
+        ...(finalScore !== undefined ? { finalScore } : {}),
       };
 
       const rounds = room.series.rounds.map((r) => {
@@ -408,6 +454,10 @@ export function applyServerFrame(prev: FrameStatePatch, frame: ServerEnvelope): 
               totalRows: ownRows.length,
               status,
               ...(solveMs !== undefined ? { solveMs } : {}),
+              ...(rttCreditMs !== undefined ? { rttCreditMs } : {}),
+              ...(guessScore !== undefined ? { guessScore } : {}),
+              ...(timeScore !== undefined ? { timeScore } : {}),
+              ...(finalScore !== undefined ? { finalScore } : {}),
             },
           },
         };
@@ -538,8 +588,13 @@ export function applyServerFrame(prev: FrameStatePatch, frame: ServerEnvelope): 
             revealedPatterns: board.map((b) => b.pattern),
             totalRows: board.length,
             ownRows: board,
+            ...(s.solveMs !== undefined ? { solveMs: s.solveMs } : {}),
+            ...(s.rttCreditMs !== undefined ? { rttCreditMs: s.rttCreditMs } : {}),
+            ...(s.guessScore !== undefined ? { guessScore: s.guessScore } : {}),
+            ...(s.timeScore !== undefined ? { timeScore: s.timeScore } : {}),
+            ...(s.finalScore !== undefined ? { finalScore: s.finalScore } : {}),
             ...(s.placement !== undefined ? { placement: s.placement } : {}),
-            points: s.points,
+            points: s.finalScore ?? s.points,
           };
         }
         return {

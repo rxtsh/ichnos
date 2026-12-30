@@ -2,7 +2,7 @@ import { useEffect, useState, type SubmitEvent } from 'react';
 import { AvatarPicker } from '../components/AvatarPicker.js';
 import { HeroPreview } from '../components/HeroPreview.js';
 import { navigate } from '../lib/router.js';
-import { useGameStore } from '../store/game-store.js';
+import { useGameStore, loadSavedPlayerName } from '../store/game-store.js';
 
 const HIGHLIGHTS = [
   { label: 'TIE BUCKET', value: '100ms' },
@@ -11,7 +11,7 @@ const HIGHLIGHTS = [
 ] as const;
 
 export function HomePage() {
-  const [name, setName] = useState('');
+  const [name, setName] = useState(() => loadSavedPlayerName());
   const [code, setCode] = useState('');
   const room = useGameStore((s) => s.room);
   const toast = useGameStore((s) => s.toast);

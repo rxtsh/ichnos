@@ -125,20 +125,12 @@ docs/                # FAIRNESS.md, WORDS.md, LOADTEST.md (generated during phas
   SERIES_COMPLETE`.
 
 ### 6.3 Scoring
-- Placement: sort solves by `solveMs` ASC. Group into shared placements:
-  a solver joins the current group iff `solveMs − groupAnchorMs ≤ 100` **and**
-  `guessesUsed` equals the group's count; otherwise start a new group
-  (anchor = first member). Fewer guesses wins inside a tie bucket.
-- Competition ranking: shared placements get identical points; next group's
-  placement = (players strictly ahead + 1).
+> **Superseded by [docs/SCORING.MD](docs/SCORING.MD) (v2).**
+> Each solve scores 0–100: `0.5 × guessScore + 0.5 × timeScore` against a frozen
+> per-tier par time (`easy` 75s, `medium` 90s, `hard` 120s). DNF = 0. Rounds and
+> series rank with a `0.05` epsilon tie threshold and competition ranking.
 
-  | Placement | 1 | 2 | 3 | 4 | 5 | 6+ | DNF |
-  |---|---|---|---|---|---|---|---|
-  | Points | 10 | 7 | 5 | 3 | 2 | 1 | 0 |
-
-- DNF (abandoned, or racing when the round ends) = 0 points, always worse
-  than any solve. No partial credit for greens.
-- Series ranking: total points DESC → cumulative solve time ASC (each DNF
+- Series ranking: total score DESC → cumulative elapsed time ASC (each DNF
   round contributes 300s) → total accepted guesses ASC → shared victory.
 
 ### 6.4 Presence & roles

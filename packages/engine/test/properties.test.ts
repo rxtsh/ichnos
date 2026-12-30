@@ -4,9 +4,10 @@ import {
   DNF_TIME_PENALTY_MS,
   MAX_GUESSES,
   MAX_PLAYERS,
+  SCORING_CONFIG,
+  calculateScore,
   createRoomState,
   isExactPattern,
-  pointsForPlacement,
   reduce,
   type Ctx,
   type DomainEvent,
@@ -182,7 +183,18 @@ function assertInvariants(state: RoomState): void {
 
       for (const s of solvers) {
         expect(s.placement).toBeDefined();
-        expect(s.points).toBe(pointsForPlacement(s.placement));
+        expect(s.points).toBeGreaterThan(0);
+        expect(s.points).toBeLessThanOrEqual(100);
+        if (s.solveMs !== undefined && round.scoring !== undefined) {
+          const expected = calculateScore(
+            s.guessesUsed,
+            s.solveMs,
+            round.scoring.referenceMs,
+            round.scoring.guessWeight,
+            round.scoring.timeWeight,
+          );
+          expect(s.points).toBe(expected.finalScore);
+        }
       }
 
       // Next distinct placement equals strictly ahead + 1
@@ -199,6 +211,7 @@ function assertInvariants(state: RoomState): void {
         expect(s.placement).toBeUndefined();
         expect(s.points).toBe(0);
       }
+      expect(SCORING_CONFIG.scoringVersion).toBe(2);
     }
   }
 

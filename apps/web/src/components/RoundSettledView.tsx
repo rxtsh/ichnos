@@ -45,6 +45,9 @@ export function RoundSettledView({ room, paletteId }: RoundSettledViewProps) {
         <div>
           <p className="text-xs tracking-wider uppercase" style={{ color: 'var(--text-muted)' }}>
             Round {round.index + 1} of {series.roundCount} Settled
+            {round.scoring !== undefined
+              ? ` · Par: ${Math.round(round.scoring.referenceMs / 1000)}s`
+              : ''}
           </p>
           <p
             className="font-mono-wordmark mt-0.5 text-3xl font-bold tracking-[0.2em]"
@@ -95,40 +98,93 @@ export function RoundSettledView({ room, paletteId }: RoundSettledViewProps) {
         </div>
       </div>
 
-      {/* Standings timeline */}
-      <div className="space-y-1.5">
-        {settled.standings.map((s) => (
-          <div
-            key={s.playerId}
-            className="flex items-center justify-between rounded-lg border px-3 py-2 text-xs"
-            style={{
-              borderColor: 'var(--border-subtle)',
-              backgroundColor: 'var(--bg-input)',
-            }}
-          >
-            <div className="flex items-center gap-2">
-              <span className="w-6 font-mono font-bold" style={{ color: 'var(--text-muted)' }}>
-                {s.placement !== undefined ? `#${s.placement}` : '—'}
-              </span>
-              <span aria-hidden="true" className="text-base leading-none">
-                {avatarById.get(s.playerId) ?? '🐺'}
-              </span>
-              <span className="font-medium" style={{ color: 'var(--text-primary)' }}>
-                {nameById.get(s.playerId) ?? s.playerId}
-              </span>
-            </div>
+      {/* Standings with SCORING.MD v2 guess/time breakdown bars */}
+      <div className="space-y-2">
+        {settled.standings.map((s) => {
+          const isMe = s.playerId === room.you.playerId;
+          const finalScore = s.finalScore ?? s.points;
+          const guessWeight = round.scoring?.guessWeight ?? 0.5;
+          const timeWeight = round.scoring?.timeWeight ?? 0.5;
+          const guessContrib = (s.guessScore ?? 0) * guessWeight;
+          const timeContrib = (s.timeScore ?? 0) * timeWeight;
+          const isAbandoned = s.failureReason === 'abandoned';
+          return (
             <div
-              className="flex items-center gap-3 font-mono"
-              style={{ color: 'var(--text-secondary)' }}
+              key={s.playerId}
+              className="flex flex-col gap-1.5 rounded-xl border px-3 py-2.5 text-xs"
+              style={{
+                borderColor: isMe ? 'var(--accent-border)' : 'var(--border-subtle)',
+                backgroundColor: isMe ? 'var(--accent-soft)' : 'var(--bg-input)',
+              }}
             >
-              <span>{s.solveMs !== undefined ? `${(s.solveMs / 1000).toFixed(2)}s` : 'DNF'}</span>
-              <span>{s.guessesUsed}/6</span>
-              <span className="w-12 text-right font-bold" style={{ color: 'var(--accent)' }}>
-                +{s.points}
-              </span>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="w-6 font-mono font-bold" style={{ color: 'var(--text-muted)' }}>
+                    {s.placement !== undefined ? `#${s.placement}` : '—'}
+                  </span>
+                  <span aria-hidden="true" className="text-base leading-none">
+                    {avatarById.get(s.playerId) ?? '🐺'}
+                  </span>
+                  <span className="font-medium" style={{ color: 'var(--text-primary)' }}>
+                    {nameById.get(s.playerId) ?? s.playerId}
+                  </span>
+                  {isMe && s.rttCreditMs !== undefined && s.rttCreditMs > 0 && (
+                    <span className="font-mono text-[10px]" style={{ color: 'var(--accent)' }}>
+                      (-{Math.round(s.rttCreditMs)}ms credit)
+                    </span>
+                  )}
+                </div>
+                <div
+                  className="flex items-center gap-3 font-mono"
+                  style={{ color: 'var(--text-secondary)' }}
+                >
+                  <span>
+                    {s.solveMs !== undefined
+                      ? `${(s.solveMs / 1000).toFixed(2)}s`
+                      : `DNF${s.failureReason !== undefined ? ` (${s.failureReason})` : ''}`}
+                  </span>
+                  <span>{s.guessesUsed}/6</span>
+                  <span className="w-16 text-right font-bold" style={{ color: 'var(--accent)' }}>
+                    {finalScore.toFixed(2)}
+                  </span>
+                </div>
+              </div>
+
+              {s.status === 'solved' ? (
+                <div className="flex items-center gap-2">
+                  <div
+                    className="flex h-2 flex-1 overflow-hidden rounded-full"
+                    style={{ backgroundColor: 'var(--bg-key)' }}
+                    aria-label={`Guess contribution ${guessContrib.toFixed(2)}, time contribution ${timeContrib.toFixed(2)}`}
+                  >
+                    <div
+                      style={{
+                        width: `${Math.min(100, guessContrib)}%`,
+                        backgroundColor: palette.C.hex,
+                      }}
+                    />
+                    <div
+                      style={{
+                        width: `${Math.min(100, timeContrib)}%`,
+                        backgroundColor: palette.P.hex,
+                      }}
+                    />
+                  </div>
+                  <span
+                    className="shrink-0 font-mono text-[10px]"
+                    style={{ color: 'var(--text-muted)' }}
+                  >
+                    G {guessContrib.toFixed(2)} · T {timeContrib.toFixed(2)}
+                  </span>
+                </div>
+              ) : isAbandoned ? (
+                <p className="text-[11px] italic" style={{ color: 'var(--text-muted)' }}>
+                  The clock kept running while you were away.
+                </p>
+              ) : null}
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       {/* All boards now revealed with letters */}

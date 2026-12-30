@@ -28,7 +28,7 @@ export function settleRound(state: RoomState, round: RoundState, ctx: Ctx): Redu
     throw new Error(`settleRound requires ctx.secret for round ${round.index}`);
   }
 
-  const standings = computeRoundStandings(round.players);
+  const standings = computeRoundStandings(round.players, round.scoring, state.players);
   const standingByPlayer = new Map(standings.map((s) => [s.playerId, s]));
 
   const settledPlayers: Record<PlayerId, PlayerRound> = {};
@@ -39,7 +39,11 @@ export function settleRound(state: RoomState, round: RoundState, ctx: Ctx): Redu
       rows: pr.rows,
       revealedRows: pr.rows.length,
       ...(standing?.placement !== undefined ? { placement: standing.placement } : {}),
-      points: standing?.points ?? 0,
+      points: standing?.finalScore ?? standing?.points ?? 0,
+      ...(standing?.guessScore !== undefined ? { guessScore: standing.guessScore } : {}),
+      ...(standing?.timeScore !== undefined ? { timeScore: standing.timeScore } : {}),
+      ...(standing?.finalScore !== undefined ? { finalScore: standing.finalScore } : {}),
+      ...(standing?.rttCreditMs !== undefined ? { rttCreditMs: standing.rttCreditMs } : {}),
     };
   }
 

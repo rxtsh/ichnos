@@ -287,7 +287,7 @@ export class RoomActor {
       return;
     }
     const entries = this.opts.eventLog.getEventsAfter(this.roomId, lastSeq);
-    if (entries.length === 0 || lastSeq < 0) {
+    if (entries.length === 0 || lastSeq <= 0) {
       this.sendSnapshot(playerId, socket);
       return;
     }

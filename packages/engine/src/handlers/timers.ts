@@ -6,6 +6,7 @@ import {
   noop,
   withUpdatedRound,
 } from '../helpers.js';
+import { buildRoundScoringConfig } from '../scoring.js';
 import { hardCapKey, scheduleTimer } from '../timers.js';
 import type {
   Ctx,
@@ -34,11 +35,16 @@ export function handleReadyEnd(state: RoomState, ctx: Ctx): ReduceResult {
 
   const startedAt = ctx.now;
   const hardEndsAt = startedAt + ROUND_HARD_CAP_MS;
+  const scoring =
+    state.series !== undefined
+      ? buildRoundScoringConfig(state.series.roundCount, round.index)
+      : buildRoundScoringConfig(3, round.index);
 
   const liveRound: RoundState = {
     ...round,
     startedAt,
     hardEndsAt,
+    scoring,
   };
 
   const events: EmittedEvent[] = [
@@ -54,6 +60,7 @@ export function handleReadyEnd(state: RoomState, ctx: Ctx): ReduceResult {
       commitment: round.commitment,
       startedAt,
       hardEndsAt,
+      scoring,
     },
   ];
 

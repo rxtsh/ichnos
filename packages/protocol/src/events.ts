@@ -1,14 +1,15 @@
 import type { ErrorCode, ReactionEmoji, WireSettings } from './schemas.js';
 import type {
+  GuessRow,
   Pattern,
   Phase,
   PlayerId,
   Presence,
   Role,
+  RoundScoringConfig,
   RoundStatus,
   SeriesStanding,
   Standing,
-  GuessRow,
 } from './types-mirror.js';
 
 export interface ProjectedPlayerInfo {
@@ -27,6 +28,10 @@ export interface ProjectedPlayerRound {
   readonly totalRows: number;
   readonly ownRows?: readonly GuessRow[];
   readonly solveMs?: number;
+  readonly rttCreditMs?: number;
+  readonly guessScore?: number;
+  readonly timeScore?: number;
+  readonly finalScore?: number;
   readonly placement?: number;
   readonly points: number;
 }
@@ -37,6 +42,7 @@ export interface ProjectedRoundState {
   readonly startedAt: number;
   readonly hardEndsAt: number;
   readonly suddenDeathEndsAt?: number;
+  readonly scoring?: RoundScoringConfig;
   readonly players: Readonly<Record<PlayerId, ProjectedPlayerRound>>;
   readonly settled?: {
     readonly word: string;

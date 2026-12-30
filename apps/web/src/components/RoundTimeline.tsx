@@ -257,7 +257,7 @@ export function RoundTimeline({ code, compact = false, refreshKey = 0 }: RoundTi
                   >
                     <p>{s.solveMs !== undefined ? formatPreciseMs(s.solveMs) : '—'}</p>
                     <p style={{ color: 'var(--accent)' }}>
-                      {s.guessesUsed}/6 guesses · +{s.points}pt
+                      {s.guessesUsed}/6 guesses · {(s.finalScore ?? s.points).toFixed(2)} pts
                     </p>
                   </div>
                 </div>

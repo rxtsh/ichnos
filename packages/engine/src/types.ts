@@ -8,6 +8,18 @@ export type Phase = 'LOBBY' | 'ROUND_READY' | 'ROUND_LIVE' | 'ROUND_SETTLED' | '
 export type Presence = 'connected' | 'reconnecting' | 'abandoned';
 export type Role = 'player' | 'spectator';
 export type RoundStatus = 'racing' | 'solved' | 'exhausted' | 'dnf';
+export type FailureReason = 'exhausted' | 'cutoff' | 'abandoned';
+export type DifficultyTier = 'easy' | 'medium' | 'hard';
+
+export interface RoundScoringConfig {
+  readonly tier: DifficultyTier;
+  readonly referenceMs: number;
+  readonly referenceSource: 'tier_default';
+  readonly guessWeight: number;
+  readonly timeWeight: number;
+  readonly tieEpsilon: number;
+  readonly scoringVersion: 2;
+}
 
 export type EngineErrorCode =
   | 'bad_length'
@@ -43,6 +55,10 @@ export interface GuessRow {
   readonly pattern: Pattern;
   readonly receivedAt: number;
   readonly solveMs?: number;
+  readonly rttCreditMs?: number;
+  readonly guessScore?: number;
+  readonly timeScore?: number;
+  readonly finalScore?: number;
 }
 
 export interface PlayerRound {
@@ -51,13 +67,22 @@ export interface PlayerRound {
   readonly revealedRows: number;
   readonly placement?: number;
   readonly points: number;
+  readonly guessScore?: number;
+  readonly timeScore?: number;
+  readonly finalScore?: number;
+  readonly rttCreditMs?: number;
 }
 
 export interface Standing {
   readonly playerId: PlayerId;
   readonly status: RoundStatus;
+  readonly failureReason?: FailureReason;
   readonly placement?: number;
   readonly points: number;
+  readonly guessScore?: number;
+  readonly timeScore?: number;
+  readonly finalScore?: number;
+  readonly rttCreditMs?: number;
   readonly solveMs?: number;
   readonly guessesUsed: number;
 }
@@ -82,6 +107,7 @@ export interface RoundState {
   readonly startedAt: number;
   readonly hardEndsAt: number;
   readonly suddenDeathEndsAt?: number;
+  readonly scoring?: RoundScoringConfig;
   readonly players: Readonly<Record<PlayerId, PlayerRound>>;
   readonly settled?: SettledRound;
 }
@@ -237,6 +263,7 @@ export type EmittedEvent =
       readonly commitment: string;
       readonly startedAt: number;
       readonly hardEndsAt: number;
+      readonly scoring?: RoundScoringConfig;
     }
   | {
       readonly type: 'guess.accepted';
@@ -247,6 +274,10 @@ export type EmittedEvent =
       readonly word: string;
       readonly pattern: Pattern;
       readonly solveMs?: number;
+      readonly rttCreditMs?: number;
+      readonly guessScore?: number;
+      readonly timeScore?: number;
+      readonly finalScore?: number;
     }
   | {
       readonly type: 'guess.rejected';
@@ -268,6 +299,10 @@ export type EmittedEvent =
       readonly roundIndex: number;
       readonly row: number;
       readonly solveMs: number;
+      readonly rttCreditMs?: number;
+      readonly guessScore?: number;
+      readonly timeScore?: number;
+      readonly finalScore?: number;
     }
   | {
       readonly type: 'player.exhausted';

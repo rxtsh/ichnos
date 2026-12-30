@@ -12,7 +12,7 @@ import { RoundSettledView } from '../components/RoundSettledView.js';
 import { SeriesCompleteView } from '../components/SeriesCompleteView.js';
 import { SuddenDeathPopup } from '../components/SuddenDeathPopup.js';
 import { formatElapsedMs } from '../lib/format-time.js';
-import { useGameStore } from '../store/game-store.js';
+import { useGameStore, loadSavedPlayerName } from '../store/game-store.js';
 
 export function RoomPage({ code }: { readonly code: string }) {
   const room = useGameStore((s) => s.room);
@@ -23,15 +23,24 @@ export function RoomPage({ code }: { readonly code: string }) {
   const pendingGuess = useGameStore((s) => s.pendingGuess);
   const paletteId = useGameStore((s) => s.paletteId);
   const avatar = useGameStore((s) => s.avatar);
+  const autoResuming = useGameStore((s) => s.autoResuming);
   const setAvatar = useGameStore((s) => s.setAvatar);
   const joinRoom = useGameStore((s) => s.joinRoom);
+  const resumeIfSaved = useGameStore((s) => s.resumeIfSaved);
   const setInputChar = useGameStore((s) => s.setInputChar);
   const backspace = useGameStore((s) => s.backspace);
   const submitGuess = useGameStore((s) => s.submitGuess);
   const handleVisibilityChange = useGameStore((s) => s.handleVisibilityChange);
 
-  const [joinName, setJoinName] = useState('');
+  const [joinName, setJoinName] = useState(() => loadSavedPlayerName());
   const [now, setNow] = useState(() => Date.now());
+
+  // Automatically resume saved session on page refresh (no re-entering name).
+  useEffect(() => {
+    if (room === null || room.code !== code) {
+      void resumeIfSaved(code);
+    }
+  }, [code, room, resumeIfSaved]);
 
   // Tick countdown clock during live rounds
   useEffect(() => {
@@ -87,6 +96,29 @@ export function RoomPage({ code }: { readonly code: string }) {
   }, [toast, clearToast]);
 
   if (room === null || room.code !== code) {
+    if (autoResuming) {
+      return (
+        <main className="mx-auto max-w-sm px-4 py-16">
+          <div className="surface-card rounded-2xl p-6 text-center">
+            <p
+              className="font-mono text-xs tracking-wider uppercase"
+              style={{ color: 'var(--text-muted)' }}
+            >
+              Rejoining Room
+            </p>
+            <p
+              className="font-mono-wordmark mt-1 text-3xl font-bold tracking-[0.2em]"
+              style={{ color: 'var(--accent)' }}
+            >
+              {code}
+            </p>
+            <p className="mt-3 text-xs" style={{ color: 'var(--text-secondary)' }}>
+              Restoring your session...
+            </p>
+          </div>
+        </main>
+      );
+    }
     const onJoin = (e: SubmitEvent<HTMLFormElement>) => {
       e.preventDefault();
       void joinRoom(code, joinName.trim() || 'Player', avatar, false);
@@ -236,6 +268,18 @@ export function RoomPage({ code }: { readonly code: string }) {
               >
                 Round {(series?.current ?? 0) + 1}/{series?.roundCount ?? 3}
               </span>
+              {round?.scoring !== undefined && (
+                <span
+                  className="rounded-lg border px-2.5 py-1 font-semibold"
+                  style={{
+                    borderColor: 'var(--border-subtle)',
+                    backgroundColor: 'var(--bg-surface)',
+                    color: 'var(--text-secondary)',
+                  }}
+                >
+                  Par: {Math.round(round.scoring.referenceMs / 1000)}s
+                </span>
+              )}
               <span
                 className="rounded-lg border px-2.5 py-1 font-bold"
                 style={{

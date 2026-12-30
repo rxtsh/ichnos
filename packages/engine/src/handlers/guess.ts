@@ -12,6 +12,7 @@ import {
   getCurrentRound,
   withUpdatedRound,
 } from '../helpers.js';
+import { buildRoundScoringConfig, calculateScore, elapsedMs } from '../scoring.js';
 import { revealKey, scheduleTimer, suddenDeathKey } from '../timers.js';
 import type {
   Ctx,
@@ -103,9 +104,21 @@ export function handleGuessSubmit(
   const solved = isExactPattern(pattern);
 
   let solveMs: number | undefined;
+  let creditApplied: number | undefined;
+  let scoreBreakdown: { guessScore: number; timeScore: number; finalScore: number } | undefined;
   if (solved) {
     const credit = clampRttCredit(ctx.rttCreditMs);
-    solveMs = Math.max(0, ctx.now - credit - round.startedAt);
+    creditApplied = credit;
+    solveMs = elapsedMs(ctx.now, round.startedAt, credit);
+    const scoring =
+      round.scoring ?? buildRoundScoringConfig(state.series?.roundCount ?? 3, round.index);
+    scoreBreakdown = calculateScore(
+      rowIndex + 1,
+      solveMs,
+      scoring.referenceMs,
+      scoring.guessWeight,
+      scoring.timeWeight,
+    );
   }
 
   const newRow: GuessRow = {
@@ -113,6 +126,8 @@ export function handleGuessSubmit(
     pattern,
     receivedAt: ctx.now,
     ...(solveMs !== undefined ? { solveMs } : {}),
+    ...(creditApplied !== undefined ? { rttCreditMs: creditApplied } : {}),
+    ...(scoreBreakdown !== undefined ? scoreBreakdown : {}),
   };
 
   const rows = [...playerRound.rows, newRow];
@@ -128,6 +143,8 @@ export function handleGuessSubmit(
       word,
       pattern,
       ...(solveMs !== undefined ? { solveMs } : {}),
+      ...(creditApplied !== undefined ? { rttCreditMs: creditApplied } : {}),
+      ...(scoreBreakdown !== undefined ? scoreBreakdown : {}),
     },
   ];
   const timers: TimerOp[] = [];
@@ -149,6 +166,15 @@ export function handleGuessSubmit(
     status: solved ? 'solved' : exhausted ? 'exhausted' : 'racing',
     rows,
     revealedRows,
+    ...(creditApplied !== undefined ? { rttCreditMs: creditApplied } : {}),
+    ...(scoreBreakdown !== undefined
+      ? {
+          points: scoreBreakdown.finalScore,
+          guessScore: scoreBreakdown.guessScore,
+          timeScore: scoreBreakdown.timeScore,
+          finalScore: scoreBreakdown.finalScore,
+        }
+      : {}),
   };
 
   let updatedRound: RoundState = {
@@ -166,6 +192,8 @@ export function handleGuessSubmit(
       roundIndex: round.index,
       row: rowIndex,
       solveMs,
+      ...(creditApplied !== undefined ? { rttCreditMs: creditApplied } : {}),
+      ...(scoreBreakdown !== undefined ? scoreBreakdown : {}),
     });
   } else if (exhausted) {
     events.push({

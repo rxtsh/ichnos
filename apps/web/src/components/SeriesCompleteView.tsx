@@ -88,7 +88,7 @@ export function SeriesCompleteView({ room }: SeriesCompleteViewProps) {
                 <th className="px-2 pb-1 text-right">Avg Time</th>
                 <th className="px-2 pb-1 text-right">Total Time</th>
                 <th className="px-2 pb-1 text-right">Avg Guesses</th>
-                <th className="px-3 pb-1 text-right">Points</th>
+                <th className="px-3 pb-1 text-right">Score</th>
               </tr>
             </thead>
             <tbody>
@@ -166,13 +166,20 @@ export function SeriesCompleteView({ room }: SeriesCompleteViewProps) {
                       color: 'var(--accent)',
                     }}
                   >
-                    {s.totalPoints} pts
+                    {s.totalPoints.toFixed(2)} pts
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+
+        {detailed.some((s, idx) => idx > 0 && s.rank === detailed[idx - 1]?.rank) && (
+          <p className="text-center font-mono text-[11px]" style={{ color: 'var(--text-muted)' }}>
+            Shared placement: scores within ±0.05 tie and break on total elapsed (DNF = 300s), then
+            total guesses.
+          </p>
+        )}
 
         {series !== undefined && (
           <div
@@ -191,6 +198,9 @@ export function SeriesCompleteView({ room }: SeriesCompleteViewProps) {
               >
                 R{r.index + 1}:{' '}
                 <strong style={{ color: 'var(--accent)' }}>{r.settled?.word ?? '—'}</strong>
+                {r.scoring !== undefined
+                  ? ` (Par ${Math.round(r.scoring.referenceMs / 1000)}s)`
+                  : ''}
               </span>
             ))}
           </div>

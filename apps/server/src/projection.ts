@@ -28,7 +28,12 @@ function projectRoundFor(round: RoundState, recipient: ProjectionRecipient): Pro
 
     const revealedPatterns = pr.rows.slice(0, publicRevealedCount).map((r) => r.pattern);
 
-    const lastSolveMs = pr.status === 'solved' ? pr.rows[pr.rows.length - 1]?.solveMs : undefined;
+    const lastRow = pr.rows[pr.rows.length - 1];
+    const lastSolveMs = pr.status === 'solved' ? lastRow?.solveMs : undefined;
+    const guessScore = pr.guessScore ?? lastRow?.guessScore;
+    const timeScore = pr.timeScore ?? lastRow?.timeScore;
+    const finalScore = pr.finalScore ?? lastRow?.finalScore;
+    const rttCredit = pr.rttCreditMs ?? lastRow?.rttCreditMs;
 
     players[playerId] = {
       status: pr.status,
@@ -36,6 +41,10 @@ function projectRoundFor(round: RoundState, recipient: ProjectionRecipient): Pro
       totalRows: pr.rows.length,
       ...(isOwner || isSettled ? { ownRows: pr.rows } : {}),
       ...(lastSolveMs !== undefined ? { solveMs: lastSolveMs } : {}),
+      ...(isOwner && rttCredit !== undefined ? { rttCreditMs: rttCredit } : {}),
+      ...(isSettled && guessScore !== undefined ? { guessScore } : {}),
+      ...(isSettled && timeScore !== undefined ? { timeScore } : {}),
+      ...(isSettled && finalScore !== undefined ? { finalScore } : {}),
       ...(isSettled && pr.placement !== undefined ? { placement: pr.placement } : {}),
       points: isSettled ? pr.points : 0,
     };
@@ -56,6 +65,7 @@ function projectRoundFor(round: RoundState, recipient: ProjectionRecipient): Pro
     ...(round.suddenDeathEndsAt !== undefined
       ? { suddenDeathEndsAt: round.suddenDeathEndsAt }
       : {}),
+    ...(round.scoring !== undefined ? { scoring: round.scoring } : {}),
     players,
     ...(round.settled !== undefined
       ? {
@@ -156,6 +166,10 @@ export function projectFor(
         word: event.word,
         pattern: event.pattern,
         ...(event.solveMs !== undefined ? { solveMs: event.solveMs } : {}),
+        ...(event.rttCreditMs !== undefined ? { rttCreditMs: event.rttCreditMs } : {}),
+        ...(event.guessScore !== undefined ? { guessScore: event.guessScore } : {}),
+        ...(event.timeScore !== undefined ? { timeScore: event.timeScore } : {}),
+        ...(event.finalScore !== undefined ? { finalScore: event.finalScore } : {}),
       });
 
     case 'guess.rejected':
@@ -189,6 +203,10 @@ export function projectFor(
         roundIndex: event.roundIndex,
         row: event.row,
         solveMs: event.solveMs,
+        ...(event.rttCreditMs !== undefined ? { rttCreditMs: event.rttCreditMs } : {}),
+        ...(event.guessScore !== undefined ? { guessScore: event.guessScore } : {}),
+        ...(event.timeScore !== undefined ? { timeScore: event.timeScore } : {}),
+        ...(event.finalScore !== undefined ? { finalScore: event.finalScore } : {}),
       });
 
     case 'round.started':
@@ -197,6 +215,7 @@ export function projectFor(
         commitment: event.commitment,
         startedAt: event.startedAt,
         hardEndsAt: event.hardEndsAt,
+        ...(event.scoring !== undefined ? { scoring: event.scoring } : {}),
       });
 
     case 'round.settled':

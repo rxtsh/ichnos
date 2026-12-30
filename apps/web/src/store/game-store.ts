@@ -47,10 +47,12 @@ interface GameStore {
   reconnectAttempts: number;
   desiredRoomCode: string | null;
   desiredName: string;
+  autoResuming: boolean;
 
   connect: () => Promise<void>;
   createRoom: (name: string, avatar?: string) => Promise<void>;
   joinRoom: (code: string, name: string, avatar?: string, asSpectator?: boolean) => Promise<void>;
+  resumeIfSaved: (code: string) => Promise<void>;
   leaveRoom: () => void;
   updateSettings: (partial: Partial<WireSettings>) => void;
   startSeries: () => void;
@@ -108,6 +110,30 @@ function saveSession(code: string, session: SavedSession): void {
     localStorage.setItem(`ichnos:session:${code.toUpperCase()}`, JSON.stringify(session));
   } catch {
     // ignore
+  }
+}
+
+function clearSession(code: string): void {
+  try {
+    localStorage.removeItem(`ichnos:session:${code.toUpperCase()}`);
+  } catch {
+    // ignore
+  }
+}
+
+function savePlayerName(name: string): void {
+  try {
+    localStorage.setItem('ichnos:name', name);
+  } catch {
+    // ignore
+  }
+}
+
+export function loadSavedPlayerName(): string {
+  try {
+    return localStorage.getItem('ichnos:name') ?? '';
+  } catch {
+    return '';
   }
 }
 
@@ -231,7 +257,12 @@ export const useGameStore = create<GameStore>((set, get) => {
       for (const ev of events) {
         handleFrame(ev);
       }
-      set({ connState: 'resynced', resyncCount: events.length, reconnectAttempts: 0 });
+      set({
+        connState: 'resynced',
+        resyncCount: events.length,
+        reconnectAttempts: 0,
+        autoResuming: false,
+      });
       if (resyncBannerTimer !== undefined) clearTimeout(resyncBannerTimer);
       resyncBannerTimer = window.setTimeout(() => {
         resyncBannerTimer = undefined;
@@ -294,7 +325,10 @@ export const useGameStore = create<GameStore>((set, get) => {
       ...next,
       lastSeq: nextLastSeq,
       ...(frame.type === 'snapshot' || frame.type === 'room.created'
-        ? { connState: 'connected', reconnectAttempts: 0 }
+        ? { connState: 'connected', reconnectAttempts: 0, autoResuming: false }
+        : {}),
+      ...(frame.type === 'error' && prev.autoResuming
+        ? { autoResuming: false, desiredRoomCode: null, toast: null }
         : {}),
       ...(isForeignChat && !prev.chatOpen
         ? {
@@ -304,13 +338,19 @@ export const useGameStore = create<GameStore>((set, get) => {
         : {}),
     });
 
+    if (frame.type === 'error' && prev.autoResuming && prev.desiredRoomCode !== null) {
+      clearSession(prev.desiredRoomCode);
+    }
+
     if (frame.type === 'server.draining') {
       const ms = (frame.payload as { reconnectAfterMs?: number }).reconnectAfterMs ?? 1_000;
       scheduleReconnect(ms);
     }
 
     if ((frame.type === 'player.kicked' || frame.type === 'room.closed') && next.room === null) {
-      set({ desiredRoomCode: null, lastSeq: 0, chat: [], reactions: [] });
+      const oldCode = prev.room?.code ?? prev.desiredRoomCode;
+      if (oldCode !== null) clearSession(oldCode);
+      set({ desiredRoomCode: null, lastSeq: 0, chat: [], reactions: [], autoResuming: false });
       navigate('/');
     }
 
@@ -353,7 +393,8 @@ export const useGameStore = create<GameStore>((set, get) => {
     lastSeq: 0,
     reconnectAttempts: 0,
     desiredRoomCode: null,
-    desiredName: '',
+    desiredName: loadSavedPlayerName(),
+    autoResuming: false,
 
     connect: async () => {
       const existing = get().ws;
@@ -393,6 +434,7 @@ export const useGameStore = create<GameStore>((set, get) => {
 
     createRoom: async (name: string, avatar?: string) => {
       const chosenAvatar = avatar ?? get().avatar;
+      savePlayerName(name);
       set({
         desiredName: name,
         chat: [],
@@ -408,12 +450,14 @@ export const useGameStore = create<GameStore>((set, get) => {
     joinRoom: async (code: string, name: string, avatar?: string, asSpectator = false) => {
       const upper = code.trim();
       const chosenAvatar = avatar ?? get().avatar;
+      savePlayerName(name);
       set({
         desiredRoomCode: upper,
         desiredName: name,
         chat: [],
         reactions: [],
         toast: null,
+        autoResuming: false,
       });
       await get().connect();
       const saved = loadSession(upper);
@@ -428,7 +472,35 @@ export const useGameStore = create<GameStore>((set, get) => {
       });
     },
 
+    resumeIfSaved: async (code: string) => {
+      const upper = code.trim();
+      const state = get();
+      if (state.room?.code === upper || state.autoResuming) return;
+      const saved = loadSession(upper);
+      if (saved === undefined) return;
+      set({
+        desiredRoomCode: upper,
+        desiredName: saved.name || loadSavedPlayerName(),
+        resumeToken: saved.resumeToken,
+        autoResuming: true,
+        toast: null,
+      });
+      try {
+        await get().connect();
+        // Send lastSeq = 0 so server sends a fresh full snapshot with current room state.
+        sendRaw('resume', {
+          roomId: saved.roomId,
+          resumeToken: saved.resumeToken,
+          lastSeq: 0,
+        });
+      } catch {
+        set({ autoResuming: false });
+      }
+    },
+
     leaveRoom: () => {
+      const code = get().room?.code ?? get().desiredRoomCode;
+      if (code !== null) clearSession(code);
       sendRaw('room.leave', {});
       if (reconnectTimer !== undefined) {
         clearTimeout(reconnectTimer);
@@ -438,6 +510,7 @@ export const useGameStore = create<GameStore>((set, get) => {
         room: null,
         resumeToken: null,
         desiredRoomCode: null,
+        autoResuming: false,
         chat: [],
         reactions: [],
         currentInput: '',

@@ -163,7 +163,7 @@ export function MatchHistoryCard({ code, refreshKey = 0 }: MatchHistoryCardProps
                           className="py-1 pl-2 text-right font-mono font-bold"
                           style={{ color: 'var(--accent)' }}
                         >
-                          {s.totalPoints}
+                          {s.totalPoints.toFixed(2)}
                         </td>
                       </tr>
                     ))}

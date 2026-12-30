@@ -19,9 +19,25 @@ export const PRESENCE_GRACE_MS = 60_000;
 export const EMPTY_ROOM_TTL_MS = 5 * 60_000;
 export const ROOM_INACTIVITY_TTL_MS = 5 * 60_000;
 
+export const SCORING_CONFIG = {
+  scoringVersion: 2,
+  maxGuesses: 6,
+  guessWeight: 0.5,
+  timeWeight: 0.5,
+  tieEpsilon: 0.05,
+  referenceMsByTier: {
+    easy: 75_000,
+    medium: 90_000,
+    hard: 120_000,
+  },
+  rttCreditCapMs: 150,
+  minElapsedMs: 1,
+  dnfSeriesElapsedMs: 300_000,
+} as const;
+
 export const TIE_BUCKET_MS = 100;
-export const RTT_CREDIT_CAP_MS = 150;
-export const DNF_TIME_PENALTY_MS = 300_000;
+export const RTT_CREDIT_CAP_MS = SCORING_CONFIG.rttCreditCapMs;
+export const DNF_TIME_PENALTY_MS = SCORING_CONFIG.dnfSeriesElapsedMs;
 
 export const ALLOWED_ROUNDS = [1, 3, 5] as const;
 export const ALLOWED_REVEAL_DELAYS = [0, 2_000, 4_000, 8_000] as const;
