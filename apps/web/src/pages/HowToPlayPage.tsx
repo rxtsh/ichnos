@@ -56,7 +56,7 @@ export function HowToPlayPage() {
             >
               C
             </span>
-            <span>Exact letter in the exact spot ({palette.C.symbol} symbol in CB overlay).</span>
+            <span>Exact letter in the exact spot.</span>
           </li>
           <li className="flex items-center gap-2">
             <span
@@ -65,9 +65,7 @@ export function HowToPlayPage() {
             >
               P
             </span>
-            <span>
-              Letter is in the word, wrong spot ({palette.P.symbol} symbol in CB overlay).
-            </span>
+            <span>Letter is in the word, wrong spot.</span>
           </li>
           <li className="flex items-center gap-2">
             <span
@@ -76,7 +74,7 @@ export function HowToPlayPage() {
             >
               A
             </span>
-            <span>Letter is not in the word ({palette.A.symbol} symbol in CB overlay).</span>
+            <span>Letter is not in the word.</span>
           </li>
         </ul>
         <p className="mt-3 text-xs" style={{ color: 'var(--text-muted)' }}>

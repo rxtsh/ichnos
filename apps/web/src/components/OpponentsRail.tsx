@@ -6,10 +6,9 @@ import { useGameStore } from '../store/game-store.js';
 interface OpponentsRailProps {
   readonly room: ProjectedRoomState;
   readonly paletteId: PaletteId;
-  readonly colorblind: boolean;
 }
 
-export function OpponentsRail({ room, paletteId, colorblind }: OpponentsRailProps) {
+export function OpponentsRail({ room, paletteId }: OpponentsRailProps) {
   const voteKick = useGameStore((s) => s.voteKick);
   const palette = getPalette(paletteId);
   const series = room.series;
@@ -103,12 +102,8 @@ export function OpponentsRail({ room, paletteId, colorblind }: OpponentsRailProp
                                 ? 'var(--text-muted)'
                                 : 'var(--bg-key)',
                         }}
-                        className={`flex items-center justify-center rounded-[2px] text-[6px] text-white/90 ${
-                          isPending ? 'animate-pulse opacity-60' : ''
-                        }`}
-                      >
-                        {colorblind && tile !== undefined ? palette[tile].symbol : ''}
-                      </div>
+                        className={`rounded-[2px] ${isPending ? 'animate-pulse opacity-60' : ''}`}
+                      />
                     );
                   });
                 })}

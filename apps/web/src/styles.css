@@ -11,6 +11,11 @@
   --bg-tile-empty: #0a0a0f;
   --bg-key: #1c1c24;
   --bg-key-hover: #282833;
+  --bg-key-unused: #2c2c36;
+  --border-key-unused: rgba(255, 255, 255, 0.14);
+  --bg-key-absent: #111116;
+  --text-key-absent: #52525b;
+  --border-key-absent: rgba(255, 255, 255, 0.04);
   --border-subtle: rgba(255, 255, 255, 0.08);
   --border-strong: rgba(255, 255, 255, 0.17);
   --text-primary: #f4f4f5;
@@ -30,6 +35,11 @@
   --bg-tile-empty: #fafafa;
   --bg-key: #e4e4e7;
   --bg-key-hover: #d4d4d8;
+  --bg-key-unused: #ffffff;
+  --border-key-unused: rgba(9, 9, 11, 0.18);
+  --bg-key-absent: #e4e4e7;
+  --text-key-absent: #a1a1aa;
+  --border-key-absent: rgba(9, 9, 11, 0.06);
   --border-subtle: rgba(9, 9, 11, 0.1);
   --border-strong: rgba(9, 9, 11, 0.2);
   --text-primary: #09090b;

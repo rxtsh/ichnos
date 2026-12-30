@@ -79,7 +79,7 @@ export function HomePage() {
         </p>
 
         {/* Action card */}
-        <div className="surface-card mt-6 w-full max-w-md rounded-2xl p-5">
+        <div className="surface-card relative z-20 mt-6 w-full max-w-md rounded-2xl p-5">
           {toast !== null && (
             <div
               role="alert"
@@ -90,30 +90,33 @@ export function HomePage() {
           )}
 
           <form onSubmit={onCreate} className="flex flex-col gap-3">
-            <label className="flex flex-col gap-1.5 text-left text-xs">
+            <div className="flex flex-col gap-1.5 text-left text-xs">
               <span
                 className="font-mono text-[11px] font-semibold tracking-wider uppercase"
                 style={{ color: 'var(--text-muted)' }}
               >
-                Callsign
+                Player Profile
               </span>
-              <input
-                type="text"
-                value={name}
-                maxLength={20}
-                onChange={(e) => {
-                  setName(e.target.value);
-                }}
-                placeholder="Enter your name"
-                className="rounded-lg border px-3 py-2.5 text-sm transition focus:outline-none"
-                style={{
-                  borderColor: 'var(--border-strong)',
-                  backgroundColor: 'var(--bg-input)',
-                  color: 'var(--text-primary)',
-                }}
-              />
-            </label>
-            <AvatarPicker value={avatar} onChange={setAvatar} />
+              <div className="flex items-center gap-2">
+                <AvatarPicker value={avatar} onChange={setAvatar} />
+                <input
+                  type="text"
+                  value={name}
+                  maxLength={20}
+                  onChange={(e) => {
+                    setName(e.target.value);
+                  }}
+                  placeholder="Enter your name"
+                  aria-label="Callsign"
+                  className="h-[42px] min-w-0 flex-1 rounded-lg border px-3 text-sm transition focus:outline-none"
+                  style={{
+                    borderColor: 'var(--border-strong)',
+                    backgroundColor: 'var(--bg-input)',
+                    color: 'var(--text-primary)',
+                  }}
+                />
+              </div>
+            </div>
 
             <button
               type="submit"

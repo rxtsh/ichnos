@@ -7,10 +7,9 @@ interface BoardProps {
   readonly currentInput: string;
   readonly pendingWord: string | null;
   readonly paletteId: PaletteId;
-  readonly colorblind: boolean;
 }
 
-export function Board({ rows, currentInput, pendingWord, paletteId, colorblind }: BoardProps) {
+export function Board({ rows, currentInput, pendingWord, paletteId }: BoardProps) {
   const palette = getPalette(paletteId);
   const reduceMotion = useReducedMotion() === true;
 
@@ -76,11 +75,6 @@ export function Board({ rows, currentInput, pendingWord, paletteId, colorblind }
                   }`}
                 >
                   {ch}
-                  {colorblind && tile !== undefined && (
-                    <span className="absolute right-1 bottom-0.5 text-[9px] leading-none text-white/90">
-                      {palette[tile].symbol}
-                    </span>
-                  )}
                 </motion.div>
               );
             })}

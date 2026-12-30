@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  AvatarSchema,
   ClientCommandSchema,
   ErrorCodeSchema,
   PROTOCOL_VERSION,
+  ReactionEmojiSchema,
   RoomCodeSchema,
   SUBPROTOCOL,
+  isSingleEmoji,
 } from '../src/index.js';
 
 describe('@ichnos/protocol', () => {
@@ -68,6 +71,19 @@ describe('@ichnos/protocol', () => {
         payload: { emoji: '   ' },
       }).success,
     ).toBe(false);
+  });
+
+  it('accepts only single emojis for avatars and reactions', () => {
+    for (const valid of ['🔥', '🐺', '❤️', '❤', '🇮🇳', '1️⃣', '👨‍💻', '👍🏽']) {
+      expect(isSingleEmoji(valid)).toBe(true);
+      expect(ReactionEmojiSchema.safeParse(valid).success).toBe(true);
+      expect(AvatarSchema.safeParse(valid).success).toBe(true);
+    }
+    for (const invalid of ['', '   ', 'a', 'abc', '5', '!', '🔥a', 'a🔥', '🔥🔥', 'hi!']) {
+      expect(isSingleEmoji(invalid)).toBe(false);
+      expect(ReactionEmojiSchema.safeParse(invalid).success).toBe(false);
+      expect(AvatarSchema.safeParse(invalid).success).toBe(false);
+    }
   });
 
   it('includes all canonical error codes', () => {

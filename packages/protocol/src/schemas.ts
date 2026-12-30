@@ -10,8 +10,35 @@ export const RoomCodeSchema = z
   .regex(/^[0-9A-HJKMNP-TV-Z]{6}$/i)
   .transform((s) => s.toUpperCase());
 
+const PICTOGRAPHIC_RE = /\p{Extended_Pictographic}/u;
+const SPECIAL_EMOJI_RE = /^(?:\p{Regional_Indicator}{2}|[0-9#*]\uFE0F?\u20E3)$/u;
+const ASCII_TEXT_RE = /[A-Za-z]/;
+
+export function isSingleEmoji(value: string): boolean {
+  const trimmed = value.trim();
+  if (trimmed.length === 0 || trimmed.length > 16) return false;
+  const segmenter =
+    typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function'
+      ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+      : undefined;
+  const graphemes =
+    segmenter !== undefined
+      ? Array.from(segmenter.segment(trimmed), (s) => s.segment)
+      : Array.from(trimmed);
+  if (graphemes.length !== 1) return false;
+  const g = graphemes[0];
+  if (g === undefined) return false;
+  if (SPECIAL_EMOJI_RE.test(g)) return true;
+  return !ASCII_TEXT_RE.test(g) && PICTOGRAPHIC_RE.test(g);
+}
+
 export const REACTION_EMOJIS = ['🔥', '👏', '😂', '😱', '💀', '❤️'] as const;
-export const ReactionEmojiSchema = z.string().trim().min(1).max(16);
+export const ReactionEmojiSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(16)
+  .refine(isSingleEmoji, { message: 'Must be a single emoji' });
 export type ReactionEmoji = z.infer<typeof ReactionEmojiSchema>;
 
 export const DEFAULT_AVATARS = [
@@ -28,7 +55,12 @@ export const DEFAULT_AVATARS = [
   '⚡',
   '🎯',
 ] as const;
-export const AvatarSchema = z.string().trim().min(1).max(16);
+export const AvatarSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(16)
+  .refine(isSingleEmoji, { message: 'Must be a single emoji' });
 
 export const ErrorCodeSchema = z.enum([
   'bad_length',

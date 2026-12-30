@@ -38,7 +38,6 @@ const OPPONENT_SNIPS = [
 
 export function HeroPreview() {
   const paletteId = useGameStore((s) => s.paletteId);
-  const colorblind = useGameStore((s) => s.colorblind);
   const palette = getPalette(paletteId);
   const reduceMotion = useReducedMotion() === true;
 
@@ -64,11 +63,6 @@ export function HeroPreview() {
             }}
           >
             {item.ch}
-            {colorblind && (
-              <span className="absolute right-1 bottom-0.5 text-[8px] leading-none text-white/90">
-                {palette[item.tile].symbol}
-              </span>
-            )}
           </motion.div>
         ))}
       </div>
@@ -99,11 +93,9 @@ export function HeroPreview() {
                   {row.map((tile, cIdx) => (
                     <span
                       key={cIdx}
-                      className="flex h-4 items-center justify-center rounded-[3px] text-[7px] text-white/90"
+                      className="h-4 rounded-[3px]"
                       style={{ backgroundColor: palette[tile].hex }}
-                    >
-                      {colorblind ? palette[tile].symbol : ''}
-                    </span>
+                    />
                   ))}
                 </div>
               ))}

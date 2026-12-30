@@ -1,5 +1,5 @@
 import { useState, type SubmitEvent } from 'react';
-import { REACTION_EMOJIS } from '@ichnos/protocol';
+import { REACTION_EMOJIS, isSingleEmoji } from '@ichnos/protocol';
 import { useGameStore } from '../store/game-store.js';
 
 export function ReactionBar() {
@@ -9,13 +9,28 @@ export function ReactionBar() {
   const removeCustomEmoji = useGameStore((s) => s.removeCustomEmoji);
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  const onDraftChange = (raw: string) => {
+    setDraft(raw);
+    const trimmed = raw.trim();
+    if (trimmed.length === 0 || isSingleEmoji(trimmed)) {
+      setError(null);
+    } else {
+      setError('Emoji only');
+    }
+  };
 
   const onAdd = (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     const trimmed = draft.trim();
-    if (trimmed.length === 0) return;
+    if (!isSingleEmoji(trimmed)) {
+      setError('Emoji only');
+      return;
+    }
     addCustomEmoji(trimmed);
     setDraft('');
+    setError(null);
     setAdding(false);
   };
 
@@ -75,42 +90,55 @@ export function ReactionBar() {
 
       {/* + button to add custom quick emojis */}
       {adding ? (
-        <form onSubmit={onAdd} className="flex items-center gap-1">
-          <input
-            type="text"
-            autoFocus
-            value={draft}
-            maxLength={16}
-            onChange={(e) => {
-              setDraft(e.target.value);
-            }}
-            placeholder="Emoji"
-            aria-label="Add custom quick emoji"
-            className="h-10 w-16 rounded-xl border px-2 text-center text-base focus:outline-none"
-            style={{
-              borderColor: 'var(--accent)',
-              backgroundColor: 'var(--bg-input)',
-              color: 'var(--text-primary)',
-            }}
-          />
-          <button type="submit" className="accent-btn h-10 rounded-xl px-2.5 text-xs font-semibold">
-            Add
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setAdding(false);
-              setDraft('');
-            }}
-            className="h-10 rounded-xl border px-2 text-xs"
-            style={{
-              borderColor: 'var(--border-subtle)',
-              color: 'var(--text-muted)',
-            }}
-            aria-label="Cancel adding emoji"
-          >
-            ✕
-          </button>
+        <form onSubmit={onAdd} className="flex flex-col items-center gap-1">
+          <div className="flex items-center gap-1">
+            <input
+              type="text"
+              autoFocus
+              value={draft}
+              maxLength={16}
+              onChange={(e) => {
+                onDraftChange(e.target.value);
+              }}
+              placeholder="Emoji"
+              aria-label="Add custom quick emoji"
+              aria-invalid={error !== null}
+              className="h-10 w-16 rounded-xl border px-2 text-center text-base focus:outline-none"
+              style={{
+                borderColor: error !== null ? '#ef4444' : 'var(--accent)',
+                backgroundColor: 'var(--bg-input)',
+                color: 'var(--text-primary)',
+              }}
+            />
+            <button
+              type="submit"
+              disabled={!isSingleEmoji(draft)}
+              className="accent-btn h-10 rounded-xl px-2.5 text-xs font-semibold disabled:opacity-40"
+            >
+              Add
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setAdding(false);
+                setDraft('');
+                setError(null);
+              }}
+              className="h-10 rounded-xl border px-2 text-xs"
+              style={{
+                borderColor: 'var(--border-subtle)',
+                color: 'var(--text-muted)',
+              }}
+              aria-label="Cancel adding emoji"
+            >
+              ✕
+            </button>
+          </div>
+          {error !== null && (
+            <span role="alert" className="text-[10px] font-medium text-red-400">
+              {error}
+            </span>
+          )}
         </form>
       ) : (
         <button

@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import {
   PROTOCOL_VERSION,
   SUBPROTOCOL,
+  isSingleEmoji,
   type ChatMessagePayload,
   type ProjectedRoomState,
   type ReactionBurstPayload,
@@ -35,7 +36,6 @@ interface GameStore {
   currentInput: string;
   pendingGuess: { readonly guessId: string; readonly word: string } | null;
   drainingMs: number | null;
-  colorblind: boolean;
   paletteId: PaletteId;
   theme: ThemeMode;
   avatar: string;
@@ -62,7 +62,6 @@ interface GameStore {
   submitGuess: () => void;
   sendChat: (text: string) => void;
   sendReaction: (emoji: ReactionEmoji, targetPlayerId?: string) => void;
-  toggleColorblind: () => void;
   setPalette: (paletteId: PaletteId) => void;
   toggleTheme: () => void;
   setTheme: (theme: ThemeMode) => void;
@@ -122,14 +121,6 @@ function loadSession(code: string): SavedSession | undefined {
   }
 }
 
-function loadColorblind(): boolean {
-  try {
-    return localStorage.getItem('ichnos:colorblind') === '1';
-  } catch {
-    return false;
-  }
-}
-
 function loadPalette(): PaletteId {
   try {
     const saved = localStorage.getItem('ichnos:palette');
@@ -151,7 +142,7 @@ function loadTheme(): ThemeMode {
 function loadAvatar(): string {
   try {
     const saved = localStorage.getItem('ichnos:avatar');
-    return saved !== null && saved.trim().length > 0 ? saved.trim() : '🐺';
+    return saved !== null && isSingleEmoji(saved) ? saved.trim() : '🐺';
   } catch {
     return '🐺';
   }
@@ -163,7 +154,7 @@ function loadCustomEmojis(): string[] {
     if (raw === null) return [];
     const parsed = JSON.parse(raw) as unknown;
     return Array.isArray(parsed)
-      ? parsed.filter((x): x is string => typeof x === 'string' && x.trim().length > 0).slice(0, 18)
+      ? parsed.filter((x): x is string => typeof x === 'string' && isSingleEmoji(x)).slice(0, 18)
       : [];
   } catch {
     return [];
@@ -350,7 +341,6 @@ export const useGameStore = create<GameStore>((set, get) => {
     currentInput: '',
     pendingGuess: null,
     drainingMs: null,
-    colorblind: loadColorblind(),
     paletteId: loadPalette(),
     theme: loadTheme(),
     avatar: loadAvatar(),
@@ -504,20 +494,11 @@ export const useGameStore = create<GameStore>((set, get) => {
     },
 
     sendReaction: (emoji, targetPlayerId) => {
+      if (!isSingleEmoji(emoji)) return;
       sendRaw('reaction.send', {
-        emoji,
+        emoji: emoji.trim(),
         ...(targetPlayerId !== undefined ? { targetPlayerId } : {}),
       });
-    },
-
-    toggleColorblind: () => {
-      const next = !get().colorblind;
-      try {
-        localStorage.setItem('ichnos:colorblind', next ? '1' : '0');
-      } catch {
-        // ignore
-      }
-      set({ colorblind: next });
     },
 
     setPalette: (paletteId) => {
@@ -546,7 +527,8 @@ export const useGameStore = create<GameStore>((set, get) => {
     },
 
     setAvatar: (emoji) => {
-      const clean = emoji.trim().slice(0, 16) || '🐺';
+      const clean = emoji.trim();
+      if (!isSingleEmoji(clean)) return;
       try {
         localStorage.setItem('ichnos:avatar', clean);
       } catch {
@@ -557,19 +539,10 @@ export const useGameStore = create<GameStore>((set, get) => {
 
     addCustomEmoji: (emoji) => {
       const trimmed = emoji.trim();
-      if (trimmed.length === 0) return;
-      const segmenter =
-        typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function'
-          ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
-          : undefined;
-      const first =
-        segmenter !== undefined
-          ? Array.from(segmenter.segment(trimmed))[0]?.segment
-          : trimmed.slice(0, 4);
-      if (first === undefined || first.length === 0) return;
+      if (!isSingleEmoji(trimmed)) return;
       const prev = get().customEmojis;
-      if (prev.includes(first)) return;
-      const next = [...prev, first].slice(-18);
+      if (prev.includes(trimmed)) return;
+      const next = [...prev, trimmed].slice(-18);
       try {
         localStorage.setItem('ichnos:customEmojis', JSON.stringify(next));
       } catch {

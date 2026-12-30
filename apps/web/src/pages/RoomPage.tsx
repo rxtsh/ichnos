@@ -21,7 +21,6 @@ export function RoomPage({ code }: { readonly code: string }) {
   const announcement = useGameStore((s) => s.announcement);
   const currentInput = useGameStore((s) => s.currentInput);
   const pendingGuess = useGameStore((s) => s.pendingGuess);
-  const colorblind = useGameStore((s) => s.colorblind);
   const paletteId = useGameStore((s) => s.paletteId);
   const avatar = useGameStore((s) => s.avatar);
   const setAvatar = useGameStore((s) => s.setAvatar);
@@ -108,23 +107,25 @@ export function RoomPage({ code }: { readonly code: string }) {
             {code}
           </p>
           <form onSubmit={onJoin} className="mt-4 flex flex-col gap-3">
-            <input
-              type="text"
-              value={joinName}
-              maxLength={20}
-              onChange={(e) => {
-                setJoinName(e.target.value);
-              }}
-              placeholder="Enter your display name"
-              aria-label="Display name"
-              className="rounded-lg border px-3 py-2.5 text-sm focus:outline-none"
-              style={{
-                borderColor: 'var(--border-strong)',
-                backgroundColor: 'var(--bg-input)',
-                color: 'var(--text-primary)',
-              }}
-            />
-            <AvatarPicker value={avatar} onChange={setAvatar} />
+            <div className="flex items-center gap-2">
+              <AvatarPicker value={avatar} onChange={setAvatar} />
+              <input
+                type="text"
+                value={joinName}
+                maxLength={20}
+                onChange={(e) => {
+                  setJoinName(e.target.value);
+                }}
+                placeholder="Enter your display name"
+                aria-label="Display name"
+                className="h-[42px] min-w-0 flex-1 rounded-lg border px-3 text-sm focus:outline-none"
+                style={{
+                  borderColor: 'var(--border-strong)',
+                  backgroundColor: 'var(--bg-input)',
+                  color: 'var(--text-primary)',
+                }}
+              />
+            </div>
             <button
               type="submit"
               className="accent-btn rounded-xl px-4 py-2.5 text-sm font-semibold focus-visible:outline-2"
@@ -191,7 +192,7 @@ export function RoomPage({ code }: { readonly code: string }) {
           />
 
           <div className="order-1">
-            <OpponentsRail room={room} paletteId={paletteId} colorblind={colorblind} />
+            <OpponentsRail room={room} paletteId={paletteId} />
           </div>
 
           <div className="order-2 flex flex-col items-center gap-3">
@@ -250,7 +251,6 @@ export function RoomPage({ code }: { readonly code: string }) {
               currentInput={currentInput}
               pendingWord={pendingGuess?.word ?? null}
               paletteId={paletteId}
-              colorblind={colorblind}
             />
 
             <Keyboard

@@ -12,8 +12,6 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
   const setTheme = useGameStore((s) => s.setTheme);
   const paletteId = useGameStore((s) => s.paletteId);
   const setPalette = useGameStore((s) => s.setPalette);
-  const colorblind = useGameStore((s) => s.colorblind);
-  const toggleColorblind = useGameStore((s) => s.toggleColorblind);
 
   useEffect(() => {
     if (!open) return;
@@ -106,7 +104,7 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
         </section>
 
         {/* Color Palettes */}
-        <section className="mb-5">
+        <section>
           <p
             className="mb-2 text-[11px] font-semibold tracking-wider uppercase"
             style={{ color: 'var(--text-muted)' }}
@@ -168,38 +166,6 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
               );
             })}
           </div>
-        </section>
-
-        {/* Symbols toggle */}
-        <section
-          className="flex items-center justify-between rounded-xl border px-3 py-2.5"
-          style={{ borderColor: 'var(--border-subtle)', backgroundColor: 'var(--bg-input)' }}
-        >
-          <div>
-            <p className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
-              Tile symbols (● ▲ ■)
-            </p>
-            <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-              High-clarity overlay for colorblind play
-            </p>
-          </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={colorblind}
-            onClick={toggleColorblind}
-            className="relative h-6 w-11 shrink-0 rounded-full transition focus-visible:outline-2"
-            style={{
-              backgroundColor: colorblind ? 'var(--accent)' : 'var(--bg-key)',
-              border: '1px solid var(--border-strong)',
-            }}
-          >
-            <span
-              className={`block h-4 w-4 rounded-full bg-white shadow transition-transform ${
-                colorblind ? 'translate-x-5.5' : 'translate-x-0.5'
-              }`}
-            />
-          </button>
         </section>
       </div>
     </div>

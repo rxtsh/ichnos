@@ -1,6 +1,28 @@
 import { useState } from 'react';
 import type { ProjectedRoomState } from '@ichnos/protocol';
 import { useGameStore } from '../store/game-store.js';
+import { ThemedSelect } from './ThemedSelect.js';
+
+const ROUND_OPTIONS = [
+  { value: 1 as const, label: '1 round' },
+  { value: 3 as const, label: '3 rounds' },
+  { value: 5 as const, label: '5 rounds' },
+];
+
+const REVEAL_DELAY_OPTIONS = [
+  { value: 0 as const, label: '0s (instant)' },
+  { value: 2000 as const, label: '2s' },
+  { value: 4000 as const, label: '4s' },
+  { value: 8000 as const, label: '8s' },
+];
+
+const SUDDEN_DEATH_OPTIONS = [
+  { value: 120 as const, label: '2m (120s)' },
+  { value: 60 as const, label: '60s' },
+  { value: 45 as const, label: '45s' },
+  { value: 30 as const, label: '30s' },
+  { value: 'off' as const, label: 'Off' },
+];
 
 export function LobbyView({ room }: { readonly room: ProjectedRoomState }) {
   const updateSettings = useGameStore((s) => s.updateSettings);
@@ -142,7 +164,7 @@ export function LobbyView({ room }: { readonly room: ProjectedRoomState }) {
         </ul>
       </div>
 
-      <div className="surface-card rounded-2xl p-4">
+      <div className="surface-card relative z-20 rounded-2xl p-4">
         <h2
           className="mb-3 font-mono text-xs font-semibold tracking-wider uppercase"
           style={{ color: 'var(--text-muted)' }}
@@ -150,78 +172,46 @@ export function LobbyView({ room }: { readonly room: ProjectedRoomState }) {
           Settings {isHost ? '(Host)' : '(Host only)'}
         </h2>
         <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
-          <label className="flex flex-col gap-1">
+          <div className="flex flex-col gap-1">
             <span style={{ color: 'var(--text-secondary)' }}>Rounds</span>
-            <select
+            <ThemedSelect
+              ariaLabel="Rounds"
               disabled={!isHost}
               value={room.settings.rounds}
-              onChange={(e) => {
-                updateSettings({ rounds: Number(e.target.value) as 1 | 3 | 5 });
+              options={ROUND_OPTIONS}
+              onChange={(rounds) => {
+                updateSettings({ rounds });
               }}
-              className="rounded-lg border px-2 py-1.5 disabled:opacity-60"
-              style={{
-                borderColor: 'var(--border-strong)',
-                backgroundColor: 'var(--bg-input)',
-                color: 'var(--text-primary)',
-              }}
-            >
-              <option value={1}>1</option>
-              <option value={3}>3</option>
-              <option value={5}>5</option>
-            </select>
-          </label>
+            />
+          </div>
 
-          <label className="flex flex-col gap-1">
+          <div className="flex flex-col gap-1">
             <span style={{ color: 'var(--text-secondary)' }}>Reveal Delay</span>
-            <select
+            <ThemedSelect
+              ariaLabel="Reveal Delay"
               disabled={!isHost}
               value={room.settings.revealDelayMs}
-              onChange={(e) => {
-                updateSettings({
-                  revealDelayMs: Number(e.target.value) as 0 | 2000 | 4000 | 8000,
-                });
+              options={REVEAL_DELAY_OPTIONS}
+              onChange={(revealDelayMs) => {
+                updateSettings({ revealDelayMs });
               }}
-              className="rounded-lg border px-2 py-1.5 disabled:opacity-60"
-              style={{
-                borderColor: 'var(--border-strong)',
-                backgroundColor: 'var(--bg-input)',
-                color: 'var(--text-primary)',
-              }}
-            >
-              <option value={0}>0s</option>
-              <option value={2000}>2s</option>
-              <option value={4000}>4s</option>
-              <option value={8000}>8s</option>
-            </select>
-          </label>
+            />
+          </div>
 
-          <label className="flex flex-col gap-1">
+          <div className="flex flex-col gap-1">
             <span style={{ color: 'var(--text-secondary)' }}>Sudden Death</span>
-            <select
+            <ThemedSelect
+              ariaLabel="Sudden Death"
               disabled={!isHost}
               value={room.settings.suddenDeathS}
-              onChange={(e) => {
-                const v = e.target.value;
-                updateSettings({
-                  suddenDeathS: v === 'off' ? 'off' : (Number(v) as 30 | 45 | 60 | 120),
-                });
+              options={SUDDEN_DEATH_OPTIONS}
+              onChange={(suddenDeathS) => {
+                updateSettings({ suddenDeathS });
               }}
-              className="rounded-lg border px-2 py-1.5 disabled:opacity-60"
-              style={{
-                borderColor: 'var(--border-strong)',
-                backgroundColor: 'var(--bg-input)',
-                color: 'var(--text-primary)',
-              }}
-            >
-              <option value={120}>2m (120s)</option>
-              <option value={60}>60s</option>
-              <option value={45}>45s</option>
-              <option value={30}>30s</option>
-              <option value="off">Off</option>
-            </select>
-          </label>
+            />
+          </div>
 
-          <label className="flex flex-col gap-1">
+          <div className="flex flex-col gap-1">
             <span style={{ color: 'var(--text-secondary)' }}>Hard Mode</span>
             <button
               type="button"
@@ -230,7 +220,7 @@ export function LobbyView({ room }: { readonly room: ProjectedRoomState }) {
               onClick={() => {
                 updateSettings({ hardMode: !room.settings.hardMode });
               }}
-              className="rounded-lg border px-2 py-1.5 font-semibold transition disabled:opacity-60"
+              className="rounded-lg border px-2 py-2 font-semibold transition disabled:opacity-55"
               style={{
                 borderColor: room.settings.hardMode
                   ? 'var(--accent-border)'
@@ -241,7 +231,7 @@ export function LobbyView({ room }: { readonly room: ProjectedRoomState }) {
             >
               {room.settings.hardMode ? 'On' : 'Off'}
             </button>
-          </label>
+          </div>
         </div>
 
         <div className="mt-4">
