@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
-import Fastify, { type FastifyInstance } from 'fastify';
+import { gzipSync } from 'node:zlib';
+import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import pino, { type Logger } from 'pino';
 import { MAX_PLAYERS } from '@ichnos/engine';
 import type { RoomSummaryResponse } from '@ichnos/protocol';
@@ -21,6 +22,35 @@ const MIME_TYPES: Readonly<Record<string, string>> = {
   '.ico': 'image/x-icon',
   '.woff2': 'font/woff2',
 };
+
+const COMPRESSIBLE_EXTS = new Set(['.html', '.js', '.css', '.json', '.svg']);
+const GZIP_MIN_BYTES = 1024;
+const STATIC_CACHE_MAX_ENTRIES = 32;
+
+function acceptsGzip(req: FastifyRequest): boolean {
+  const header = req.headers['accept-encoding'];
+  return typeof header === 'string' && header.includes('gzip');
+}
+
+function sendBody(
+  req: FastifyRequest,
+  reply: FastifyReply,
+  contentType: string,
+  raw: Buffer,
+  gzipped: Buffer | undefined,
+  cacheControl: string,
+): Buffer {
+  reply.header('content-type', contentType);
+  reply.header('cache-control', cacheControl);
+  if (gzipped !== undefined) {
+    reply.header('vary', 'Accept-Encoding');
+    if (acceptsGzip(req)) {
+      reply.header('content-encoding', 'gzip');
+      return gzipped;
+    }
+  }
+  return raw;
+}
 
 export interface IchnosServer {
   readonly app: FastifyInstance;
@@ -84,6 +114,12 @@ export function createIchnosServer(overrides: Partial<ServerConfig> = {}): Ichno
 
   app.get('/healthz', () => ({ status: 'ok' }));
 
+  app.get('/robots.txt', (_req, reply) => {
+    reply.header('content-type', 'text/plain; charset=utf-8');
+    reply.header('cache-control', 'public, max-age=86400');
+    return 'User-agent: *\nDisallow: /\n';
+  });
+
   app.get('/metrics', async (req, reply) => {
     if (config.metricsToken !== undefined) {
       const auth = req.headers.authorization;
@@ -122,6 +158,7 @@ export function createIchnosServer(overrides: Partial<ServerConfig> = {}): Ichno
 
   app.get<{ Params: { code: string } }>('/og/:code.svg', (req, reply) => {
     reply.header('content-type', 'image/svg+xml; charset=utf-8');
+    reply.header('cache-control', 'public, max-age=3600');
     return renderOgSvg(req.params.code);
   });
 
@@ -193,6 +230,13 @@ export function createIchnosServer(overrides: Partial<ServerConfig> = {}): Ichno
   if (staticDir !== undefined && existsSync(staticDir)) {
     const indexHtmlPath = join(staticDir, 'index.html');
     const indexHtml = existsSync(indexHtmlPath) ? readFileSync(indexHtmlPath, 'utf8') : undefined;
+    const indexBuf = indexHtml !== undefined ? Buffer.from(indexHtml, 'utf8') : undefined;
+    const indexGzip =
+      indexBuf !== undefined && indexBuf.length >= GZIP_MIN_BYTES ? gzipSync(indexBuf) : undefined;
+    const assetCache = new Map<
+      string,
+      { readonly raw: Buffer; readonly gzipped: Buffer | undefined; readonly mime: string }
+    >();
 
     app.get<{ Params: { code: string } }>('/r/:code', (req, reply) => {
       if (indexHtml === undefined) return reply.code(404).send('Not built');
@@ -202,9 +246,12 @@ export function createIchnosServer(overrides: Partial<ServerConfig> = {}): Ichno
         `<meta property="og:description" content="Follow the traces. Find the word. Join room ${code}." />`,
         `<meta property="og:image" content="/og/${code}.svg" />`,
       ].join('\n    ');
-      const injected = indexHtml.replace('</head>', `    ${metaTags}\n  </head>`);
-      reply.header('content-type', 'text/html; charset=utf-8');
-      return injected;
+      const injected = Buffer.from(
+        indexHtml.replace('</head>', `    ${metaTags}\n  </head>`),
+        'utf8',
+      );
+      const gz = injected.length >= GZIP_MIN_BYTES ? gzipSync(injected) : undefined;
+      return sendBody(req, reply, 'text/html; charset=utf-8', injected, gz, 'no-cache');
     });
 
     app.setNotFoundHandler((req, reply) => {
@@ -214,14 +261,28 @@ export function createIchnosServer(overrides: Partial<ServerConfig> = {}): Ichno
       }
       const safeRel = normalize(urlPath).replace(/^(\.\.(\/|\\|$))+/, '');
       const candidate = join(staticDir, safeRel);
-      if (existsSync(candidate) && extname(candidate).length > 0) {
-        const mime = MIME_TYPES[extname(candidate)] ?? 'application/octet-stream';
-        reply.header('content-type', mime);
-        return readFileSync(candidate);
+      const ext = extname(candidate);
+      if (ext.length > 0 && existsSync(candidate)) {
+        let cached = assetCache.get(candidate);
+        if (cached === undefined) {
+          const raw = readFileSync(candidate);
+          const mime = MIME_TYPES[ext] ?? 'application/octet-stream';
+          const gzipped =
+            COMPRESSIBLE_EXTS.has(ext) && raw.length >= GZIP_MIN_BYTES ? gzipSync(raw) : undefined;
+          cached = { raw, gzipped, mime };
+          if (assetCache.size >= STATIC_CACHE_MAX_ENTRIES) {
+            const oldestKey = assetCache.keys().next().value;
+            if (oldestKey !== undefined) assetCache.delete(oldestKey);
+          }
+          assetCache.set(candidate, cached);
+        }
+        const cacheControl = safeRel.startsWith('/assets/')
+          ? 'public, max-age=31536000, immutable'
+          : 'public, max-age=3600';
+        return sendBody(req, reply, cached.mime, cached.raw, cached.gzipped, cacheControl);
       }
-      if (indexHtml !== undefined) {
-        reply.header('content-type', 'text/html; charset=utf-8');
-        return indexHtml;
+      if (indexBuf !== undefined) {
+        return sendBody(req, reply, 'text/html; charset=utf-8', indexBuf, indexGzip, 'no-cache');
       }
       return reply.code(404).send('Not found');
     });

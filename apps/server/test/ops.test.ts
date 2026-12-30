@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -55,8 +55,25 @@ describe('Phase 9 ops endpoints (/metrics, /og, /r/:code meta, /replay)', () => 
 
     const html = await srv.app.inject({ method: 'GET', url: '/r/12345' });
     expect(html.statusCode).toBe(200);
+    expect(html.headers['cache-control']).toBe('no-cache');
     expect(html.body).toContain('og:title');
     expect(html.body).toContain('/og/12345.svg');
+
+    const robots = await srv.app.inject({ method: 'GET', url: '/robots.txt' });
+    expect(robots.statusCode).toBe(200);
+    expect(robots.body).toContain('Disallow: /');
+
+    mkdirSync(join(dir, 'assets'), { recursive: true });
+    writeFileSync(join(dir, 'assets', 'app-hash.js'), 'console.log("ichnos");'.repeat(120));
+    const asset = await srv.app.inject({
+      method: 'GET',
+      url: '/assets/app-hash.js',
+      headers: { 'accept-encoding': 'gzip, br' },
+    });
+    expect(asset.statusCode).toBe(200);
+    expect(asset.headers['content-encoding']).toBe('gzip');
+    expect(asset.headers['cache-control']).toBe('public, max-age=31536000, immutable');
+    expect(asset.headers['vary']).toBe('Accept-Encoding');
   });
 
   it('serves /api/rooms/:code/replay only after SERIES_COMPLETE and omits internal.*', async () => {
