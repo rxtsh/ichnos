@@ -20,8 +20,6 @@ const OPPONENT_SNIPS = [
       ['C', 'C', 'C', 'C', 'C'],
     ] as const,
     solved: true,
-    offset: 'animate-float-slow',
-    rotate: '-3deg',
   },
   {
     name: 'KAI',
@@ -31,8 +29,6 @@ const OPPONENT_SNIPS = [
       ['A', 'C', 'A', 'P', 'C'],
     ] as const,
     solved: false,
-    offset: 'animate-float-drift',
-    rotate: '3deg',
   },
 ] as const;
 
@@ -67,15 +63,13 @@ export function HeroPreview() {
         ))}
       </div>
 
-      {/* Two floating mini opponent trace cards */}
+      {/* Grounded side-by-side mini opponent trace cards */}
       <div className="flex w-full items-start justify-center gap-3" aria-hidden="true">
-        {OPPONENT_SNIPS.map((opp, idx) => (
+        {OPPONENT_SNIPS.map((opp) => (
           <div
             key={opp.name}
-            className={`surface-card w-36 rounded-xl p-2.5 ${opp.offset}`}
+            className="surface-card w-36 rounded-xl p-2.5"
             style={{
-              transform: `rotate(${opp.rotate})`,
-              animationDelay: `${idx * -3}s`,
               borderColor: opp.solved ? 'var(--accent-border)' : 'var(--border-subtle)',
             }}
           >
