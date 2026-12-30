@@ -123,6 +123,10 @@ export class EventLog {
       .run();
   }
 
+  touchRoomUpdatedAt(roomId: string, updatedAt: number): void {
+    this.handle.db.update(roomsTable).set({ updatedAt }).where(eq(roomsTable.roomId, roomId)).run();
+  }
+
   recordMatchHistory(entry: {
     readonly roomId: string;
     readonly code: string;

@@ -321,15 +321,19 @@ export const useGameStore = create<GameStore>((set, get) => {
       latestChat.system !== true &&
       latestChat.playerId !== next.room?.you.playerId;
 
+    const isFatalResumeError =
+      frame.type === 'error' &&
+      prev.autoResuming &&
+      ((frame.payload as { code?: string }).code === 'room_not_found' ||
+        (frame.payload as { code?: string }).code === 'invalid_payload');
+
     set({
       ...next,
       lastSeq: nextLastSeq,
       ...(frame.type === 'snapshot' || frame.type === 'room.created'
         ? { connState: 'connected', reconnectAttempts: 0, autoResuming: false }
         : {}),
-      ...(frame.type === 'error' && prev.autoResuming
-        ? { autoResuming: false, desiredRoomCode: null, toast: null }
-        : {}),
+      ...(isFatalResumeError ? { autoResuming: false, desiredRoomCode: null, toast: null } : {}),
       ...(isForeignChat && !prev.chatOpen
         ? {
             unreadChat: prev.unreadChat + 1,
@@ -338,7 +342,7 @@ export const useGameStore = create<GameStore>((set, get) => {
         : {}),
     });
 
-    if (frame.type === 'error' && prev.autoResuming && prev.desiredRoomCode !== null) {
+    if (isFatalResumeError && prev.desiredRoomCode !== null) {
       clearSession(prev.desiredRoomCode);
     }
 

@@ -79,6 +79,7 @@ export class RoomActor {
   private queue: Promise<void> = Promise.resolve();
   private emptySince: number | undefined;
   lastActivityAt: number;
+  private lastPersistedActivityAt = 0;
   private readonly onEmpty: (roomId: string) => void;
   private lastEventLogSeq = 0;
 
@@ -117,6 +118,11 @@ export class RoomActor {
 
   touchActivity(now: number = Date.now(), broadcast = true): void {
     this.lastActivityAt = now;
+    // Persist activity timestamps (throttled) so server restarts never roll back lastActivityAt.
+    if (now - this.lastPersistedActivityAt >= 15_000) {
+      this.lastPersistedActivityAt = now;
+      this.opts.eventLog.touchRoomUpdatedAt(this.roomId, now);
+    }
     if (!broadcast) return;
     const frame: ServerEnvelope = {
       v: 1,

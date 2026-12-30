@@ -123,6 +123,15 @@ export class RoomManager {
       actor.state = { ...actor.state, seq: maxSeq };
       // Restore actual last activity (not createdAt) so restarts never prematurely close live rooms.
       actor.lastActivityAt = Math.max(actor.lastActivityAt, latestAt);
+      // Give recently active rooms a brief grace window after server restart so reconnecting
+      // players aren't kicked on the first sweep tick.
+      const bootNow = Date.now();
+      if (bootNow - actor.lastActivityAt < ROOM_INACTIVITY_TTL_MS) {
+        actor.lastActivityAt = Math.max(
+          actor.lastActivityAt,
+          bootNow - ROOM_INACTIVITY_TTL_MS + 60_000,
+        );
+      }
       this.byId.set(rec.roomId, actor);
       this.byCode.set(rec.code, actor);
       restored++;
@@ -149,7 +158,14 @@ export class RoomManager {
         this.byCode.delete(actor.code);
         this.eventLog.markRoomFinished(roomId, now);
         this.logger.info(
-          { roomId, code: actor.code, inactiveMs, emptyMs },
+          {
+            roomId,
+            code: actor.code,
+            phase: actor.state.phase,
+            connectedSockets: actor.connectedSocketCount,
+            inactiveMs,
+            emptyMs,
+          },
           'destroyed room after 5m inactivity TTL',
         );
       }
