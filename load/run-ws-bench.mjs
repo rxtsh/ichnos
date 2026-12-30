@@ -64,7 +64,6 @@ const srv = createIchnosServer({
   logLevel: 'silent',
   port: 0,
   maxRooms: 500,
-  joinRateLimitMax: 10_000,
 });
 await srv.app.listen({ port: 0, host: '127.0.0.1' });
 const { port } = srv.app.server.address();

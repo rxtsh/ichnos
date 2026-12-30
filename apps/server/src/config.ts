@@ -8,7 +8,6 @@ export interface ServerConfig {
   readonly logLevel: string;
   readonly staticDir: string | undefined;
   readonly secureCookie: boolean;
-  readonly joinRateLimitMax: number;
 }
 
 export function loadConfig(
@@ -25,6 +24,5 @@ export function loadConfig(
     logLevel: env['LOG_LEVEL'] ?? 'info',
     staticDir: env['STATIC_DIR'],
     secureCookie: env['NODE_ENV'] === 'production' && env['DISABLE_SECURE_COOKIE'] !== '1',
-    joinRateLimitMax: Number(env['JOIN_RATE_LIMIT_MAX'] ?? 10),
   };
 }

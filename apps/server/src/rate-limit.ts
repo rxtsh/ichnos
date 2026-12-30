@@ -7,7 +7,6 @@ export const RATE_LIMITS = {
   guess: { max: 1, windowMs: 1_000 },
   chat: { max: 5, windowMs: 10_000 },
   reaction: { max: 10, windowMs: 1_000 },
-  join: { max: 10, windowMs: 60_000 },
 } as const satisfies Record<string, BucketConfig>;
 
 export class SlidingWindowLimiter {

@@ -21,13 +21,11 @@ import {
 import type { ServerConfig } from './config.js';
 import type { ServerMetrics } from './metrics.js';
 import { projectStateFor } from './projection.js';
-import { RATE_LIMITS, SlidingWindowLimiter } from './rate-limit.js';
 import type { RoomActor } from './room-actor.js';
 import type { RoomManager } from './room-manager.js';
 
 interface SocketSession {
   readonly playerId: string;
-  readonly ip: string;
   room: RoomActor | undefined;
 }
 
@@ -38,7 +36,6 @@ export class WsGateway {
   private readonly wss: WebSocketServer;
   private readonly sessions = new Map<WebSocket, SocketSession>();
   private readonly missedPongs = new WeakMap<WebSocket, number>();
-  private readonly ipLimiter = new SlidingWindowLimiter();
   private readonly heartbeatTimer: NodeJS.Timeout;
 
   constructor(
@@ -68,9 +65,8 @@ export class WsGateway {
     }, HEARTBEAT_INTERVAL_MS);
     this.heartbeatTimer.unref();
 
-    this.wss.on('connection', (ws: WebSocket, req: IncomingMessage, playerId: string) => {
-      const ip = req.socket.remoteAddress ?? 'unknown';
-      const session: SocketSession = { playerId, ip, room: undefined };
+    this.wss.on('connection', (ws: WebSocket, _req: IncomingMessage, playerId: string) => {
+      const session: SocketSession = { playerId, room: undefined };
       this.sessions.set(ws, session);
       this.missedPongs.set(ws, 0);
       this.metrics.socketsConnected.set(this.sessions.size);
@@ -217,15 +213,6 @@ export class WsGateway {
       }
 
       case 'room.join': {
-        if (
-          !this.ipLimiter.allow(`join:${session.ip}`, {
-            max: this.config.joinRateLimitMax,
-            windowMs: RATE_LIMITS.join.windowMs,
-          })
-        ) {
-          this.sendDirectError(ws, 'rate_limited', 'Join limit: 10/min per IP', true);
-          return;
-        }
         const room = this.roomManager.getByCode(cmd.payload.code);
         if (room === undefined) {
           this.sendDirectError(ws, 'room_not_found', 'Room not found');
