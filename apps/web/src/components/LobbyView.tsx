@@ -46,7 +46,7 @@ export function LobbyView({ room }: { readonly room: ProjectedRoomState }) {
   const hasReconnecting = room.players.some(
     (p) => p.role === 'player' && p.presence === 'reconnecting',
   );
-  const canStart = isHost && connectedPlayers.length >= 2 && !hasReconnecting;
+  const canStart = isHost && connectedPlayers.length >= 1 && !hasReconnecting;
   const inviteUrl = `${window.location.origin}/r/${room.code}`;
 
   const copyLink = async () => {
@@ -266,8 +266,8 @@ export function LobbyView({ room }: { readonly room: ProjectedRoomState }) {
             className="accent-btn w-full rounded-xl px-4 py-2.5 text-sm font-semibold focus-visible:outline-2 disabled:opacity-40"
           >
             {isHost
-              ? connectedPlayers.length < 2
-                ? 'Waiting for at least 2 players...'
+              ? connectedPlayers.length < 1
+                ? 'Waiting for at least 1 player...'
                 : hasReconnecting
                   ? 'Waiting for all players in lobby...'
                   : 'Start Game'

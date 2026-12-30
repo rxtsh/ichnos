@@ -62,7 +62,7 @@ export function HomePage() {
             style={{ backgroundColor: 'var(--accent)' }}
             aria-hidden="true"
           />
-          Live Word Race · 2–8 Players
+          Live Word Race · 1–8 Players
         </div>
 
         <h1

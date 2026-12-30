@@ -81,14 +81,13 @@ describe('engine lifecycle & edge cases', () => {
     });
     expect(start.phase).toBe('LOBBY');
 
-    // Cannot start with fewer than 2 connected non-spectators
-    const tooFew = reduce(
+    // Single player in lobby can start a solo game
+    const solo = reduce(
       start,
       { type: 'series.start', playerId: 'p1', seed: 's', dictVersion: 'd', commitment: 'c0' },
       makeCtx(100),
     );
-    expect(tooFew.state.phase).toBe('LOBBY');
-    expect(tooFew.events[0]?.type).toBe('error');
+    expect(solo.state.phase).toBe('ROUND_READY');
 
     const joined = reduce(
       start,

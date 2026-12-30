@@ -227,7 +227,7 @@ export function handleSeriesStart(
       state,
       event.playerId,
       'invalid_payload',
-      'At least 2 connected players required',
+      'At least 1 connected player required',
     );
   }
   const hasReconnecting = Object.values(state.players).some(
