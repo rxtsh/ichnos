@@ -6,31 +6,29 @@ import { navigate } from '../lib/router.js';
 
 export function ReplayPage({ code }: { readonly code: string }) {
   return (
-    <main className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-5 py-8">
-      <div
-        className="flex flex-wrap items-end justify-between gap-3 border-b pb-5"
-        style={{ borderColor: 'var(--border-subtle)' }}
-      >
+    <main className="mx-auto flex w-full max-w-4xl flex-col gap-5 px-4 py-8">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
             Match timeline
           </p>
           <h1
-            className="font-display mt-0.5 text-2xl font-black tracking-[-0.03em]"
+            className="font-display text-2xl font-black tracking-[-0.03em]"
             style={{ color: 'var(--text-primary)' }}
           >
-            Room <span className="font-mono-num">#{code}</span>
+            Replay · <span className="font-mono-num">{code}</span>
           </h1>
         </div>
         <Button
           variant="secondary"
           size="sm"
+          className="rounded-lg"
           onClick={() => {
             navigate('/');
           }}
         >
           <IconArrowLeft size={14} />
-          Home
+          Back home
         </Button>
       </div>
 

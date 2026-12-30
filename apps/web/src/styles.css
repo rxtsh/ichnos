@@ -3,81 +3,95 @@
 :root,
 [data-theme='dark'] {
   color-scheme: dark;
-  --bg-base: #0e0e10;
-  --bg-panel: #161619;
-  --bg-elevated: #1b1b1f;
-  --bg-inset: #131316;
-  --bg-tile-empty: #0e0e10;
-  --bg-key: #27272c;
-  --bg-key-unused: #2c2c32;
-  --border-key-unused: #383840;
-  --bg-key-absent: #17171a;
-  --text-key-absent: #56565f;
-  --border-key-absent: #222227;
-  --tile-absent: #34343b;
-  --border-subtle: #242429;
-  --border-strong: #37373f;
-  --text-primary: #f2f2ef;
-  --text-secondary: #a1a1a8;
-  --text-muted: #6e6e77;
-  --danger: #e5484d;
-  --danger-soft: rgba(229, 72, 77, 0.12);
-  --danger-border: rgba(229, 72, 77, 0.35);
+  --bg-base: #0b0b0e;
+  --bg-panel: #131318;
+  --bg-elevated: #18181f;
+  --bg-inset: #0e0e13;
+  --bg-tile-empty: #101015;
+  --bg-key: #24242c;
+  --bg-key-unused: #2b2b35;
+  --border-key-unused: #3c3c49;
+  --key-shadow: #17171d;
+  --bg-key-absent: #141419;
+  --text-key-absent: #545460;
+  --border-key-absent: #202028;
+  --tile-absent: #35353f;
+  --border-subtle: #23232b;
+  --border-strong: #353542;
+  --text-primary: #f4f4f2;
+  --text-secondary: #a5a5b0;
+  --text-muted: #70707c;
+  --dot-color: rgba(255, 255, 255, 0.055);
+  --card-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 12px 32px -16px rgba(0, 0, 0, 0.72);
+  --panel-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 4px 16px -8px rgba(0, 0, 0, 0.5);
+  --danger: #f05252;
+  --danger-soft: rgba(240, 82, 82, 0.13);
+  --danger-border: rgba(240, 82, 82, 0.36);
 }
 
 [data-theme='light'] {
   color-scheme: light;
-  --bg-base: #f6f5f1;
+  --bg-base: #f2f1ec;
   --bg-panel: #ffffff;
   --bg-elevated: #ffffff;
-  --bg-inset: #eeede7;
-  --bg-tile-empty: #f6f5f1;
-  --bg-key: #dfddd5;
-  --bg-key-unused: #e3e1d9;
-  --border-key-unused: #d0cec4;
-  --bg-key-absent: #f0efe9;
-  --text-key-absent: #a3a199;
+  --bg-inset: #e9e7e0;
+  --bg-tile-empty: #faf9f6;
+  --bg-key: #e2e0d8;
+  --bg-key-unused: #e8e6de;
+  --border-key-unused: #d2cfc5;
+  --key-shadow: #c7c4b8;
+  --bg-key-absent: #f1efe9;
+  --text-key-absent: #a3a198;
   --border-key-absent: #e3e1d9;
-  --tile-absent: #6f6d67;
-  --border-subtle: #dfddd4;
-  --border-strong: #c4c2b6;
+  --tile-absent: #6d6b64;
+  --border-subtle: #dedcd3;
+  --border-strong: #c8c5b9;
   --text-primary: #141413;
-  --text-secondary: #4e4d48;
-  --text-muted: #7f7d76;
-  --danger: #cd2b31;
-  --danger-soft: rgba(205, 43, 49, 0.09);
-  --danger-border: rgba(205, 43, 49, 0.3);
+  --text-secondary: #4c4b46;
+  --text-muted: #7d7b74;
+  --dot-color: rgba(20, 20, 19, 0.065);
+  --card-shadow: 0 1px 2px rgba(20, 20, 19, 0.05), 0 14px 34px -18px rgba(20, 20, 19, 0.14);
+  --panel-shadow: 0 1px 2px rgba(20, 20, 19, 0.04), 0 6px 18px -10px rgba(20, 20, 19, 0.09);
+  --danger: #c81e1e;
+  --danger-soft: rgba(200, 30, 30, 0.09);
+  --danger-border: rgba(200, 30, 30, 0.28);
 }
 
 :root,
 [data-palette='trace'] {
   --accent: #0d9488;
   --accent-hover: #0f766e;
+  --accent-edge: #0a6b62;
   --accent-2: #d97706;
-  --accent-soft: color-mix(in srgb, #0d9488 12%, transparent);
-  --accent-border: color-mix(in srgb, #0d9488 42%, transparent);
-  --accent-2-soft: color-mix(in srgb, #d97706 12%, transparent);
+  --accent-soft: color-mix(in srgb, #0d9488 13%, transparent);
+  --accent-border: color-mix(in srgb, #0d9488 45%, transparent);
+  --accent-2-soft: color-mix(in srgb, #d97706 13%, transparent);
   --accent-2-border: color-mix(in srgb, #d97706 42%, transparent);
+  --bg-tint: color-mix(in srgb, #0d9488 5%, transparent);
 }
 
 [data-palette='cobalt'] {
   --accent: #2563eb;
   --accent-hover: #1d4ed8;
+  --accent-edge: #1e40af;
   --accent-2: #ea580c;
-  --accent-soft: color-mix(in srgb, #2563eb 12%, transparent);
-  --accent-border: color-mix(in srgb, #2563eb 42%, transparent);
-  --accent-2-soft: color-mix(in srgb, #ea580c 12%, transparent);
+  --accent-soft: color-mix(in srgb, #2563eb 13%, transparent);
+  --accent-border: color-mix(in srgb, #2563eb 45%, transparent);
+  --accent-2-soft: color-mix(in srgb, #ea580c 13%, transparent);
   --accent-2-border: color-mix(in srgb, #ea580c 42%, transparent);
+  --bg-tint: color-mix(in srgb, #2563eb 5%, transparent);
 }
 
 [data-palette='synth'] {
   --accent: #7c3aed;
   --accent-hover: #6d28d9;
+  --accent-edge: #5b21b6;
   --accent-2: #e11d48;
-  --accent-soft: color-mix(in srgb, #7c3aed 12%, transparent);
-  --accent-border: color-mix(in srgb, #7c3aed 42%, transparent);
-  --accent-2-soft: color-mix(in srgb, #e11d48 12%, transparent);
+  --accent-soft: color-mix(in srgb, #7c3aed 13%, transparent);
+  --accent-border: color-mix(in srgb, #7c3aed 45%, transparent);
+  --accent-2-soft: color-mix(in srgb, #e11d48 13%, transparent);
   --accent-2-border: color-mix(in srgb, #e11d48 42%, transparent);
+  --bg-tint: color-mix(in srgb, #7c3aed 5.5%, transparent);
 }
 
 [data-theme='dark'][data-palette='trace'] {
@@ -96,6 +110,12 @@
 
 body {
   background-color: var(--bg-base);
+  background-image:
+    radial-gradient(ellipse 90% 45% at 50% -10%, var(--bg-tint), transparent 70%),
+    radial-gradient(var(--dot-color) 1px, transparent 1px);
+  background-size:
+    100% 100%,
+    22px 22px;
   color: var(--text-primary);
   font-family:
     'Instrument Sans',
@@ -120,7 +140,6 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Kept as alias for any existing class reference while unifying wordmark to Archivo. */
 .font-mono-wordmark {
   font-family: 'Archivo', 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
   letter-spacing: -0.03em;
@@ -132,13 +151,17 @@ body {
   letter-spacing: -0.01em;
 }
 
+/* Tactile structured card (elevated, solid, subtle top highlight bevel — zero glass blur). */
+.ui-card {
+  background-color: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--card-shadow);
+}
+
 .ui-panel {
   background-color: var(--bg-panel);
   border: 1px solid var(--border-subtle);
-}
-
-.ui-divider {
-  border-color: var(--border-subtle);
+  box-shadow: var(--panel-shadow);
 }
 
 .ui-focus:focus-visible {
@@ -149,9 +172,11 @@ body {
 .accent-btn {
   background-color: var(--accent);
   color: #ffffff;
-  border: 1px solid transparent;
+  border: 1px solid color-mix(in srgb, var(--accent-edge) 50%, transparent);
+  box-shadow: 0 2px 0 var(--accent-edge);
   transition:
     background-color 140ms ease,
+    box-shadow 100ms ease,
     transform 100ms ease,
     opacity 140ms ease;
 }
@@ -162,6 +187,7 @@ body {
 
 .accent-btn:active:not(:disabled) {
   transform: translateY(1px);
+  box-shadow: 0 1px 0 var(--accent-edge);
 }
 
 @keyframes tilePop {
@@ -169,7 +195,7 @@ body {
     transform: scale(1);
   }
   45% {
-    transform: scale(1.08);
+    transform: scale(1.09);
   }
   100% {
     transform: scale(1);

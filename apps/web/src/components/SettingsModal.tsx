@@ -36,7 +36,7 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
       aria-label="Appearance settings"
     >
       <div
-        className="w-full max-w-sm rounded-lg border"
+        className="ui-card w-full max-w-sm rounded-2xl"
         style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-strong)' }}
         onClick={(e) => {
           e.stopPropagation();

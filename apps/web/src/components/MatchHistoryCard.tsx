@@ -36,31 +36,37 @@ export function MatchHistoryCard({ code, refreshKey = 0 }: MatchHistoryCardProps
   if (matches.length === 0) return null;
 
   return (
-    <section className="border-t pt-5" style={{ borderColor: 'var(--border-subtle)' }}>
+    <div className="ui-card rounded-2xl p-5">
       <button
         type="button"
         onClick={() => {
           setOpen((prev) => !prev);
         }}
         aria-expanded={open}
-        className="ui-focus flex w-full items-center justify-between py-1 text-left"
+        className="ui-focus flex w-full items-center justify-between text-left"
       >
         <div className="flex items-center gap-2">
           <span style={{ color: 'var(--text-muted)' }}>
-            <IconHistory size={15} />
+            <IconHistory size={16} />
           </span>
           <h2 className="font-display text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
             Match History
           </h2>
-          <span className="font-mono-num text-xs" style={{ color: 'var(--text-muted)' }}>
-            ({matches.length})
+          <span
+            className="font-mono-num rounded-full px-2 py-0.5 text-[10px] font-bold"
+            style={{
+              backgroundColor: 'var(--accent-soft)',
+              color: 'var(--accent)',
+            }}
+          >
+            {matches.length}
           </span>
         </div>
         <span
           className="inline-flex items-center gap-1 text-xs font-medium"
           style={{ color: 'var(--text-muted)' }}
         >
-          {open ? 'Hide' : 'Show'}
+          {open ? 'Hide' : 'View'}
           <IconChevronDown
             size={14}
             className={`transition-transform ${open ? 'rotate-180' : ''}`}
@@ -69,57 +75,72 @@ export function MatchHistoryCard({ code, refreshKey = 0 }: MatchHistoryCardProps
       </button>
 
       {open && (
-        <div
-          className="mt-3 divide-y border-t border-b"
-          style={{ borderColor: 'var(--border-subtle)' }}
-        >
+        <div className="mt-4 space-y-3">
           {matches.map((match, idx) => {
             const isExpanded = expandedMatchId === match.id;
             return (
-              <div key={match.id} className="py-3">
+              <div
+                key={match.id}
+                className="overflow-hidden rounded-xl border transition"
+                style={{
+                  borderColor: isExpanded ? 'var(--accent-border)' : 'var(--border-subtle)',
+                  backgroundColor: 'var(--bg-inset)',
+                }}
+              >
                 <button
                   type="button"
                   onClick={() => {
                     setExpandedMatchId(isExpanded ? null : match.id);
                   }}
                   aria-expanded={isExpanded}
-                  className="ui-focus w-full rounded-md py-1 text-left transition hover:opacity-90"
+                  className="ui-focus w-full p-4 text-left transition hover:opacity-95"
                 >
-                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span
-                        className="font-display font-bold"
-                        style={{ color: 'var(--text-primary)' }}
-                      >
-                        Match #{matches.length - idx}
-                      </span>
+                  <div
+                    className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-b pb-2 text-xs"
+                    style={{ borderColor: 'var(--border-subtle)' }}
+                  >
+                    <span
+                      className="font-display font-bold"
+                      style={{ color: 'var(--text-primary)' }}
+                    >
+                      Match #{matches.length - idx} · {match.roundCount} round
+                      {match.roundCount === 1 ? '' : 's'}
+                    </span>
+                    <div className="flex items-center gap-2">
                       <span
                         className="font-mono-num text-[11px]"
                         style={{ color: 'var(--text-muted)' }}
                       >
-                        {match.roundCount} {match.roundCount === 1 ? 'round' : 'rounds'} ·{' '}
                         {formatClockTime(match.completedAt)}
                       </span>
+                      <span
+                        className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-semibold"
+                        style={{
+                          backgroundColor: isExpanded ? 'var(--accent-soft)' : 'var(--bg-panel)',
+                          color: isExpanded ? 'var(--accent)' : 'var(--text-secondary)',
+                        }}
+                      >
+                        {isExpanded ? 'Hide timeline' : 'Timeline'}
+                        <IconChevronDown
+                          size={12}
+                          className={`transition-transform ${isExpanded ? 'rotate-180' : ''}`}
+                        />
+                      </span>
                     </div>
-                    <span
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold"
-                      style={{ color: isExpanded ? 'var(--accent)' : 'var(--text-secondary)' }}
-                    >
-                      {isExpanded ? 'Hide timeline' : 'View timeline'}
-                      <IconChevronDown
-                        size={13}
-                        className={`transition-transform ${isExpanded ? 'rotate-180' : ''}`}
-                      />
-                    </span>
                   </div>
 
-                  <div className="mb-2 flex flex-wrap gap-x-4 gap-y-1 font-mono-num text-[11px]">
+                  <div className="mb-2.5 flex flex-wrap gap-1.5">
                     {match.words.map((word, wIdx) => (
-                      <span key={`${match.id}-${wIdx}`} style={{ color: 'var(--text-muted)' }}>
-                        R{wIdx + 1}:{' '}
-                        <strong className="font-display" style={{ color: 'var(--text-primary)' }}>
-                          {word}
-                        </strong>
+                      <span
+                        key={`${match.id}-${wIdx}`}
+                        className="font-mono-num rounded-md border px-2 py-0.5 text-[10px]"
+                        style={{
+                          borderColor: 'var(--border-subtle)',
+                          backgroundColor: 'var(--bg-panel)',
+                          color: 'var(--accent)',
+                        }}
+                      >
+                        R{wIdx + 1}: <strong className="font-display">{word}</strong>
                       </span>
                     ))}
                   </div>
@@ -143,9 +164,7 @@ export function MatchHistoryCard({ code, refreshKey = 0 }: MatchHistoryCardProps
                               <span className="inline-flex items-center gap-1.5">
                                 <span
                                   className="font-mono-num font-bold"
-                                  style={{
-                                    color: s.rank === 1 ? 'var(--accent)' : 'var(--text-muted)',
-                                  }}
+                                  style={{ color: 'var(--accent)' }}
                                 >
                                   #{s.rank}
                                 </span>
@@ -184,7 +203,7 @@ export function MatchHistoryCard({ code, refreshKey = 0 }: MatchHistoryCardProps
                             </td>
                             <td
                               className="font-mono-num py-1 pl-2 text-right font-bold"
-                              style={{ color: 'var(--text-primary)' }}
+                              style={{ color: 'var(--accent)' }}
                             >
                               {s.totalPoints.toFixed(2)}
                             </td>
@@ -197,8 +216,11 @@ export function MatchHistoryCard({ code, refreshKey = 0 }: MatchHistoryCardProps
 
                 {isExpanded && (
                   <div
-                    className="mt-3 border-t pt-3 pl-3"
-                    style={{ borderColor: 'var(--border-subtle)' }}
+                    className="border-t p-3.5"
+                    style={{
+                      borderColor: 'var(--border-subtle)',
+                      backgroundColor: 'var(--bg-panel)',
+                    }}
                   >
                     <RoundTimeline code={code} matchId={match.id} compact />
                   </div>
@@ -208,6 +230,6 @@ export function MatchHistoryCard({ code, refreshKey = 0 }: MatchHistoryCardProps
           })}
         </div>
       )}
-    </section>
+    </div>
   );
 }

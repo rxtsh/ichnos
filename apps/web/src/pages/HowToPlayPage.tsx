@@ -10,27 +10,25 @@ export function HowToPlayPage() {
 
   return (
     <main
-      className="mx-auto flex max-w-2xl flex-col gap-8 px-5 py-10 text-sm leading-relaxed"
+      className="mx-auto flex max-w-2xl flex-col gap-4 px-4 py-8 text-sm"
       style={{ color: 'var(--text-secondary)' }}
     >
-      <div
-        className="flex items-end justify-between border-b pb-5"
-        style={{ borderColor: 'var(--border-subtle)' }}
-      >
+      <div className="flex items-center justify-between pb-1">
         <div>
           <h1
             className="font-display text-3xl font-black tracking-[-0.03em]"
             style={{ color: 'var(--text-primary)' }}
           >
-            Rules
+            How to play Ichnos
           </h1>
           <p className="mt-1 text-xs" style={{ color: 'var(--text-muted)' }}>
-            Ichnos (Greek <em>ἴχνος</em>, &ldquo;trace&rdquo;) — real-time multiplayer word race
+            Greek <em>ἴχνος</em> (&ldquo;trace&rdquo;) — real-time multiplayer word race
           </p>
         </div>
         <Button
           variant="secondary"
           size="sm"
+          className="rounded-lg"
           onClick={() => {
             navigate('/');
           }}
@@ -40,14 +38,17 @@ export function HowToPlayPage() {
         </Button>
       </div>
 
-      <section className="space-y-3">
-        <h2 className="font-display text-base font-bold" style={{ color: 'var(--text-primary)' }}>
+      <section className="ui-card rounded-2xl p-5">
+        <h2
+          className="font-display mb-3 text-sm font-bold"
+          style={{ color: 'var(--text-primary)' }}
+        >
           Color Traces
         </h2>
         <ul className="space-y-2.5 text-xs">
           <li className="flex items-center gap-3">
             <span
-              className="tile-letter inline-flex h-7 w-7 items-center justify-center rounded-[3px] text-xs text-white"
+              className="tile-letter inline-flex h-7 w-7 items-center justify-center rounded-md text-xs text-white"
               style={{ backgroundColor: palette.C.hex }}
             >
               C
@@ -56,7 +57,7 @@ export function HowToPlayPage() {
           </li>
           <li className="flex items-center gap-3">
             <span
-              className="tile-letter inline-flex h-7 w-7 items-center justify-center rounded-[3px] text-xs text-white"
+              className="tile-letter inline-flex h-7 w-7 items-center justify-center rounded-md text-xs text-white"
               style={{ backgroundColor: palette.P.hex }}
             >
               P
@@ -65,7 +66,7 @@ export function HowToPlayPage() {
           </li>
           <li className="flex items-center gap-3">
             <span
-              className="tile-letter inline-flex h-7 w-7 items-center justify-center rounded-[3px] text-xs text-white"
+              className="tile-letter inline-flex h-7 w-7 items-center justify-center rounded-md text-xs text-white"
               style={{ backgroundColor: palette.A.hex }}
             >
               A
@@ -73,15 +74,18 @@ export function HowToPlayPage() {
             <span>Letter is not in the word.</span>
           </li>
         </ul>
-        <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-          Opponents and spectators see your colors instantly after each accepted guess — never your
-          letters until the round settles. Match timelines also show color stamps and guess timing
-          only, never other players&apos; guessed words.
+        <p className="mt-3 text-xs" style={{ color: 'var(--text-muted)' }}>
+          Opponents and spectators see your <strong>colors instantly</strong> after each accepted
+          guess — never your letters until the round settles. Match timelines also show color stamps
+          and guess timing only, never other players&apos; guessed words.
         </p>
       </section>
 
-      <section className="space-y-2 border-t pt-6" style={{ borderColor: 'var(--border-subtle)' }}>
-        <h2 className="font-display text-base font-bold" style={{ color: 'var(--text-primary)' }}>
+      <section className="ui-card rounded-2xl p-5">
+        <h2
+          className="font-display mb-2.5 text-sm font-bold"
+          style={{ color: 'var(--text-primary)' }}
+        >
           Rooms & Roles
         </h2>
         <ul className="list-disc space-y-1.5 pl-4 text-xs">
@@ -90,9 +94,9 @@ export function HowToPlayPage() {
             <strong>5-digit numeric room codes</strong>.
           </li>
           <li>
-            Join as a <strong>player</strong> or click <strong>Watch / Spectate</strong> to view
-            live. Mid-series joiners enter as spectators and are excluded from scoring and round-end
-            conditions.
+            Join as a <strong>player</strong> or click <strong>Spectate</strong> to watch live.
+            Mid-series joiners automatically enter as spectators and are excluded from scoring and
+            round-end conditions.
           </li>
           <li>
             Every room closes automatically after <strong>5 minutes of inactivity</strong> (live
@@ -106,8 +110,11 @@ export function HowToPlayPage() {
         </ul>
       </section>
 
-      <section className="space-y-2 border-t pt-6" style={{ borderColor: 'var(--border-subtle)' }}>
-        <h2 className="font-display text-base font-bold" style={{ color: 'var(--text-primary)' }}>
+      <section className="ui-card rounded-2xl p-5">
+        <h2
+          className="font-display mb-2.5 text-sm font-bold"
+          style={{ color: 'var(--text-primary)' }}
+        >
           Match Flow & Host Controls
         </h2>
         <ul className="list-disc space-y-1.5 pl-4 text-xs">
@@ -121,7 +128,7 @@ export function HowToPlayPage() {
           </li>
           <li>
             Each game starts with a quick <strong>3-second countdown</strong>. After a round ends,
-            only the host advances to the next round or final standings.
+            only the host advances to the next round or podium.
           </li>
           <li>
             A round ends when all players finish, when <strong>sudden death</strong> expires
@@ -139,16 +146,19 @@ export function HowToPlayPage() {
         </ul>
       </section>
 
-      <section className="space-y-3 border-t pt-6" style={{ borderColor: 'var(--border-subtle)' }}>
-        <h2 className="font-display text-base font-bold" style={{ color: 'var(--text-primary)' }}>
-          Scoring
+      <section className="ui-card rounded-2xl p-5">
+        <h2
+          className="font-display mb-2.5 text-sm font-bold"
+          style={{ color: 'var(--text-primary)' }}
+        >
+          Scoring (v2)
         </h2>
-        <p className="text-xs">
+        <p className="mb-2.5 text-xs">
           Every solve scores <strong>0–100</strong>: half from guesses used and half from speed
           against a frozen per-round par time.
         </p>
         <div
-          className="font-mono-num rounded-md border px-3.5 py-2.5 text-[11px]"
+          className="font-mono-num mb-3 rounded-xl border px-3.5 py-2.5 text-[11px]"
           style={{
             borderColor: 'var(--border-subtle)',
             backgroundColor: 'var(--bg-inset)',
@@ -179,8 +189,11 @@ export function HowToPlayPage() {
         </ul>
       </section>
 
-      <section className="space-y-2 border-t pt-6" style={{ borderColor: 'var(--border-subtle)' }}>
-        <h2 className="font-display text-base font-bold" style={{ color: 'var(--text-primary)' }}>
+      <section className="ui-card rounded-2xl p-5">
+        <h2
+          className="font-display mb-2 text-sm font-bold"
+          style={{ color: 'var(--text-primary)' }}
+        >
           Fairness
         </h2>
         <p className="text-xs">

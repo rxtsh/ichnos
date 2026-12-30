@@ -59,15 +59,11 @@ export function SeriesCompleteView({ room }: SeriesCompleteViewProps) {
   });
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-8 py-4">
-      {/* Header */}
-      <div
-        className="flex flex-wrap items-end justify-between gap-4 border-b pb-5"
-        style={{ borderColor: 'var(--border-subtle)' }}
-      >
-        <div>
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-5 py-2">
+      <div className="ui-card flex flex-col gap-5 rounded-2xl p-6">
+        <div className="text-center">
           <p className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
-            Series complete · Room #{room.code}
+            Series complete · Room {room.code}
           </p>
           <h1
             className="font-display mt-1 text-3xl font-black tracking-[-0.03em]"
@@ -77,143 +73,171 @@ export function SeriesCompleteView({ room }: SeriesCompleteViewProps) {
           </h1>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[540px] border-separate border-spacing-y-2 text-left text-xs">
+            <thead>
+              <tr className="text-[11px] font-semibold" style={{ color: 'var(--text-muted)' }}>
+                <th className="px-3 pb-1">Player</th>
+                <th className="px-2 pb-1 text-center">Solved</th>
+                <th className="px-2 pb-1 text-right">Avg Time</th>
+                <th className="px-2 pb-1 text-right">Total Time</th>
+                <th className="px-2 pb-1 text-right">Avg Guesses</th>
+                <th className="px-3 pb-1 text-right">Score</th>
+              </tr>
+            </thead>
+            <tbody>
+              {detailed.map((s) => (
+                <tr
+                  key={s.playerId}
+                  style={{
+                    backgroundColor: s.rank === 1 ? 'var(--accent-soft)' : 'var(--bg-inset)',
+                  }}
+                >
+                  <td
+                    className="rounded-l-xl border-y border-l px-3 py-3"
+                    style={{
+                      borderColor: s.rank === 1 ? 'var(--accent-border)' : 'var(--border-subtle)',
+                    }}
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <span
+                        className="font-mono-num w-6 text-sm font-bold"
+                        style={{ color: s.rank === 1 ? 'var(--accent)' : 'var(--text-muted)' }}
+                      >
+                        #{s.rank}
+                      </span>
+                      <span aria-hidden="true" className="text-lg leading-none">
+                        {avatarById.get(s.playerId) ?? '🐺'}
+                      </span>
+                      <span
+                        className="text-sm font-semibold"
+                        style={{ color: 'var(--text-primary)' }}
+                      >
+                        {nameById.get(s.playerId) ?? s.playerId}
+                      </span>
+                    </div>
+                  </td>
+                  <td
+                    className="font-mono-num border-y px-2 py-3 text-center font-semibold"
+                    style={{
+                      borderColor: s.rank === 1 ? 'var(--accent-border)' : 'var(--border-subtle)',
+                      color: 'var(--text-primary)',
+                    }}
+                  >
+                    {s.wordsSolved}/{s.roundCount}
+                  </td>
+                  <td
+                    className="font-mono-num border-y px-2 py-3 text-right"
+                    style={{
+                      borderColor: s.rank === 1 ? 'var(--accent-border)' : 'var(--border-subtle)',
+                      color: 'var(--text-secondary)',
+                    }}
+                  >
+                    {s.avgSolveMs !== null ? formatElapsedMs(s.avgSolveMs) : '—'}
+                  </td>
+                  <td
+                    className="font-mono-num border-y px-2 py-3 text-right"
+                    style={{
+                      borderColor: s.rank === 1 ? 'var(--accent-border)' : 'var(--border-subtle)',
+                      color: 'var(--text-secondary)',
+                    }}
+                  >
+                    {formatElapsedMs(s.totalSolveMs)}
+                  </td>
+                  <td
+                    className="font-mono-num border-y px-2 py-3 text-right"
+                    style={{
+                      borderColor: s.rank === 1 ? 'var(--accent-border)' : 'var(--border-subtle)',
+                      color: 'var(--text-secondary)',
+                    }}
+                  >
+                    {s.avgGuesses.toFixed(1)}
+                  </td>
+                  <td
+                    className="font-mono-num rounded-r-xl border-y border-r px-3 py-3 text-right text-sm font-bold"
+                    style={{
+                      borderColor: s.rank === 1 ? 'var(--accent-border)' : 'var(--border-subtle)',
+                      color: 'var(--accent)',
+                    }}
+                  >
+                    {s.totalPoints.toFixed(2)} pts
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        {detailed.some((s, idx) => idx > 0 && s.rank === detailed[idx - 1]?.rank) && (
+          <p className="text-center text-[11px]" style={{ color: 'var(--text-muted)' }}>
+            Scores within ±0.05 tie and break on total elapsed (DNF = 300s), then total guesses.
+          </p>
+        )}
+
+        {series !== undefined && (
+          <div
+            className="flex flex-wrap justify-center gap-2 border-t pt-4"
+            style={{ borderColor: 'var(--border-subtle)' }}
+          >
+            {series.rounds.map((r) => (
+              <span
+                key={r.index}
+                className="font-mono-num rounded-lg border px-3 py-1 text-xs"
+                style={{
+                  borderColor: 'var(--border-subtle)',
+                  backgroundColor: 'var(--bg-inset)',
+                  color: 'var(--text-secondary)',
+                }}
+              >
+                R{r.index + 1}:{' '}
+                <strong className="font-display tracking-wide" style={{ color: 'var(--accent)' }}>
+                  {r.settled?.word ?? '—'}
+                </strong>
+                {r.scoring !== undefined ? ` · ${r.scoring.tier}` : ''}
+              </span>
+            ))}
+          </div>
+        )}
+
+        <div className="flex flex-wrap justify-center gap-2.5 pt-1">
           {isHost ? (
-            <Button variant="primary" size="md" onClick={restartSeries}>
-              New Game
+            <Button variant="primary" size="md" className="rounded-xl" onClick={restartSeries}>
+              Back to Lobby (New Game)
             </Button>
           ) : (
-            <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
+            <span
+              className="flex items-center rounded-xl border px-3.5 py-2 text-xs"
+              style={{
+                borderColor: 'var(--border-subtle)',
+                backgroundColor: 'var(--bg-inset)',
+                color: 'var(--text-muted)',
+              }}
+            >
               Waiting for host to restart...
             </span>
           )}
           <Button
             variant="secondary"
             size="md"
+            className="rounded-xl"
             onClick={() => {
               navigate(`/r/${room.code}/replay`);
             }}
           >
-            Full Replay
+            Open Replay
           </Button>
         </div>
       </div>
 
-      {/* Editorial standings table */}
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[540px] border-collapse text-left text-xs">
-          <thead>
-            <tr
-              className="border-b text-[11px] font-semibold"
-              style={{ borderColor: 'var(--border-strong)', color: 'var(--text-muted)' }}
-            >
-              <th className="py-2 pr-3">Player</th>
-              <th className="px-2 py-2 text-center">Solved</th>
-              <th className="px-2 py-2 text-right">Avg Time</th>
-              <th className="px-2 py-2 text-right">Total Time</th>
-              <th className="px-2 py-2 text-right">Avg Guesses</th>
-              <th className="py-2 pl-3 text-right">Score</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y" style={{ borderColor: 'var(--border-subtle)' }}>
-            {detailed.map((s) => (
-              <tr
-                key={s.playerId}
-                style={{
-                  backgroundColor: s.rank === 1 ? 'var(--accent-soft)' : 'transparent',
-                }}
-              >
-                <td className="py-3 pr-3 pl-2">
-                  <div className="flex items-center gap-2.5">
-                    <span
-                      className="font-mono-num w-6 text-sm font-bold"
-                      style={{ color: s.rank === 1 ? 'var(--accent)' : 'var(--text-muted)' }}
-                    >
-                      #{s.rank}
-                    </span>
-                    <span aria-hidden="true" className="text-base leading-none">
-                      {avatarById.get(s.playerId) ?? '🐺'}
-                    </span>
-                    <span
-                      className="text-sm font-semibold"
-                      style={{ color: 'var(--text-primary)' }}
-                    >
-                      {nameById.get(s.playerId) ?? s.playerId}
-                    </span>
-                  </div>
-                </td>
-                <td
-                  className="font-mono-num px-2 py-3 text-center font-semibold"
-                  style={{ color: 'var(--text-primary)' }}
-                >
-                  {s.wordsSolved}/{s.roundCount}
-                </td>
-                <td
-                  className="font-mono-num px-2 py-3 text-right"
-                  style={{ color: 'var(--text-secondary)' }}
-                >
-                  {s.avgSolveMs !== null ? formatElapsedMs(s.avgSolveMs) : '—'}
-                </td>
-                <td
-                  className="font-mono-num px-2 py-3 text-right"
-                  style={{ color: 'var(--text-secondary)' }}
-                >
-                  {formatElapsedMs(s.totalSolveMs)}
-                </td>
-                <td
-                  className="font-mono-num px-2 py-3 text-right"
-                  style={{ color: 'var(--text-secondary)' }}
-                >
-                  {s.avgGuesses.toFixed(1)}
-                </td>
-                <td
-                  className="font-mono-num py-3 pr-2 pl-3 text-right text-sm font-bold"
-                  style={{ color: s.rank === 1 ? 'var(--accent)' : 'var(--text-primary)' }}
-                >
-                  {s.totalPoints.toFixed(2)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      {detailed.some((s, idx) => idx > 0 && s.rank === detailed[idx - 1]?.rank) && (
-        <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-          Scores within ±0.05 tie and break on total elapsed (DNF = 300s), then total guesses.
-        </p>
-      )}
-
-      {series !== undefined && (
-        <div
-          className="font-mono-num flex flex-wrap gap-x-6 gap-y-2 border-t pt-4 text-xs"
-          style={{ borderColor: 'var(--border-subtle)' }}
-        >
-          {series.rounds.map((r) => (
-            <span key={r.index} style={{ color: 'var(--text-muted)' }}>
-              R{r.index + 1}:{' '}
-              <strong
-                className="font-display tracking-wide"
-                style={{ color: 'var(--text-primary)' }}
-              >
-                {r.settled?.word ?? '—'}
-              </strong>
-              {r.scoring !== undefined ? ` (${r.scoring.tier})` : ''}
-            </span>
-          ))}
-        </div>
-      )}
-
-      {/* Full round-by-round timeline */}
-      <section className="border-t pt-6" style={{ borderColor: 'var(--border-subtle)' }}>
+      <div className="ui-card rounded-2xl p-5">
         <h2
-          className="font-display mb-4 text-base font-bold"
+          className="font-display mb-4 text-sm font-bold"
           style={{ color: 'var(--text-primary)' }}
         >
           Round Timelines
         </h2>
         <RoundTimeline code={room.code} compact refreshKey={room.phase} />
-      </section>
+      </div>
 
       <MatchHistoryCard code={room.code} refreshKey={room.phase} />
     </div>

@@ -14,14 +14,18 @@ export function Board({ rows, currentInput, pendingWord, paletteId }: BoardProps
   const reduceMotion = useReducedMotion() === true;
 
   return (
-    <div className="grid grid-rows-6 gap-[6px]" role="grid" aria-label="Your board">
+    <div
+      className="ui-card grid grid-rows-6 gap-2 rounded-2xl p-3.5 sm:p-4"
+      role="grid"
+      aria-label="Your board"
+    >
       {Array.from({ length: 6 }).map((_, rIdx) => {
         const committed = rows[rIdx];
         const isCurrent = committed === undefined && rIdx === rows.length;
         const word = committed?.word ?? (isCurrent ? (pendingWord ?? currentInput) : '');
 
         return (
-          <div key={rIdx} role="row" className="grid grid-cols-5 gap-[6px]">
+          <div key={rIdx} role="row" className="grid grid-cols-5 gap-2">
             {Array.from({ length: 5 }).map((__, cIdx) => {
               const ch = word[cIdx] ?? '';
               const tile = committed?.pattern[cIdx];
@@ -33,12 +37,14 @@ export function Board({ rows, currentInput, pendingWord, paletteId }: BoardProps
                       backgroundColor: palette[tile].hex,
                       borderColor: palette[tile].hex,
                       color: '#ffffff',
+                      boxShadow: 'inset 0 -3px 0 rgba(0, 0, 0, 0.2)',
                     }
                   : ch.length > 0
                     ? {
-                        backgroundColor: 'var(--bg-tile-empty)',
+                        backgroundColor: 'var(--bg-elevated)',
                         borderColor: isPending ? 'var(--accent)' : 'var(--border-strong)',
                         color: 'var(--text-primary)',
+                        boxShadow: 'inset 0 -2px 0 rgba(0, 0, 0, 0.14)',
                       }
                     : {
                         backgroundColor: 'var(--bg-tile-empty)',
@@ -65,7 +71,7 @@ export function Board({ rows, currentInput, pendingWord, paletteId }: BoardProps
                       : { duration: 0 }
                   }
                   style={inlineStyle}
-                  className={`tile-letter flex h-[54px] w-[54px] items-center justify-center rounded-[4px] border-2 text-[1.75rem] uppercase select-none sm:h-[60px] sm:w-[60px] sm:text-[1.95rem] ${
+                  className={`tile-letter flex h-[54px] w-[54px] items-center justify-center rounded-lg border-2 text-[1.75rem] uppercase select-none sm:h-[60px] sm:w-[60px] sm:text-[1.95rem] ${
                     ch.length > 0 && tile === undefined && !reduceMotion ? 'animate-tile-pop' : ''
                   } ${isPending ? 'opacity-70' : ''}`}
                 >

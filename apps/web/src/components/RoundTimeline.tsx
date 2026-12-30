@@ -85,7 +85,12 @@ interface RoundTimelineProps {
   readonly refreshKey?: string | number;
 }
 
-export function RoundTimeline({ code, matchId, refreshKey = 0 }: RoundTimelineProps) {
+export function RoundTimeline({
+  code,
+  matchId,
+  compact = false,
+  refreshKey = 0,
+}: RoundTimelineProps) {
   const paletteId = useGameStore((s) => s.paletteId);
   const palette = getPalette(paletteId);
 
@@ -139,28 +144,37 @@ export function RoundTimeline({ code, matchId, refreshKey = 0 }: RoundTimelinePr
 
   if (error !== null) {
     return (
-      <p className="py-4 text-xs" style={{ color: 'var(--text-muted)' }}>
+      <div
+        className="rounded-xl border p-4 text-center text-xs"
+        style={{
+          borderColor: 'var(--border-subtle)',
+          backgroundColor: 'var(--bg-inset)',
+          color: 'var(--text-muted)',
+        }}
+      >
         {error}
-      </p>
+      </div>
     );
   }
 
   if (loading || activeRound === undefined) {
     return (
-      <p className="py-4 text-xs" style={{ color: 'var(--text-muted)' }}>
-        Loading timeline...
-      </p>
+      <div
+        className="rounded-xl border p-4 text-center text-xs"
+        style={{
+          borderColor: 'var(--border-subtle)',
+          backgroundColor: 'var(--bg-inset)',
+          color: 'var(--text-muted)',
+        }}
+      >
+        Loading round timeline...
+      </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-5">
-      {/* Minimal underline tabs */}
-      <div
-        className="flex flex-wrap gap-1 border-b"
-        style={{ borderColor: 'var(--border-subtle)' }}
-        role="tablist"
-      >
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap gap-2" role="tablist">
         {rounds.map((r) => {
           const active = r.roundIndex === activeRound.roundIndex;
           return (
@@ -172,173 +186,223 @@ export function RoundTimeline({ code, matchId, refreshKey = 0 }: RoundTimelinePr
               onClick={() => {
                 setSelectedRound(r.roundIndex);
               }}
-              className="ui-focus -mb-px border-b-2 px-3.5 py-2 text-xs font-semibold transition"
-              style={{
-                borderColor: active ? 'var(--accent)' : 'transparent',
-                color: active ? 'var(--text-primary)' : 'var(--text-muted)',
-              }}
+              className={`ui-focus rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
+                active ? 'accent-btn' : ''
+              }`}
+              style={
+                active
+                  ? undefined
+                  : {
+                      borderColor: 'var(--border-subtle)',
+                      backgroundColor: 'var(--bg-inset)',
+                      color: 'var(--text-secondary)',
+                    }
+              }
             >
-              Round {r.roundIndex + 1} ·{' '}
-              <span className="font-display tracking-wide">{r.word}</span>
+              Round {r.roundIndex + 1} · <span className="font-display">{r.word}</span>
             </button>
           );
         })}
       </div>
 
-      {/* Round meta + word */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="flex gap-1">
+      <div
+        className={`rounded-2xl border ${compact ? 'p-4' : 'ui-card p-5'}`}
+        style={{
+          borderColor: 'var(--border-subtle)',
+          backgroundColor: compact ? 'var(--bg-inset)' : undefined,
+        }}
+      >
+        <div
+          className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b pb-3"
+          style={{ borderColor: 'var(--border-subtle)' }}
+        >
+          <div className="flex gap-1.5">
             {Array.from(activeRound.word).map((ch, idx) => (
               <span
                 key={idx}
                 style={{ backgroundColor: palette.C.hex, color: '#ffffff' }}
-                className="tile-letter flex h-8 w-8 items-center justify-center rounded-[3px] text-sm uppercase"
+                className="tile-letter flex h-9 w-9 items-center justify-center rounded-md text-base uppercase"
               >
                 {ch}
               </span>
             ))}
           </div>
-          <span className="font-mono-num text-xs" style={{ color: 'var(--text-muted)' }}>
-            Started {formatClockTime(activeRound.startedAt)}
-          </span>
+          <div className="font-mono-num text-right text-xs" style={{ color: 'var(--text-muted)' }}>
+            <p>Started</p>
+            <p style={{ color: 'var(--text-primary)' }}>{formatClockTime(activeRound.startedAt)}</p>
+          </div>
         </div>
-      </div>
 
-      {/* Round player summary rows */}
-      {activeRound.standings.length > 0 && (
-        <div
-          className="divide-y border-t border-b text-xs"
-          style={{ borderColor: 'var(--border-subtle)' }}
-        >
-          {activeRound.standings.map((s) => {
-            const meta = getPlayer(s.playerId);
-            return (
-              <div key={s.playerId} className="flex items-center justify-between gap-2 py-2">
-                <div className="flex min-w-0 items-center gap-2">
-                  <span
-                    className="font-mono-num w-6 font-bold"
-                    style={{ color: s.placement === 1 ? 'var(--accent)' : 'var(--text-muted)' }}
-                  >
-                    {s.placement !== undefined ? `#${s.placement}` : 'DNF'}
-                  </span>
-                  <span aria-hidden="true" className="text-sm">
-                    {meta.avatar}
-                  </span>
-                  <span className="truncate font-semibold" style={{ color: 'var(--text-primary)' }}>
-                    {meta.name}
-                  </span>
-                </div>
+        {activeRound.standings.length > 0 && (
+          <div className="mb-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {activeRound.standings.map((s) => {
+              const meta = getPlayer(s.playerId);
+              return (
                 <div
-                  className="font-mono-num flex shrink-0 items-center gap-3 text-[11px]"
-                  style={{ color: 'var(--text-secondary)' }}
+                  key={s.playerId}
+                  className="flex items-center justify-between rounded-xl border px-3 py-2.5 text-xs"
+                  style={{
+                    borderColor: 'var(--border-subtle)',
+                    backgroundColor: 'var(--bg-panel)',
+                  }}
                 >
-                  <span>{s.solveMs !== undefined ? formatPreciseMs(s.solveMs) : '—'}</span>
-                  <span>{s.guessesUsed}/6</span>
-                  <span
-                    className="w-12 text-right font-bold"
-                    style={{ color: 'var(--text-primary)' }}
-                  >
-                    {(s.finalScore ?? s.points).toFixed(2)}
-                  </span>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Chronological color-only timeline */}
-      <ol className="divide-y text-xs" style={{ borderColor: 'var(--border-subtle)' }}>
-        {activeRound.events.map((ev) => {
-          const relMs = Math.max(0, ev.createdAt - activeRound.startedAt);
-          const t = ev.data.type;
-          const player = getPlayer(ev.data.playerId);
-
-          return (
-            <li key={ev.seq} className="flex flex-wrap items-center justify-between gap-2 py-2">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <span
-                  className="font-mono-num w-16 shrink-0 text-[11px] font-semibold"
-                  style={{ color: 'var(--text-muted)' }}
-                >
-                  +{formatPreciseMs(relMs)}
-                </span>
-
-                {t === 'round.started' && (
-                  <span className="font-medium" style={{ color: 'var(--text-primary)' }}>
-                    Round {activeRound.roundIndex + 1} started
-                  </span>
-                )}
-
-                {t === 'guess.accepted' && (
-                  <>
-                    <span aria-hidden="true">{player.avatar}</span>
-                    <span className="font-semibold" style={{ color: 'var(--text-primary)' }}>
-                      {player.name}
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="font-mono-num font-bold" style={{ color: 'var(--accent)' }}>
+                      {s.placement !== undefined ? `#${s.placement}` : 'DNF'}
+                    </span>
+                    <span aria-hidden="true" className="text-base">
+                      {meta.avatar}
                     </span>
                     <span
-                      className="font-mono-num text-[11px]"
-                      style={{ color: 'var(--text-muted)' }}
+                      className="truncate font-semibold"
+                      style={{ color: 'var(--text-primary)' }}
                     >
-                      {(ev.data.row ?? 0) + 1}/6
+                      {meta.name}
                     </span>
-                    <span className="flex items-center gap-[3px]" aria-label="Color pattern">
-                      {(ev.data.pattern ?? []).map((tile, idx) => (
+                  </div>
+                  <div
+                    className="font-mono-num shrink-0 text-right text-[11px]"
+                    style={{ color: 'var(--text-secondary)' }}
+                  >
+                    <p>{s.solveMs !== undefined ? formatPreciseMs(s.solveMs) : '—'}</p>
+                    <p style={{ color: 'var(--accent)' }}>
+                      {s.guessesUsed}/6 · {(s.finalScore ?? s.points).toFixed(2)} pts
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        <h3 className="mb-3 text-xs font-semibold" style={{ color: 'var(--text-muted)' }}>
+          Round Timeline
+        </h3>
+
+        <ol
+          className="relative ml-2 space-y-2.5 border-l pl-5"
+          style={{ borderColor: 'var(--border-strong)' }}
+        >
+          {activeRound.events.map((ev) => {
+            const relMs = Math.max(0, ev.createdAt - activeRound.startedAt);
+            const t = ev.data.type;
+            const player = getPlayer(ev.data.playerId);
+
+            return (
+              <li key={ev.seq} className="relative text-xs">
+                <span
+                  className="absolute top-2.5 -left-[25px] h-2.5 w-2.5 rounded-full border-2"
+                  style={{
+                    backgroundColor:
+                      t === 'player.solved'
+                        ? palette.C.hex
+                        : t === 'sudden_death.started'
+                          ? palette.P.hex
+                          : 'var(--bg-elevated)',
+                    borderColor:
+                      t === 'player.solved'
+                        ? palette.C.hex
+                        : t === 'sudden_death.started'
+                          ? palette.P.hex
+                          : 'var(--border-strong)',
+                  }}
+                  aria-hidden="true"
+                />
+
+                <div
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2"
+                  style={{
+                    borderColor: 'var(--border-subtle)',
+                    backgroundColor: 'var(--bg-panel)',
+                  }}
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className="font-mono-num rounded-md px-1.5 py-0.5 text-[10px] font-bold"
+                      style={{
+                        backgroundColor: 'var(--bg-inset)',
+                        color: 'var(--text-primary)',
+                      }}
+                    >
+                      +{formatPreciseMs(relMs)}
+                    </span>
+
+                    {t === 'round.started' && (
+                      <span className="font-medium" style={{ color: 'var(--text-primary)' }}>
+                        Round {activeRound.roundIndex + 1} started
+                      </span>
+                    )}
+
+                    {t === 'guess.accepted' && (
+                      <>
+                        <span aria-hidden="true">{player.avatar}</span>
+                        <span className="font-semibold" style={{ color: 'var(--text-primary)' }}>
+                          {player.name}
+                        </span>
                         <span
-                          key={idx}
-                          style={{ backgroundColor: palette[tile].hex }}
-                          className="inline-block h-4 w-4 rounded-[2px]"
-                          title={palette[tile].label}
-                          aria-hidden="true"
-                        />
-                      ))}
-                    </span>
-                  </>
-                )}
+                          className="font-mono-num text-[11px]"
+                          style={{ color: 'var(--text-muted)' }}
+                        >
+                          Guess {(ev.data.row ?? 0) + 1}/6
+                        </span>
+                        <span className="flex items-center gap-1" aria-label="Color pattern">
+                          {(ev.data.pattern ?? []).map((tile, idx) => (
+                            <span
+                              key={idx}
+                              style={{ backgroundColor: palette[tile].hex }}
+                              className="inline-block h-4.5 w-4.5 rounded-[3px]"
+                              title={palette[tile].label}
+                              aria-hidden="true"
+                            />
+                          ))}
+                        </span>
+                      </>
+                    )}
 
-                {t === 'player.solved' && (
-                  <>
-                    <span aria-hidden="true">{player.avatar}</span>
-                    <span className="font-bold" style={{ color: 'var(--accent)' }}>
-                      {player.name} solved in {formatPreciseMs(ev.data.solveMs ?? relMs)} (
-                      {(ev.data.row ?? 0) + 1}/6)
-                    </span>
-                  </>
-                )}
+                    {t === 'player.solved' && (
+                      <>
+                        <span aria-hidden="true">{player.avatar}</span>
+                        <span className="font-bold" style={{ color: 'var(--accent)' }}>
+                          {player.name} solved in {formatPreciseMs(ev.data.solveMs ?? relMs)} (
+                          {(ev.data.row ?? 0) + 1}/6 guesses)
+                        </span>
+                      </>
+                    )}
 
-                {t === 'player.exhausted' && (
-                  <>
-                    <span aria-hidden="true">{player.avatar}</span>
-                    <span style={{ color: 'var(--text-secondary)' }}>
-                      {player.name} out of guesses (6/6)
-                    </span>
-                  </>
-                )}
+                    {t === 'player.exhausted' && (
+                      <>
+                        <span aria-hidden="true">{player.avatar}</span>
+                        <span style={{ color: 'var(--text-secondary)' }}>
+                          {player.name} ran out of guesses (6/6)
+                        </span>
+                      </>
+                    )}
 
-                {t === 'sudden_death.started' && (
-                  <span className="font-bold" style={{ color: 'var(--accent-2)' }}>
-                    Sudden death started
+                    {t === 'sudden_death.started' && (
+                      <span className="font-bold" style={{ color: 'var(--accent-2)' }}>
+                        Sudden death started
+                      </span>
+                    )}
+
+                    {t === 'round.settled' && (
+                      <span className="font-semibold" style={{ color: 'var(--accent)' }}>
+                        Round settled — word was {ev.data.word}
+                      </span>
+                    )}
+                  </div>
+
+                  <span
+                    className="font-mono-num text-[10px]"
+                    style={{ color: 'var(--text-muted)' }}
+                  >
+                    {formatClockTime(ev.createdAt)}
                   </span>
-                )}
-
-                {t === 'round.settled' && (
-                  <span className="font-semibold" style={{ color: 'var(--text-primary)' }}>
-                    Settled — word was{' '}
-                    <span className="font-display tracking-wide" style={{ color: 'var(--accent)' }}>
-                      {ev.data.word}
-                    </span>
-                  </span>
-                )}
-              </div>
-
-              <span className="font-mono-num text-[10px]" style={{ color: 'var(--text-muted)' }}>
-                {formatClockTime(ev.createdAt)}
-              </span>
-            </li>
-          );
-        })}
-      </ol>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
     </div>
   );
 }

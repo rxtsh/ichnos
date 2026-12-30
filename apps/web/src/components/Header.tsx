@@ -19,10 +19,10 @@ export function Header() {
   return (
     <>
       <header
-        className="sticky top-0 z-30 flex h-[54px] items-center justify-between border-b px-4 sm:px-6"
+        className="sticky top-0 z-30 flex h-[58px] items-center justify-between border-b px-4 sm:px-6"
         style={{
           borderColor: 'var(--border-subtle)',
-          backgroundColor: 'var(--bg-base)',
+          backgroundColor: 'var(--bg-panel)',
         }}
       >
         <button
@@ -30,19 +30,13 @@ export function Header() {
           onClick={() => {
             navigate('/');
           }}
-          className="ui-focus flex items-center gap-2.5 rounded-md py-1"
+          className="ui-focus flex items-center gap-2.5 rounded-lg py-1"
         >
           <span className="flex items-center gap-[3px]" aria-hidden="true">
+            <span className="h-4 w-4 rounded-[3px]" style={{ backgroundColor: palette.C.hex }} />
+            <span className="h-4 w-4 rounded-[3px]" style={{ backgroundColor: palette.P.hex }} />
             <span
-              className="h-3.5 w-3.5 rounded-[2px]"
-              style={{ backgroundColor: palette.C.hex }}
-            />
-            <span
-              className="h-3.5 w-3.5 rounded-[2px]"
-              style={{ backgroundColor: palette.P.hex }}
-            />
-            <span
-              className="h-3.5 w-3.5 rounded-[2px]"
+              className="h-4 w-4 rounded-[3px]"
               style={{ backgroundColor: 'var(--tile-absent)' }}
             />
           </span>
@@ -54,17 +48,23 @@ export function Header() {
           </span>
         </button>
 
-        <div className="flex items-center gap-1.5 text-xs sm:gap-2">
+        <div className="flex items-center gap-2 text-xs">
           {room !== null && (
             <div
-              className="font-mono-num hidden items-center gap-2.5 border-r pr-3 text-[11px] sm:flex"
+              className="font-mono-num hidden items-center gap-2.5 rounded-lg border px-3 py-1.5 text-[11px] sm:flex"
               style={{
                 borderColor: 'var(--border-subtle)',
+                backgroundColor: 'var(--bg-inset)',
                 color: 'var(--text-secondary)',
               }}
             >
+              <span
+                className="h-1.5 w-1.5 rounded-full"
+                style={{ backgroundColor: 'var(--accent)' }}
+                aria-hidden="true"
+              />
               <span className="font-semibold" style={{ color: 'var(--text-primary)' }}>
-                #{room.code}
+                {room.code}
               </span>
               {me?.pingMs !== undefined && <span>{me.pingMs}ms</span>}
               {room.you.rttCreditMs > 0 && (
@@ -80,9 +80,10 @@ export function Header() {
             onClick={toggleTheme}
             aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
             title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-            className="ui-focus flex h-8 w-8 items-center justify-center rounded-md border transition hover:bg-[var(--bg-inset)]"
+            className="ui-focus flex h-9 w-9 items-center justify-center rounded-lg border transition hover:bg-[var(--bg-inset)]"
             style={{
               borderColor: 'var(--border-subtle)',
+              backgroundColor: 'var(--bg-inset)',
               color: 'var(--text-primary)',
             }}
           >
@@ -95,9 +96,10 @@ export function Header() {
               setSettingsOpen(true);
             }}
             aria-label="Open appearance settings"
-            className="ui-focus flex h-8 items-center gap-2 rounded-md border px-2.5 font-medium transition hover:bg-[var(--bg-inset)]"
+            className="ui-focus flex h-9 items-center gap-2 rounded-lg border px-3 font-medium transition hover:bg-[var(--bg-inset)]"
             style={{
               borderColor: 'var(--border-subtle)',
+              backgroundColor: 'var(--bg-inset)',
               color: 'var(--text-primary)',
             }}
           >
@@ -119,9 +121,10 @@ export function Header() {
             onClick={() => {
               navigate('/how-to-play');
             }}
-            className="ui-focus flex h-8 items-center gap-1.5 rounded-md border px-2.5 font-medium transition hover:bg-[var(--bg-inset)]"
+            className="ui-focus flex h-9 items-center gap-1.5 rounded-lg border px-3 font-medium transition hover:bg-[var(--bg-inset)]"
             style={{
               borderColor: 'var(--border-subtle)',
+              backgroundColor: 'var(--bg-inset)',
               color: 'var(--text-secondary)',
             }}
           >
@@ -137,7 +140,7 @@ export function Header() {
                 navigate('/');
               }}
               aria-label="Leave room"
-              className="ui-focus flex h-8 items-center gap-1.5 rounded-md border px-2.5 font-medium transition hover:opacity-90"
+              className="ui-focus flex h-9 items-center gap-1.5 rounded-lg border px-3 font-semibold transition hover:opacity-90"
               style={{
                 borderColor: 'var(--danger-border)',
                 backgroundColor: 'var(--danger-soft)',
