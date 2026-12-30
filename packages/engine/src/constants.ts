@@ -12,7 +12,7 @@ export const ROUND_HARD_CAP_MS = ROUND_HARD_CAP_S * 1_000;
 
 export const DEFAULT_ROUNDS = 3;
 export const DEFAULT_REVEAL_DELAY_MS = 4_000;
-export const DEFAULT_SUDDEN_DEATH_S = 45;
+export const DEFAULT_SUDDEN_DEATH_S = 120;
 export const SPECTATOR_EXTRA_DELAY_MS = 10_000;
 
 export const PRESENCE_GRACE_MS = 60_000;
@@ -24,7 +24,7 @@ export const DNF_TIME_PENALTY_MS = 300_000;
 
 export const ALLOWED_ROUNDS = [1, 3, 5] as const;
 export const ALLOWED_REVEAL_DELAYS = [0, 2_000, 4_000, 8_000] as const;
-export const ALLOWED_SUDDEN_DEATH_S = [30, 45, 60, 'off'] as const;
+export const ALLOWED_SUDDEN_DEATH_S = [30, 45, 60, 120, 'off'] as const;
 
 export const PLACEMENT_POINTS: Readonly<Record<number, number>> = {
   1: 10,

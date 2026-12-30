@@ -11,6 +11,7 @@ import {
 } from '@ichnos/protocol';
 import { applyServerFrame } from './apply-frame.js';
 import { isPaletteId, type PaletteId, type ThemeMode } from '../lib/colors.js';
+import { navigate } from '../lib/router.js';
 
 export type ConnectionState =
   'idle' | 'connecting' | 'connected' | 'reconnecting' | 'resynced' | 'failed';
@@ -48,6 +49,8 @@ interface GameStore {
   leaveRoom: () => void;
   updateSettings: (partial: Partial<WireSettings>) => void;
   startSeries: () => void;
+  restartSeries: () => void;
+  voteKick: (targetPlayerId: string) => void;
   skipSettled: () => void;
   setInputChar: (ch: string) => void;
   backspace: () => void;
@@ -259,6 +262,11 @@ export const useGameStore = create<GameStore>((set, get) => {
       const ms = (frame.payload as { reconnectAfterMs?: number }).reconnectAfterMs ?? 1_000;
       scheduleReconnect(ms);
     }
+
+    if (frame.type === 'player.kicked' && next.room === null) {
+      set({ desiredRoomCode: null, lastSeq: 0 });
+      navigate('/');
+    }
   };
 
   return {
@@ -359,6 +367,14 @@ export const useGameStore = create<GameStore>((set, get) => {
 
     startSeries: () => {
       sendRaw('series.start', {});
+    },
+
+    restartSeries: () => {
+      sendRaw('series.restart', {});
+    },
+
+    voteKick: (targetPlayerId) => {
+      sendRaw('vote_kick.cast', { targetPlayerId });
     },
 
     skipSettled: () => {

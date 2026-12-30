@@ -127,11 +127,48 @@ export function advanceAfterSettled(state: RoomState, ctx: Ctx): ReduceResult {
 
   const readyEndsAt = ctx.now + READY_COUNTDOWN_MS;
   return {
-    state: { ...state, phase: 'ROUND_READY', series },
-    events: [],
+    state: { ...state, phase: 'ROUND_READY', series, readyEndsAt },
+    events: [{ type: 'round.ready', roundIndex: nextIndex, readyEndsAt }],
     timers: [
       { op: 'cancel', key: settledEndKey(currentRound.index) },
       scheduleTimer(readyEndKey(nextIndex), 'ready_end', readyEndsAt, { roundIndex: nextIndex }),
     ],
+  };
+}
+
+export function restartToLobby(state: RoomState, hostId: string): ReduceResult {
+  if (state.phase !== 'SERIES_COMPLETE') {
+    return noop(state);
+  }
+  const nextPlayers: Record<PlayerId, RoomState['players'][string]> = {};
+  for (const [id, info] of Object.entries(state.players)) {
+    if (info.presence === 'abandoned') continue;
+    nextPlayers[id] = {
+      ...info,
+      role: 'player',
+    };
+  }
+  const nextHost =
+    nextPlayers[hostId] !== undefined ? hostId : (Object.keys(nextPlayers)[0] ?? hostId);
+  const nextState: RoomState = {
+    roomId: state.roomId,
+    code: state.code,
+    phase: 'LOBBY',
+    hostId: nextHost,
+    settings: state.settings,
+    players: nextPlayers,
+    seq: state.seq,
+  };
+  return {
+    state: nextState,
+    events: [
+      {
+        type: 'series.restarted',
+        hostId: nextHost,
+        players: nextPlayers,
+        settings: nextState.settings,
+      },
+    ],
+    timers: [],
   };
 }

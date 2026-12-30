@@ -441,6 +441,27 @@ export class RoomActor {
         break;
       }
 
+      case 'series.restart': {
+        const ownerFrames = this.applyEngineEvent(
+          { type: 'series.restart', playerId },
+          { now },
+          playerId,
+        );
+        this.storeDedupeFrames(playerId, cmdId, ownerFrames);
+        break;
+      }
+
+      case 'vote_kick.cast': {
+        const p = payload as { targetPlayerId: string };
+        const ownerFrames = this.applyEngineEvent(
+          { type: 'vote_kick.cast', playerId, targetPlayerId: p.targetPlayerId },
+          { now },
+          playerId,
+        );
+        this.storeDedupeFrames(playerId, cmdId, ownerFrames);
+        break;
+      }
+
       case 'room.leave': {
         this.applyEngineEvent({ type: 'player.leave', playerId }, { now });
         const socket = this.sockets.get(playerId);
@@ -645,8 +666,19 @@ export class RoomActor {
             salt: emitted.salt,
             commitment: this.state.series?.rounds[emitted.roundIndex]?.commitment ?? '',
           });
+        } else if (emitted.type === 'series.restarted') {
+          this.secrets.clear();
+          this.spectatorRevealed.clear();
         }
         continue;
+      }
+
+      if (emitted.type === 'series.restarted') {
+        this.secrets.clear();
+        this.spectatorRevealed.clear();
+        this.scheduler.cancelAll();
+        for (const t of this.spectatorTimers) clearTimeout(t);
+        this.spectatorTimers.length = 0;
       }
 
       const seq = this.nextSeq();
@@ -666,6 +698,13 @@ export class RoomActor {
           ownerFrames.push(frame);
         }
         this.sendRaw(socket, frame, 'control');
+      }
+
+      if (emitted.type === 'player.kicked') {
+        const kickedSocket = this.sockets.get(emitted.playerId);
+        if (kickedSocket !== undefined) {
+          this.detachSocket(emitted.playerId, kickedSocket);
+        }
       }
     }
 

@@ -65,6 +65,18 @@ export const RoundSkipSettledCommandSchema = z.object({
   payload: z.object({}),
 });
 
+export const SeriesRestartCommandSchema = z.object({
+  ...CmdBase,
+  type: z.literal('series.restart'),
+  payload: z.object({}),
+});
+
+export const VoteKickCastCommandSchema = z.object({
+  ...CmdBase,
+  type: z.literal('vote_kick.cast'),
+  payload: z.object({ targetPlayerId: z.string().min(1).max(100) }),
+});
+
 export const ChatSendCommandSchema = z.object({
   ...CmdBase,
   type: z.literal('chat.send'),
@@ -111,6 +123,8 @@ export const ClientCommandSchema = z.discriminatedUnion('type', [
   SeriesStartCommandSchema,
   GuessSubmitCommandSchema,
   RoundSkipSettledCommandSchema,
+  SeriesRestartCommandSchema,
+  VoteKickCastCommandSchema,
   ChatSendCommandSchema,
   ReactionSendCommandSchema,
   ResumeCommandSchema,

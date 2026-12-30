@@ -1,5 +1,7 @@
 import type { ProjectedRoomState } from '@ichnos/protocol';
 import { getPalette, type PaletteId } from '../lib/colors.js';
+import { formatElapsedMs } from '../lib/format-time.js';
+import { useGameStore } from '../store/game-store.js';
 
 interface OpponentsRailProps {
   readonly room: ProjectedRoomState;
@@ -8,6 +10,7 @@ interface OpponentsRailProps {
 }
 
 export function OpponentsRail({ room, paletteId, colorblind }: OpponentsRailProps) {
+  const voteKick = useGameStore((s) => s.voteKick);
   const palette = getPalette(paletteId);
   const series = room.series;
   const round = series?.rounds.find((r) => r.index === series.current);
@@ -32,6 +35,17 @@ export function OpponentsRail({ room, paletteId, colorblind }: OpponentsRailProp
           const totalRows = pr?.totalRows ?? 0;
           const isAbandoned = opp.presence === 'abandoned';
           const isSolved = pr?.status === 'solved';
+          const eligibleVoters = room.players.filter(
+            (pl) =>
+              pl.playerId !== opp.playerId && pl.presence === 'connected' && pl.role === 'player',
+          ).length;
+          const votes = room.kickVotes?.[opp.playerId] ?? [];
+          const hasVoted = votes.includes(room.you.playerId);
+          const canVote =
+            room.you.role === 'player' &&
+            !isAbandoned &&
+            eligibleVoters >= 1 &&
+            room.phase === 'ROUND_LIVE';
 
           return (
             <div
@@ -42,7 +56,7 @@ export function OpponentsRail({ room, paletteId, colorblind }: OpponentsRailProp
                   ? 'color-mix(in srgb, var(--accent) 12%, var(--bg-surface))'
                   : 'var(--bg-surface)',
               }}
-              className={`min-w-[94px] shrink-0 rounded-xl border p-2.5 backdrop-blur-md transition lg:min-w-0 ${
+              className={`min-w-[104px] shrink-0 rounded-xl border p-2.5 backdrop-blur-md transition lg:min-w-0 ${
                 isAbandoned ? 'opacity-45' : ''
               }`}
             >
@@ -52,10 +66,10 @@ export function OpponentsRail({ room, paletteId, colorblind }: OpponentsRailProp
                 </span>
                 {isSolved && (
                   <span
-                    className="rounded px-1 text-[10px] font-bold text-white"
+                    className="shrink-0 rounded px-1 font-mono text-[10px] font-bold text-white"
                     style={{ backgroundColor: palette.C.hex }}
                   >
-                    ✓
+                    ✓ {pr.solveMs !== undefined ? formatElapsedMs(pr.solveMs) : ''}
                   </span>
                 )}
               </div>
@@ -106,6 +120,28 @@ export function OpponentsRail({ room, paletteId, colorblind }: OpponentsRailProp
                       : '—'}
                 </span>
               </div>
+
+              {canVote && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    voteKick(opp.playerId);
+                  }}
+                  className="mt-1.5 w-full rounded-md border py-0.5 font-mono text-[9px] font-semibold transition hover:opacity-90"
+                  style={{
+                    borderColor: hasVoted ? '#ef4444' : 'var(--border-subtle)',
+                    backgroundColor: hasVoted ? 'rgba(239, 68, 68, 0.16)' : 'var(--bg-input)',
+                    color: hasVoted ? '#f87171' : 'var(--text-muted)',
+                  }}
+                  title="Vote to kick this player (requires all other players)"
+                >
+                  {hasVoted
+                    ? `Voted ${votes.length}/${eligibleVoters}`
+                    : votes.length > 0
+                      ? `Kick ${votes.length}/${eligibleVoters}`
+                      : 'Vote kick'}
+                </button>
+              )}
             </div>
           );
         })}

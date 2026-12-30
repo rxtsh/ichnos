@@ -2,6 +2,7 @@ import { PRESENCE_GRACE_MS } from '../constants.js';
 import { noop } from '../helpers.js';
 import { cancelTimer, graceKey, scheduleTimer } from '../timers.js';
 import type { Ctx, InboundEvent, PlayerInfo, ReduceResult, RoomState } from '../types.js';
+import { pruneKickVotes } from './vote-kick.js';
 
 export function handleDisconnected(
   state: RoomState,
@@ -15,10 +16,10 @@ export function handleDisconnected(
 
   const updated: PlayerInfo = { ...player, presence: 'reconnecting' };
   return {
-    state: {
+    state: pruneKickVotes({
       ...state,
       players: { ...state.players, [event.playerId]: updated },
-    },
+    }),
     events: [
       {
         type: 'player.presence',
@@ -49,10 +50,10 @@ export function handleReconnected(
   const updated: PlayerInfo = { ...player, presence: 'connected', role };
 
   return {
-    state: {
+    state: pruneKickVotes({
       ...state,
       players: { ...state.players, [event.playerId]: updated },
-    },
+    }),
     events: [
       {
         type: 'player.presence',

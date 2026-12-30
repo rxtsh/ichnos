@@ -16,6 +16,7 @@ import type {
   RoundState,
 } from '../types.js';
 import { advanceAfterSettled, settleRound } from './series.js';
+import { pruneKickVotes } from './vote-kick.js';
 
 export function handleReadyEnd(state: RoomState, ctx: Ctx): ReduceResult {
   if (state.phase !== 'ROUND_READY') {
@@ -56,9 +57,17 @@ export function handleReadyEnd(state: RoomState, ctx: Ctx): ReduceResult {
     },
   ];
 
+  const updatedLive = withUpdatedRound(state, liveRound);
   const liveState: RoomState = {
-    ...withUpdatedRound(state, liveRound),
+    roomId: updatedLive.roomId,
+    code: updatedLive.code,
     phase: 'ROUND_LIVE',
+    hostId: updatedLive.hostId,
+    settings: updatedLive.settings,
+    players: updatedLive.players,
+    ...(updatedLive.series !== undefined ? { series: updatedLive.series } : {}),
+    ...(updatedLive.kickVotes !== undefined ? { kickVotes: updatedLive.kickVotes } : {}),
+    seq: updatedLive.seq,
   };
 
   // E8 edge case: if everyone abandoned during ROUND_READY, settle immediately.
@@ -180,7 +189,7 @@ export function handleGraceExpired(
     }
   }
 
-  let nextState: RoomState = { ...state, players: nextPlayers, hostId };
+  let nextState: RoomState = pruneKickVotes({ ...state, players: nextPlayers, hostId });
 
   if (nextState.phase === 'ROUND_LIVE') {
     const round = getCurrentRound(nextState);

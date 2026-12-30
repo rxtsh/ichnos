@@ -3,10 +3,12 @@ import {
   handleJoin,
   handleLeave,
   handleRename,
+  handleSeriesRestart,
   handleSeriesStart,
   handleSettingsUpdate,
   handleSkipSettled,
 } from './handlers/lobby.js';
+import { handleVoteKickCast } from './handlers/vote-kick.js';
 import { handleDisconnected, handleReconnected } from './handlers/presence.js';
 import {
   handleGraceExpired,
@@ -37,6 +39,10 @@ export function reduce(state: RoomState, event: DomainEvent, ctx: Ctx): ReduceRe
       return handleGuessSubmit(state, event, ctx);
     case 'round.skip_settled':
       return handleSkipSettled(state, event, ctx);
+    case 'series.restart':
+      return handleSeriesRestart(state, event);
+    case 'vote_kick.cast':
+      return handleVoteKickCast(state, event, ctx);
     case 'timer.ready_end':
       return handleReadyEnd(state, ctx);
     case 'timer.reveal_due':

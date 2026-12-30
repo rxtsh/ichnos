@@ -122,7 +122,37 @@ export function applyServerFrame(prev: FrameStatePatch, frame: ServerEnvelope): 
           : room.players.map((pl) =>
               pl.playerId === playerId ? { ...pl, presence: 'abandoned' as const } : pl,
             );
-      return { ...prev, room: { ...room, seq: frame.seq, players } };
+      const kickVotes = Object.fromEntries(
+        Object.entries(room.kickVotes ?? {}).filter(([targetId]) => targetId !== playerId),
+      );
+      return { ...prev, room: { ...room, seq: frame.seq, players, kickVotes } };
+    }
+
+    case 'player.kicked': {
+      const playerId = asStr(p['playerId']);
+      if (playerId === room.you.playerId) {
+        return {
+          ...prev,
+          room: null,
+          resumeToken: null,
+          currentInput: '',
+          pendingGuess: null,
+          toast: 'You were voted out of the room.',
+          announcement: 'You were voted out of the room.',
+        };
+      }
+      return {
+        ...prev,
+        toast: 'A player was voted out.',
+        room: { ...room, seq: frame.seq },
+      };
+    }
+
+    case 'vote_kick.updated': {
+      const targetPlayerId = asStr(p['targetPlayerId']);
+      const votes = Array.isArray(p['votes']) ? (p['votes'] as readonly PlayerId[]) : [];
+      const kickVotes = { ...(room.kickVotes ?? {}), [targetPlayerId]: votes };
+      return { ...prev, room: { ...room, seq: frame.seq, kickVotes } };
     }
 
     case 'player.presence': {
@@ -157,6 +187,8 @@ export function applyServerFrame(prev: FrameStatePatch, frame: ServerEnvelope): 
     case 'series.started': {
       const dictVersion = asStr(p['dictVersion']);
       const roundCount = (p['roundCount'] as 1 | 3 | 5 | undefined) ?? 3;
+      const readyEndsAt =
+        typeof p['readyEndsAt'] === 'number' ? p['readyEndsAt'] : Date.now() + 3_000;
       return {
         ...prev,
         currentInput: '',
@@ -165,7 +197,63 @@ export function applyServerFrame(prev: FrameStatePatch, frame: ServerEnvelope): 
           ...room,
           seq: frame.seq,
           phase: 'ROUND_READY',
+          readyEndsAt,
           series: { dictVersion, roundCount, current: 0, rounds: [] },
+        },
+      };
+    }
+
+    case 'round.ready': {
+      if (room.series === undefined) return prev;
+      const roundIndex = Number(p['roundIndex'] ?? 0);
+      const readyEndsAt =
+        typeof p['readyEndsAt'] === 'number' ? p['readyEndsAt'] : Date.now() + 3_000;
+      return {
+        ...prev,
+        currentInput: '',
+        pendingGuess: null,
+        room: {
+          ...room,
+          seq: frame.seq,
+          phase: 'ROUND_READY',
+          readyEndsAt,
+          series: { ...room.series, current: roundIndex },
+        },
+      };
+    }
+
+    case 'series.restarted': {
+      const playersMap = p['players'] as Readonly<
+        Record<PlayerId, { name: string; presence: Presence; role: Role; joinedAt: number }>
+      >;
+      const players = Object.entries(playersMap).map(([playerId, info]) => ({
+        playerId,
+        name: info.name,
+        presence: info.presence,
+        role: info.role,
+        joinedAt: info.joinedAt,
+      }));
+      const hostId = asStr(p['hostId'], room.hostId);
+      const settings = (p['settings'] as WireSettings | undefined) ?? room.settings;
+      const myInfo = players.find((pl) => pl.playerId === room.you.playerId);
+      return {
+        ...prev,
+        currentInput: '',
+        pendingGuess: null,
+        toast: null,
+        announcement: 'Returned to lobby.',
+        room: {
+          roomId: room.roomId,
+          code: room.code,
+          phase: 'LOBBY',
+          hostId,
+          settings,
+          players,
+          you: {
+            ...room.you,
+            role: myInfo?.role ?? 'player',
+          },
+          seq: frame.seq,
         },
       };
     }
@@ -245,7 +333,13 @@ export function applyServerFrame(prev: FrameStatePatch, frame: ServerEnvelope): 
           ...r,
           players: {
             ...r.players,
-            [me]: { ...pr, ownRows, totalRows: ownRows.length, status },
+            [me]: {
+              ...pr,
+              ownRows,
+              totalRows: ownRows.length,
+              status,
+              ...(solveMs !== undefined ? { solveMs } : {}),
+            },
           },
         };
       });
@@ -311,6 +405,7 @@ export function applyServerFrame(prev: FrameStatePatch, frame: ServerEnvelope): 
       const roundIndex = Number(p['roundIndex'] ?? 0);
       const playerId = asStr(p['playerId']);
       const row = Number(p['row'] ?? 0);
+      const solveMs = typeof p['solveMs'] === 'number' ? p['solveMs'] : undefined;
       const rounds = room.series.rounds.map((r) => {
         if (r.index !== roundIndex) return r;
         const pr = r.players[playerId];
@@ -323,6 +418,7 @@ export function applyServerFrame(prev: FrameStatePatch, frame: ServerEnvelope): 
               ...pr,
               status: 'solved' as const,
               totalRows: Math.max(pr.totalRows, row + 1),
+              ...(solveMs !== undefined ? { solveMs } : {}),
             },
           },
         };

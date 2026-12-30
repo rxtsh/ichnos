@@ -3,6 +3,7 @@ import type { ProjectedRoomState } from '@ichnos/protocol';
 import type { PaletteId } from '../lib/colors.js';
 import { navigate } from '../lib/router.js';
 import { buildShareText, downloadShareCardPng } from '../lib/share.js';
+import { useGameStore } from '../store/game-store.js';
 
 interface SeriesCompleteViewProps {
   readonly room: ProjectedRoomState;
@@ -10,7 +11,9 @@ interface SeriesCompleteViewProps {
 }
 
 export function SeriesCompleteView({ room, paletteId }: SeriesCompleteViewProps) {
+  const restartSeries = useGameStore((s) => s.restartSeries);
   const [copied, setCopied] = useState(false);
+  const isHost = room.hostId === room.you.playerId;
   const series = room.series;
   const standings = series?.finalStandings ?? [];
   const nameById = new Map(room.players.map((p) => [p.playerId, p.name]));
@@ -105,12 +108,37 @@ export function SeriesCompleteView({ room, paletteId }: SeriesCompleteViewProps)
       )}
 
       <div className="flex flex-wrap justify-center gap-2 pt-2">
+        {isHost ? (
+          <button
+            type="button"
+            onClick={restartSeries}
+            className="accent-btn rounded-xl px-4 py-2 text-xs font-semibold focus-visible:outline-2"
+          >
+            Back to Lobby (New Game)
+          </button>
+        ) : (
+          <span
+            className="flex items-center rounded-xl border px-3 py-2 text-xs"
+            style={{
+              borderColor: 'var(--border-subtle)',
+              backgroundColor: 'var(--bg-input)',
+              color: 'var(--text-muted)',
+            }}
+          >
+            Waiting for host to restart...
+          </span>
+        )}
         <button
           type="button"
           onClick={() => {
             void copyShare();
           }}
-          className="accent-btn rounded-xl px-4 py-2 text-xs font-semibold focus-visible:outline-2"
+          className="rounded-xl border px-4 py-2 text-xs font-semibold transition hover:opacity-90 focus-visible:outline-2"
+          style={{
+            borderColor: 'var(--border-strong)',
+            backgroundColor: 'var(--bg-input)',
+            color: 'var(--text-primary)',
+          }}
         >
           {copied ? 'Copied emoji grid ✓' : 'Share text (spoiler-free)'}
         </button>

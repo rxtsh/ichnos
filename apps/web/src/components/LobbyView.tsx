@@ -5,12 +5,17 @@ import { useGameStore } from '../store/game-store.js';
 export function LobbyView({ room }: { readonly room: ProjectedRoomState }) {
   const updateSettings = useGameStore((s) => s.updateSettings);
   const startSeries = useGameStore((s) => s.startSeries);
+  const voteKick = useGameStore((s) => s.voteKick);
   const [copied, setCopied] = useState(false);
 
   const isHost = room.hostId === room.you.playerId;
   const connectedPlayers = room.players.filter(
     (p) => p.role === 'player' && p.presence === 'connected',
   );
+  const hasReconnecting = room.players.some(
+    (p) => p.role === 'player' && p.presence === 'reconnecting',
+  );
+  const canStart = isHost && connectedPlayers.length >= 2 && !hasReconnecting;
   const inviteUrl = `${window.location.origin}/r/${room.code}`;
 
   const copyLink = async () => {
@@ -68,27 +73,67 @@ export function LobbyView({ room }: { readonly room: ProjectedRoomState }) {
         >
           Players ({room.players.length}/8)
         </h2>
-        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {room.players.map((p) => (
-            <li
-              key={p.playerId}
-              className="flex items-center justify-between rounded-lg border px-2.5 py-2 text-xs"
-              style={{
-                borderColor: 'var(--border-subtle)',
-                backgroundColor: 'var(--bg-input)',
-              }}
-            >
-              <span className="truncate font-medium" style={{ color: 'var(--text-primary)' }}>
-                {p.name}
-              </span>
-              <span
-                className="ml-1 font-mono text-[10px] font-bold"
-                style={{ color: 'var(--accent)' }}
+        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {room.players.map((p) => {
+            const isSelf = p.playerId === room.you.playerId;
+            const eligibleCount = room.players.filter(
+              (pl) => pl.playerId !== p.playerId && pl.presence === 'connected',
+            ).length;
+            const votes = room.kickVotes?.[p.playerId] ?? [];
+            const hasVoted = votes.includes(room.you.playerId);
+            return (
+              <li
+                key={p.playerId}
+                className="flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs"
+                style={{
+                  borderColor: 'var(--border-subtle)',
+                  backgroundColor: 'var(--bg-input)',
+                }}
               >
-                {p.playerId === room.hostId ? 'HOST' : p.role === 'spectator' ? 'SPEC' : ''}
-              </span>
-            </li>
-          ))}
+                <div className="flex min-w-0 items-center gap-2">
+                  <span
+                    className="h-2 w-2 shrink-0 rounded-full"
+                    style={{
+                      backgroundColor:
+                        p.presence === 'connected' ? 'var(--accent)' : 'var(--accent-2)',
+                    }}
+                    title={p.presence}
+                  />
+                  <span className="truncate font-medium" style={{ color: 'var(--text-primary)' }}>
+                    {p.name}
+                  </span>
+                  <span
+                    className="font-mono text-[10px] font-bold"
+                    style={{ color: 'var(--accent)' }}
+                  >
+                    {p.playerId === room.hostId ? 'HOST' : p.role === 'spectator' ? 'SPEC' : ''}
+                  </span>
+                </div>
+
+                {!isSelf && eligibleCount >= 1 && p.presence !== 'abandoned' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      voteKick(p.playerId);
+                    }}
+                    className="shrink-0 rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold transition hover:opacity-90"
+                    style={{
+                      borderColor: hasVoted ? '#ef4444' : 'var(--border-strong)',
+                      backgroundColor: hasVoted ? 'rgba(239, 68, 68, 0.16)' : 'transparent',
+                      color: hasVoted ? '#f87171' : 'var(--text-muted)',
+                    }}
+                    title="Vote to kick this player (unanimous)"
+                  >
+                    {hasVoted
+                      ? `Voted ${votes.length}/${eligibleCount}`
+                      : votes.length > 0
+                        ? `Kick ${votes.length}/${eligibleCount}`
+                        : 'Kick'}
+                  </button>
+                )}
+              </li>
+            );
+          })}
         </ul>
       </div>
 
@@ -153,7 +198,7 @@ export function LobbyView({ room }: { readonly room: ProjectedRoomState }) {
               onChange={(e) => {
                 const v = e.target.value;
                 updateSettings({
-                  suddenDeathS: v === 'off' ? 'off' : (Number(v) as 30 | 45 | 60),
+                  suddenDeathS: v === 'off' ? 'off' : (Number(v) as 30 | 45 | 60 | 120),
                 });
               }}
               className="rounded-lg border px-2 py-1.5 disabled:opacity-60"
@@ -163,9 +208,10 @@ export function LobbyView({ room }: { readonly room: ProjectedRoomState }) {
                 color: 'var(--text-primary)',
               }}
             >
-              <option value={30}>30s</option>
-              <option value={45}>45s</option>
+              <option value={120}>2m (120s)</option>
               <option value={60}>60s</option>
+              <option value={45}>45s</option>
+              <option value={30}>30s</option>
               <option value="off">Off</option>
             </select>
           </label>
@@ -196,14 +242,16 @@ export function LobbyView({ room }: { readonly room: ProjectedRoomState }) {
         <div className="mt-4">
           <button
             type="button"
-            disabled={!isHost || connectedPlayers.length < 2}
+            disabled={!canStart}
             onClick={startSeries}
             className="accent-btn w-full rounded-xl px-4 py-2.5 text-sm font-semibold focus-visible:outline-2 disabled:opacity-40"
           >
             {isHost
               ? connectedPlayers.length < 2
                 ? 'Waiting for at least 2 players...'
-                : 'Start Series'
+                : hasReconnecting
+                  ? 'Waiting for all players in lobby...'
+                  : 'Start Game'
               : 'Waiting for host to start...'}
           </button>
         </div>

@@ -27,7 +27,7 @@ export interface Settings {
   readonly rounds: 1 | 3 | 5;
   readonly revealDelayMs: 0 | 2000 | 4000 | 8000;
   readonly hardMode: boolean;
-  readonly suddenDeathS: 30 | 45 | 60 | 'off';
+  readonly suddenDeathS: 30 | 45 | 60 | 120 | 'off';
 }
 
 export interface PlayerInfo {
@@ -102,6 +102,8 @@ export interface RoomState {
   readonly settings: Settings;
   readonly players: Readonly<Record<PlayerId, PlayerInfo>>;
   readonly series?: SeriesState;
+  readonly readyEndsAt?: number;
+  readonly kickVotes?: Readonly<Record<PlayerId, readonly PlayerId[]>>;
   readonly seq: number;
 }
 
@@ -162,6 +164,12 @@ export type InboundEvent =
       readonly word: string;
     }
   | { readonly type: 'round.skip_settled'; readonly playerId: PlayerId }
+  | { readonly type: 'series.restart'; readonly playerId: PlayerId }
+  | {
+      readonly type: 'vote_kick.cast';
+      readonly playerId: PlayerId;
+      readonly targetPlayerId: PlayerId;
+    }
   | { readonly type: 'timer.ready_end' }
   | {
       readonly type: 'timer.reveal_due';
@@ -197,6 +205,24 @@ export type EmittedEvent =
       readonly roundIndex: number;
       readonly readyEndsAt: number;
     }
+  | {
+      readonly type: 'round.ready';
+      readonly roundIndex: number;
+      readonly readyEndsAt: number;
+    }
+  | {
+      readonly type: 'series.restarted';
+      readonly hostId: PlayerId;
+      readonly players: Readonly<Record<PlayerId, PlayerInfo>>;
+      readonly settings: Settings;
+    }
+  | {
+      readonly type: 'vote_kick.updated';
+      readonly targetPlayerId: PlayerId;
+      readonly votes: readonly PlayerId[];
+      readonly required: number;
+    }
+  | { readonly type: 'player.kicked'; readonly playerId: PlayerId }
   | {
       readonly type: 'round.started';
       readonly roundIndex: number;

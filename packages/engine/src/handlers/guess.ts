@@ -198,9 +198,15 @@ export function handleGuessSubmit(
     );
   }
 
-  // First solve starts sudden death if enabled.
+  // Sudden death (default 2m) starts when a player solves OR more than half are out of guesses.
+  const totalPlayers = Object.keys(updatedRound.players).length;
+  const exhaustedCount = Object.values(updatedRound.players).filter(
+    (p) => p.status === 'exhausted',
+  ).length;
+  const shouldTriggerSuddenDeath = solved || exhaustedCount > totalPlayers / 2;
+
   if (
-    solved &&
+    shouldTriggerSuddenDeath &&
     updatedRound.suddenDeathEndsAt === undefined &&
     state.settings.suddenDeathS !== 'off'
   ) {

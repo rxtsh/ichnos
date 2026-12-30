@@ -25,6 +25,7 @@ export interface ProjectedPlayerRound {
   readonly revealedPatterns: readonly Pattern[];
   readonly totalRows: number;
   readonly ownRows?: readonly GuessRow[];
+  readonly solveMs?: number;
   readonly placement?: number;
   readonly points: number;
 }
@@ -63,6 +64,8 @@ export interface ProjectedRoomState {
     readonly rounds: readonly ProjectedRoundState[];
     readonly finalStandings?: readonly SeriesStanding[];
   };
+  readonly readyEndsAt?: number;
+  readonly kickVotes?: Readonly<Record<PlayerId, readonly PlayerId[]>>;
   readonly seq: number;
 }
 

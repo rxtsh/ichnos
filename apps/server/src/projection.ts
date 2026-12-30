@@ -38,11 +38,14 @@ function projectRoundFor(
 
     const revealedPatterns = pr.rows.slice(0, publicRevealedCount).map((r) => r.pattern);
 
+    const lastSolveMs = pr.status === 'solved' ? pr.rows[pr.rows.length - 1]?.solveMs : undefined;
+
     players[playerId] = {
       status: pr.status,
       revealedPatterns,
       totalRows: pr.rows.length,
       ...(isOwner || isSettled ? { ownRows: pr.rows } : {}),
+      ...(lastSolveMs !== undefined ? { solveMs: lastSolveMs } : {}),
       ...(isSettled && pr.placement !== undefined ? { placement: pr.placement } : {}),
       points: isSettled ? pr.points : 0,
     };
@@ -122,6 +125,8 @@ export function projectStateFor(
           },
         }
       : {}),
+    ...(state.readyEndsAt !== undefined ? { readyEndsAt: state.readyEndsAt } : {}),
+    ...(state.kickVotes !== undefined ? { kickVotes: state.kickVotes } : {}),
     seq: state.seq,
   };
 }
@@ -223,6 +228,10 @@ export function projectFor(
     case 'host.changed':
     case 'settings.updated':
     case 'series.started':
+    case 'round.ready':
+    case 'series.restarted':
+    case 'vote_kick.updated':
+    case 'player.kicked':
     case 'player.exhausted':
     case 'sudden_death.started':
     case 'series.completed': {

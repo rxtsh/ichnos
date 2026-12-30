@@ -50,7 +50,13 @@ export const SettingsSchema = z.object({
   rounds: z.union([z.literal(1), z.literal(3), z.literal(5)]),
   revealDelayMs: z.union([z.literal(0), z.literal(2000), z.literal(4000), z.literal(8000)]),
   hardMode: z.boolean(),
-  suddenDeathS: z.union([z.literal(30), z.literal(45), z.literal(60), z.literal('off')]),
+  suddenDeathS: z.union([
+    z.literal(30),
+    z.literal(45),
+    z.literal(60),
+    z.literal(120),
+    z.literal('off'),
+  ]),
 });
 export const PartialSettingsSchema = SettingsSchema.partial();
 export type WireSettings = z.infer<typeof SettingsSchema>;

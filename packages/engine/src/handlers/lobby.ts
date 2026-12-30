@@ -30,7 +30,8 @@ import type {
   Settings,
   TimerOp,
 } from '../types.js';
-import { advanceAfterSettled, settleRound } from './series.js';
+import { advanceAfterSettled, restartToLobby, settleRound } from './series.js';
+import { pruneKickVotes } from './vote-kick.js';
 
 function isValidPartialSettings(partial: Partial<Settings>): boolean {
   if (partial.rounds !== undefined && !ALLOWED_ROUNDS.includes(partial.rounds)) {
@@ -156,7 +157,7 @@ export function handleLeave(
     }
   }
 
-  let nextState: RoomState = { ...state, players: nextPlayers, hostId };
+  let nextState: RoomState = pruneKickVotes({ ...state, players: nextPlayers, hostId });
 
   if (nextState.phase === 'ROUND_LIVE') {
     const round = getCurrentRound(nextState);
@@ -225,6 +226,17 @@ export function handleSeriesStart(
       'At least 2 connected players required',
     );
   }
+  const hasReconnecting = Object.values(state.players).some(
+    (p) => p.role === 'player' && p.presence === 'reconnecting',
+  );
+  if (hasReconnecting) {
+    return errorResult(
+      state,
+      event.playerId,
+      'invalid_payload',
+      'Wait for all players to be connected in the lobby before starting',
+    );
+  }
 
   const round0: RoundState = {
     index: 0,
@@ -244,7 +256,7 @@ export function handleSeriesStart(
 
   const readyEndsAt = ctx.now + READY_COUNTDOWN_MS;
   return {
-    state: { ...state, phase: 'ROUND_READY', series },
+    state: { ...state, phase: 'ROUND_READY', series, readyEndsAt },
     events: [
       {
         type: 'series.started',
@@ -270,4 +282,17 @@ export function handleSkipSettled(
     return errorResult(state, event.playerId, 'not_host', 'Only host can skip interstitial');
   }
   return advanceAfterSettled(state, ctx);
+}
+
+export function handleSeriesRestart(
+  state: RoomState,
+  event: Extract<InboundEvent, { type: 'series.restart' }>,
+): ReduceResult {
+  if (state.phase !== 'SERIES_COMPLETE') {
+    return errorResult(state, event.playerId, 'lobby_only', 'Series is not complete yet');
+  }
+  if (event.playerId !== state.hostId) {
+    return errorResult(state, event.playerId, 'not_host', 'Only host can restart the series');
+  }
+  return restartToLobby(state, state.hostId);
 }

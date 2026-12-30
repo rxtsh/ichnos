@@ -1,11 +1,13 @@
 import { useEffect, useState, type SubmitEvent } from 'react';
 import { Board } from '../components/Board.js';
 import { ChatPanel } from '../components/ChatPanel.js';
+import { CountdownOverlay } from '../components/CountdownOverlay.js';
 import { Keyboard } from '../components/Keyboard.js';
 import { LobbyView } from '../components/LobbyView.js';
 import { OpponentsRail } from '../components/OpponentsRail.js';
 import { RoundSettledView } from '../components/RoundSettledView.js';
 import { SeriesCompleteView } from '../components/SeriesCompleteView.js';
+import { formatElapsedMs } from '../lib/format-time.js';
 import { useGameStore } from '../store/game-store.js';
 
 export function RoomPage({ code }: { readonly code: string }) {
@@ -135,10 +137,14 @@ export function RoomPage({ code }: { readonly code: string }) {
   const isSpectator = room.you.role === 'spectator';
   const inputLocked = isSpectator || myRound?.status !== 'racing' || pendingGuess !== null;
 
-  const suddenDeathRemaining =
-    round?.suddenDeathEndsAt !== undefined
-      ? Math.max(0, Math.ceil((round.suddenDeathEndsAt - now) / 1000))
-      : null;
+  const suddenDeathRemainingMs =
+    round?.suddenDeathEndsAt !== undefined ? Math.max(0, round.suddenDeathEndsAt - now) : null;
+  const elapsedMs =
+    round !== undefined && round.startedAt > 0
+      ? myRound?.status === 'solved' && myRound.solveMs !== undefined
+        ? myRound.solveMs
+        : Math.max(0, now - round.startedAt)
+      : 0;
 
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-2 py-3 sm:px-4">
@@ -166,15 +172,7 @@ export function RoomPage({ code }: { readonly code: string }) {
       {room.phase === 'LOBBY' && <LobbyView room={room} />}
 
       {room.phase === 'ROUND_READY' && (
-        <div className="mx-auto flex flex-col items-center gap-2 py-16 text-center">
-          <p className="text-xs tracking-wider text-zinc-400 uppercase">
-            Round {(series?.current ?? 0) + 1} of {series?.roundCount ?? 3}
-          </p>
-          <p className="font-mono-wordmark text-4xl font-bold" style={{ color: 'var(--accent)' }}>
-            Get ready...
-          </p>
-          <p className="text-xs text-zinc-500">Same word. Same clock.</p>
-        </div>
+        <CountdownOverlay readyEndsAt={room.readyEndsAt} roundIndex={series?.current ?? 0} />
       )}
 
       {room.phase === 'ROUND_LIVE' && (
@@ -184,22 +182,46 @@ export function RoomPage({ code }: { readonly code: string }) {
           </div>
 
           <div className="order-2 flex flex-col items-center gap-3">
-            {suddenDeathRemaining !== null && (
+            {suddenDeathRemainingMs !== null && (
               <div
                 role="status"
-                className="w-full max-w-md rounded-lg border border-amber-500/70 bg-amber-950/60 px-3 py-1.5 text-center font-mono text-xs font-bold text-amber-300"
+                className="w-full max-w-md rounded-xl border border-amber-500/70 bg-amber-950/60 px-3 py-1.5 text-center font-mono text-xs font-bold text-amber-300"
               >
-                SUDDEN DEATH — {suddenDeathRemaining}s remaining
+                SUDDEN DEATH — {formatElapsedMs(suddenDeathRemainingMs)} remaining
               </div>
             )}
 
-            <div className="text-xs font-mono text-zinc-400">
-              Round {(series?.current ?? 0) + 1}/{series?.roundCount ?? 3}
+            <div className="flex flex-wrap items-center justify-center gap-2 font-mono text-xs">
+              <span
+                className="rounded-lg border px-2.5 py-1"
+                style={{
+                  borderColor: 'var(--border-subtle)',
+                  backgroundColor: 'var(--bg-surface)',
+                  color: 'var(--text-secondary)',
+                }}
+              >
+                Round {(series?.current ?? 0) + 1}/{series?.roundCount ?? 3}
+              </span>
+              <span
+                className="rounded-lg border px-2.5 py-1 font-bold"
+                style={{
+                  borderColor: 'var(--accent-border)',
+                  backgroundColor: 'var(--accent-soft)',
+                  color: 'var(--accent)',
+                }}
+                aria-label="Elapsed time"
+              >
+                ⏱ {formatElapsedMs(elapsedMs)}
+              </span>
               {myRound?.status === 'solved' && (
-                <span className="ml-2 font-semibold text-teal-400">Solved! Input locked.</span>
+                <span className="font-semibold" style={{ color: 'var(--accent)' }}>
+                  Solved! Input locked.
+                </span>
               )}
               {myRound?.status === 'exhausted' && (
-                <span className="ml-2 font-semibold text-zinc-300">Out of guesses.</span>
+                <span className="font-semibold" style={{ color: 'var(--text-secondary)' }}>
+                  Out of guesses.
+                </span>
               )}
             </div>
 

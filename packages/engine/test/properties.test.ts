@@ -52,7 +52,7 @@ const LEGAL_TRANSITIONS: Readonly<Record<Phase, readonly Phase[]>> = {
   ROUND_READY: ['ROUND_READY', 'ROUND_LIVE'],
   ROUND_LIVE: ['ROUND_LIVE', 'ROUND_SETTLED'],
   ROUND_SETTLED: ['ROUND_SETTLED', 'ROUND_READY', 'SERIES_COMPLETE'],
-  SERIES_COMPLETE: ['SERIES_COMPLETE'],
+  SERIES_COMPLETE: ['SERIES_COMPLETE', 'LOBBY'],
 };
 
 const eventArb: fc.Arbitrary<{ event: DomainEvent; dt: number; rttCreditMs: number }> = fc.record({
