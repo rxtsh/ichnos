@@ -339,20 +339,16 @@ export function RoundTimeline({ code, compact = false, refreshKey = 0 }: RoundTi
                         >
                           Guess {(ev.data.row ?? 0) + 1}/6
                         </span>
-                        <span className="flex items-center gap-0.5">
-                          {Array.from(ev.data.word ?? '').map((ch, idx) => {
-                            const tile = ev.data.pattern?.[idx] ?? 'A';
-                            return (
-                              <span
-                                key={idx}
-                                style={{ backgroundColor: palette[tile].hex }}
-                                className="inline-flex h-5 w-5 items-center justify-center rounded-[3px] font-mono text-[10px] font-bold text-white"
-                                title={palette[tile].label}
-                              >
-                                {ch}
-                              </span>
-                            );
-                          })}
+                        <span className="flex items-center gap-0.5" aria-label="Color pattern">
+                          {(ev.data.pattern ?? []).map((tile, idx) => (
+                            <span
+                              key={idx}
+                              style={{ backgroundColor: palette[tile].hex }}
+                              className="inline-block h-5 w-5 rounded-[3px]"
+                              title={palette[tile].label}
+                              aria-hidden="true"
+                            />
+                          ))}
                         </span>
                       </>
                     )}

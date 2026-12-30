@@ -176,6 +176,13 @@ export function createIchnosServer(overrides: Partial<ServerConfig> = {}): Ichno
         ) {
           players[data.playerId] = { name: data.name, avatar: data.avatar ?? '🐺' };
         }
+        // Strip guessed words from timeline events so only color patterns & timings are exposed.
+        if (data.type === 'guess.accepted') {
+          const rest = Object.fromEntries(
+            Object.entries(e.env.data as Record<string, unknown>).filter(([k]) => k !== 'word'),
+          );
+          return { seq: e.seq, kind: e.env.kind, data: rest, createdAt: e.createdAt };
+        }
         return { seq: e.seq, kind: e.env.kind, data: e.env.data, createdAt: e.createdAt };
       })
       .filter((e) => e !== null);
