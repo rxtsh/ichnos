@@ -31,10 +31,13 @@ interface SocketSession {
   room: RoomActor | undefined;
 }
 
+const HEARTBEAT_INTERVAL_MS = 15_000;
+const MAX_MISSED_PONGS = 3;
+
 export class WsGateway {
   private readonly wss: WebSocketServer;
   private readonly sessions = new Map<WebSocket, SocketSession>();
-  private readonly alive = new WeakMap<WebSocket, boolean>();
+  private readonly missedPongs = new WeakMap<WebSocket, number>();
   private readonly ipLimiter = new SlidingWindowLimiter();
   private readonly heartbeatTimer: NodeJS.Timeout;
 
@@ -50,32 +53,34 @@ export class WsGateway {
     });
 
     // Protocol-level WS ping every 15s keeps Fly.io proxy & NATs from dropping idle sockets.
+    // Closes only after 3 consecutive missed pongs (4th tick, ~60s) for mobile backgrounding.
     this.heartbeatTimer = setInterval(() => {
       for (const ws of this.sessions.keys()) {
         if (ws.readyState !== 1) continue;
-        if (this.alive.get(ws) === false) {
+        const missed = this.missedPongs.get(ws) ?? 0;
+        if (missed >= MAX_MISSED_PONGS) {
           ws.terminate();
           continue;
         }
-        this.alive.set(ws, false);
+        this.missedPongs.set(ws, missed + 1);
         ws.ping();
       }
-    }, 15_000);
+    }, HEARTBEAT_INTERVAL_MS);
     this.heartbeatTimer.unref();
 
     this.wss.on('connection', (ws: WebSocket, req: IncomingMessage, playerId: string) => {
       const ip = req.socket.remoteAddress ?? 'unknown';
       const session: SocketSession = { playerId, ip, room: undefined };
       this.sessions.set(ws, session);
-      this.alive.set(ws, true);
+      this.missedPongs.set(ws, 0);
       this.metrics.socketsConnected.set(this.sessions.size);
 
       ws.on('pong', () => {
-        this.alive.set(ws, true);
+        this.missedPongs.set(ws, 0);
       });
 
       ws.on('message', (data) => {
-        this.alive.set(ws, true);
+        this.missedPongs.set(ws, 0);
         const text =
           typeof data === 'string'
             ? data

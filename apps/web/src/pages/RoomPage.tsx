@@ -184,18 +184,21 @@ export function RoomPage({ code }: { readonly code: string }) {
       )}
 
       {room.phase === 'ROUND_LIVE' && (
-        <div className="grid gap-4 lg:grid-cols-[220px_1fr]">
+        <div className="grid w-full items-start gap-4 lg:grid-cols-[1fr_minmax(0,490px)_1fr]">
           <SuddenDeathPopup
             endsAt={round?.suddenDeathEndsAt}
             roundIndex={series?.current ?? 0}
             remainingMs={suddenDeathRemainingMs ?? 0}
           />
 
-          <div className="order-1">
+          {/* Empty left spacer on desktop so the game stays strictly centered */}
+          <div className="hidden lg:order-1 lg:block" aria-hidden="true" />
+
+          <div className="order-1 w-full lg:order-3 lg:w-[220px] lg:justify-self-end">
             <OpponentsRail room={room} paletteId={paletteId} />
           </div>
 
-          <div className="order-2 flex flex-col items-center gap-3">
+          <div className="order-2 flex w-full flex-col items-center gap-3">
             <div
               data-player-id={room.you.playerId}
               className="flex flex-wrap items-center justify-center gap-2 font-mono text-xs"
