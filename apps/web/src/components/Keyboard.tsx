@@ -4,7 +4,7 @@ import { getPalette, type PaletteId } from '../lib/colors.js';
 const ROWS = [
   ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'],
   ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L'],
-  ['ENTER', 'Z', 'X', 'C', 'V', 'B', 'N', 'M', 'BACK'],
+  ['BACK', 'Z', 'X', 'C', 'V', 'B', 'N', 'M', 'ENTER'],
 ] as const;
 
 const RANK: Readonly<Record<Tile, number>> = { A: 1, P: 2, C: 3 };

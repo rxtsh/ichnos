@@ -40,6 +40,7 @@ interface GameStore {
   theme: ThemeMode;
   avatar: string;
   customEmojis: readonly string[];
+  useNativeKeyboard: boolean;
   chatOpen: boolean;
   unreadChat: number;
   lastChatPopup: { readonly id: string; readonly msg: ChatMessagePayload } | null;
@@ -60,6 +61,7 @@ interface GameStore {
   voteKick: (targetPlayerId: string) => void;
   skipSettled: () => void;
   setInputChar: (ch: string) => void;
+  setInput: (raw: string) => void;
   backspace: () => void;
   submitGuess: () => void;
   sendChat: (text: string) => void;
@@ -70,6 +72,7 @@ interface GameStore {
   setAvatar: (emoji: string) => void;
   addCustomEmoji: (emoji: string) => void;
   removeCustomEmoji: (emoji: string) => void;
+  toggleNativeKeyboard: () => void;
   setChatOpen: (open: boolean) => void;
   dismissChatPopup: () => void;
   clearToast: () => void;
@@ -184,6 +187,14 @@ function loadCustomEmojis(): string[] {
       : [];
   } catch {
     return [];
+  }
+}
+
+function loadUseNativeKeyboard(): boolean {
+  try {
+    return localStorage.getItem('ichnos:nativeKeyboard') === '1';
+  } catch {
+    return false;
   }
 }
 
@@ -391,6 +402,7 @@ export const useGameStore = create<GameStore>((set, get) => {
     theme: loadTheme(),
     avatar: loadAvatar(),
     customEmojis: loadCustomEmojis(),
+    useNativeKeyboard: loadUseNativeKeyboard(),
     chatOpen: false,
     unreadChat: 0,
     lastChatPopup: null,
@@ -551,6 +563,16 @@ export const useGameStore = create<GameStore>((set, get) => {
       set({ currentInput: s.currentInput + ch.toUpperCase() });
     },
 
+    setInput: (raw) => {
+      const s = get();
+      if (s.room?.phase !== 'ROUND_LIVE' || s.pendingGuess !== null) return;
+      const cleaned = raw
+        .replace(/[^a-zA-Z]/g, '')
+        .toUpperCase()
+        .slice(0, 5);
+      set({ currentInput: cleaned });
+    },
+
     backspace: () => {
       const s = get();
       if (s.pendingGuess !== null) return;
@@ -649,6 +671,16 @@ export const useGameStore = create<GameStore>((set, get) => {
         // ignore
       }
       set({ customEmojis: next });
+    },
+
+    toggleNativeKeyboard: () => {
+      const next = !get().useNativeKeyboard;
+      try {
+        localStorage.setItem('ichnos:nativeKeyboard', next ? '1' : '0');
+      } catch {
+        // ignore
+      }
+      set({ useNativeKeyboard: next });
     },
 
     setChatOpen: (open) => {

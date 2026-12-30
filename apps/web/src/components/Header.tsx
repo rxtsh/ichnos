@@ -11,6 +11,8 @@ export function Header() {
   const theme = useGameStore((s) => s.theme);
   const toggleTheme = useGameStore((s) => s.toggleTheme);
   const leaveRoom = useGameStore((s) => s.leaveRoom);
+  const useNativeKeyboard = useGameStore((s) => s.useNativeKeyboard);
+  const toggleNativeKeyboard = useGameStore((s) => s.toggleNativeKeyboard);
   const paletteId = useGameStore((s) => s.paletteId);
   const palette = getPalette(paletteId);
   const reduceMotion = useReducedMotion() === true;
@@ -323,6 +325,35 @@ export function Header() {
                     className="h-3.5 w-3.5 rounded-[3px]"
                     style={{ backgroundColor: palette.P.hex }}
                   />
+                </span>
+              </button>
+
+              <button
+                type="button"
+                role="switch"
+                aria-checked={useNativeKeyboard}
+                onClick={toggleNativeKeyboard}
+                className="touch-key flex w-full items-center justify-between rounded-xl border px-3.5 py-3 text-left text-sm font-medium"
+                style={{
+                  borderColor: useNativeKeyboard ? 'var(--accent-border)' : 'var(--border-subtle)',
+                  backgroundColor: useNativeKeyboard ? 'var(--accent-soft)' : 'var(--bg-input)',
+                  color: 'var(--text-primary)',
+                }}
+              >
+                <div className="min-w-0 pr-2">
+                  <p>Built-in Keyboard</p>
+                  <p className="text-[11px] font-normal" style={{ color: 'var(--text-muted)' }}>
+                    {useNativeKeyboard ? 'On-screen keys hidden' : 'Use phone keyboard instead'}
+                  </p>
+                </div>
+                <span
+                  className="shrink-0 rounded-md px-2 py-0.5 font-mono text-[11px] font-bold"
+                  style={{
+                    backgroundColor: useNativeKeyboard ? 'var(--accent)' : 'var(--bg-elevated)',
+                    color: useNativeKeyboard ? '#ffffff' : 'var(--text-muted)',
+                  }}
+                >
+                  {useNativeKeyboard ? 'ON' : 'OFF'}
                 </span>
               </button>
 

@@ -1,4 +1,4 @@
-import { useEffect, useState, type SubmitEvent } from 'react';
+import { useEffect, useRef, useState, type SubmitEvent } from 'react';
 import { AvatarPicker } from '../components/AvatarPicker.js';
 import { Board } from '../components/Board.js';
 import { ChatWidget } from '../components/ChatWidget.js';
@@ -20,18 +20,21 @@ export function RoomPage({ code }: { readonly code: string }) {
   const currentInput = useGameStore((s) => s.currentInput);
   const pendingGuess = useGameStore((s) => s.pendingGuess);
   const paletteId = useGameStore((s) => s.paletteId);
+  const useNativeKeyboard = useGameStore((s) => s.useNativeKeyboard);
   const avatar = useGameStore((s) => s.avatar);
   const autoResuming = useGameStore((s) => s.autoResuming);
   const setAvatar = useGameStore((s) => s.setAvatar);
   const joinRoom = useGameStore((s) => s.joinRoom);
   const resumeIfSaved = useGameStore((s) => s.resumeIfSaved);
   const setInputChar = useGameStore((s) => s.setInputChar);
+  const setInput = useGameStore((s) => s.setInput);
   const backspace = useGameStore((s) => s.backspace);
   const submitGuess = useGameStore((s) => s.submitGuess);
   const handleVisibilityChange = useGameStore((s) => s.handleVisibilityChange);
 
   const [joinName, setJoinName] = useState(() => loadSavedPlayerName());
   const [now, setNow] = useState(() => Date.now());
+  const mobileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Automatically resume saved session on page refresh (no re-entering name).
   useEffect(() => {
@@ -311,21 +314,90 @@ export function RoomPage({ code }: { readonly code: string }) {
               )}
             </div>
 
-            <Board
-              rows={ownRows}
-              currentInput={currentInput}
-              pendingWord={pendingGuess?.word ?? null}
-              paletteId={paletteId}
-            />
+            <div
+              onClick={() => {
+                if (useNativeKeyboard && !isSpectator && myRound?.status === 'racing') {
+                  mobileInputRef.current?.focus();
+                }
+              }}
+              className={
+                useNativeKeyboard && !isSpectator && myRound?.status === 'racing'
+                  ? 'cursor-text'
+                  : undefined
+              }
+            >
+              <Board
+                rows={ownRows}
+                currentInput={currentInput}
+                pendingWord={pendingGuess?.word ?? null}
+                paletteId={paletteId}
+              />
+            </div>
 
-            <Keyboard
-              rows={ownRows}
-              paletteId={paletteId}
-              disabled={inputLocked}
-              onChar={setInputChar}
-              onBackspace={backspace}
-              onEnter={submitGuess}
-            />
+            {useNativeKeyboard && !isSpectator && myRound?.status === 'racing' && (
+              <form
+                onSubmit={(e: SubmitEvent<HTMLFormElement>) => {
+                  e.preventDefault();
+                  submitGuess();
+                  // Keep focus so mobile keyboard stays open and automatically moves to next row.
+                  mobileInputRef.current?.focus();
+                }}
+                className="flex w-full max-w-[320px] items-center gap-2 sm:hidden"
+              >
+                <input
+                  ref={mobileInputRef}
+                  type="text"
+                  inputMode="text"
+                  enterKeyHint="send"
+                  autoCapitalize="characters"
+                  autoComplete="off"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  value={currentInput}
+                  maxLength={5}
+                  readOnly={pendingGuess !== null}
+                  onChange={(e) => {
+                    setInput(e.target.value);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Backspace' && currentInput.length > 0) {
+                      return;
+                    }
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      submitGuess();
+                      mobileInputRef.current?.focus();
+                    }
+                  }}
+                  placeholder="Type 5 letters..."
+                  aria-label="Guess word using mobile keyboard"
+                  className="h-11 min-w-0 flex-1 rounded-xl border px-3 text-center font-mono text-base font-bold tracking-[0.25em] uppercase focus:outline-none"
+                  style={{
+                    borderColor: 'var(--accent-border)',
+                    backgroundColor: 'var(--bg-input)',
+                    color: 'var(--text-primary)',
+                  }}
+                />
+                <button
+                  type="submit"
+                  disabled={pendingGuess !== null || currentInput.length !== 5}
+                  className="accent-btn touch-key h-11 shrink-0 rounded-xl px-4 text-xs font-semibold disabled:opacity-40"
+                >
+                  Enter
+                </button>
+              </form>
+            )}
+
+            <div className={`w-full ${useNativeKeyboard ? 'hidden sm:block' : ''}`}>
+              <Keyboard
+                rows={ownRows}
+                paletteId={paletteId}
+                disabled={inputLocked}
+                onChar={setInputChar}
+                onBackspace={backspace}
+                onEnter={submitGuess}
+              />
+            </div>
           </div>
         </div>
       )}
