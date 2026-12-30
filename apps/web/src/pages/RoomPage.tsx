@@ -354,7 +354,6 @@ export function RoomPage({ code }: { readonly code: string }) {
                   autoCorrect="off"
                   spellCheck={false}
                   value={currentInput}
-                  maxLength={5}
                   readOnly={pendingGuess !== null}
                   onChange={(e) => {
                     setInput(e.target.value);
@@ -407,7 +406,7 @@ export function RoomPage({ code }: { readonly code: string }) {
       {room.phase === 'SERIES_COMPLETE' && <SeriesCompleteView room={room} />}
 
       {/* Separate quick emoji reaction bar (6 defaults + custom + button) */}
-      <div className="mt-1 pb-14 sm:mt-2 sm:pb-16">
+      <div className="mt-1 pb-20 sm:mt-2 sm:pb-16">
         <ReactionBar />
       </div>
 

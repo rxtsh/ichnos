@@ -190,8 +190,8 @@ export function RulesContent() {
         <p className="text-xs">
           Ranking uses server receive time minus a clamped RTT credit (minimum of the last 5 pings ÷
           2, capped at <strong>150ms</strong>). Each round publishes a SHA-256 commitment at start
-          and reveals the word + salt at settlement so your browser verifies the answer was never
-          changed mid-round.
+          and reveals the word + salt at settlement so the answer can be independently audited as
+          unchanged mid-round.
         </p>
       </section>
     </div>

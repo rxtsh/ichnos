@@ -38,7 +38,12 @@ export class RoomManager {
     }
 
     let code = generateRoomCode();
-    while (this.byCode.has(code)) {
+    let attempts = 0;
+    while (this.byCode.has(code) || this.eventLog.getRoomByCode(code) !== undefined) {
+      attempts++;
+      if (attempts >= 1_000) {
+        return undefined;
+      }
       code = generateRoomCode();
     }
 

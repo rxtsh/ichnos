@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRoomState } from '@ichnos/engine';
+import * as codes from '../src/codes.js';
 import { projectFor } from '../src/projection.js';
 import { createIchnosServer, type IchnosServer } from '../src/server.js';
 import { TestWsClient } from './helpers/ws-client.js';
@@ -8,6 +9,7 @@ describe('gateway, rooms, idempotency & resync', () => {
   let srv: IchnosServer | undefined;
 
   afterEach(async () => {
+    vi.restoreAllMocks();
     if (srv !== undefined) {
       await srv.drainAndClose(0);
       srv = undefined;
@@ -228,5 +230,104 @@ describe('gateway, rooms, idempotency & resync', () => {
     expect(restoredRoom?.state.phase).toBe('ROUND_LIVE');
     expect(restoredRoom?.getSecretForTest(0)?.word).toBe(secretWord);
     expect(restoredRoom?.getSecretForTest(0)?.salt).toBe(secretSalt);
+  });
+
+  it('skips closed room codes already persisted in SQLite', () => {
+    srv = createIchnosServer({ dbPath: ':memory:', logLevel: 'silent' });
+    const first = srv.roomManager.createRoom('p1', 'Alice');
+    if (first === undefined) throw new Error('Expected first room');
+    const usedCode = first.code;
+    srv.eventLog.markRoomFinished(first.roomId, Date.now());
+    // Simulate first room having been swept from memory maps while remaining in SQLite.
+    (
+      srv.roomManager as unknown as {
+        byId: Map<string, unknown>;
+        byCode: Map<string, unknown>;
+      }
+    ).byId.delete(first.roomId);
+    (
+      srv.roomManager as unknown as {
+        byId: Map<string, unknown>;
+        byCode: Map<string, unknown>;
+      }
+    ).byCode.delete(usedCode);
+
+    const spy = vi
+      .spyOn(codes, 'generateRoomCode')
+      .mockReturnValueOnce(usedCode)
+      .mockReturnValueOnce('99999');
+
+    const second = srv.roomManager.createRoom('p2', 'Bob');
+    expect(second).toBeDefined();
+    expect(second?.code).toBe('99999');
+    expect(spy).toHaveBeenCalledTimes(2);
+  });
+
+  it('rejects 9th join with room_full without attaching socket or sending snapshot', async () => {
+    srv = createIchnosServer({ dbPath: ':memory:', logLevel: 'silent', port: 0 });
+    await srv.app.listen({ port: 0, host: '127.0.0.1' });
+    const addr = srv.app.server.address();
+    if (addr === null || typeof addr === 'string') throw new Error('No address');
+    const wsUrl = `ws://127.0.0.1:${addr.port}/ws`;
+
+    const clients = await Promise.all(Array.from({ length: 9 }, () => TestWsClient.connect(wsUrl)));
+    try {
+      const host = clients[0];
+      if (host === undefined) throw new Error('Missing host');
+      host.send('room.create', { name: 'P1' });
+      const created = await host.waitFor((f) => f.type === 'room.created');
+      const { roomId, code } = created.payload as { roomId: string; code: string };
+
+      for (let i = 1; i < 8; i++) {
+        const c = clients[i];
+        if (c === undefined) throw new Error('Missing client');
+        c.send('room.join', { code, name: `P${i + 1}` });
+        await c.waitFor((f) => f.type === 'snapshot');
+      }
+
+      const ninth = clients[8];
+      if (ninth === undefined) throw new Error('Missing 9th client');
+      ninth.send('room.join', { code, name: 'P9' });
+      const err = await ninth.waitFor((f) => f.type === 'error');
+      expect((err.payload as { code: string }).code).toBe('room_full');
+      await new Promise((r) => setTimeout(r, 50));
+      expect(ninth.received.some((f) => f.type === 'snapshot')).toBe(false);
+      expect(srv.roomManager.getById(roomId)?.connectedSocketCount).toBe(8);
+    } finally {
+      await Promise.all(clients.map((c) => c.close()));
+    }
+  });
+
+  it('detaches previous room on room switch and assigns distinct cookies on concurrent upgrades', async () => {
+    srv = createIchnosServer({ dbPath: ':memory:', logLevel: 'silent', port: 0 });
+    await srv.app.listen({ port: 0, host: '127.0.0.1' });
+    const addr = srv.app.server.address();
+    if (addr === null || typeof addr === 'string') throw new Error('No address');
+    const wsUrl = `ws://127.0.0.1:${addr.port}/ws`;
+
+    const [c1, c2, c3] = await Promise.all([
+      TestWsClient.connect(wsUrl),
+      TestWsClient.connect(wsUrl),
+      TestWsClient.connect(wsUrl),
+    ]);
+    try {
+      expect(new Set([c1.sessionCookie, c2.sessionCookie, c3.sessionCookie]).size).toBe(3);
+
+      c1.send('room.create', { name: 'Alice' });
+      const r1 = await c1.waitFor((f) => f.type === 'room.created');
+      const room1Id = (r1.payload as { roomId: string }).roomId;
+      expect(srv.roomManager.getById(room1Id)?.connectedSocketCount).toBe(1);
+
+      // Switching directly to a new room must detach from room 1.
+      const beforeSecond = c1.received.length;
+      c1.send('room.create', { name: 'Alice' });
+      const r2 = await c1.waitFor((f) => f.type === 'room.created', 5_000, beforeSecond);
+      const room2Id = (r2.payload as { roomId: string }).roomId;
+      expect(room2Id).not.toBe(room1Id);
+      expect(srv.roomManager.getById(room1Id)?.connectedSocketCount).toBe(0);
+      expect(srv.roomManager.getById(room2Id)?.connectedSocketCount).toBe(1);
+    } finally {
+      await Promise.all([c1.close(), c2.close(), c3.close()]);
+    }
   });
 });

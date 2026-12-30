@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { formatElapsedMs } from '../lib/format-time.js';
+import { useGameStore } from '../store/game-store.js';
 
 interface SuddenDeathPopupProps {
   readonly endsAt: number | undefined;
@@ -10,7 +11,12 @@ interface SuddenDeathPopupProps {
 
 export function SuddenDeathPopup({ endsAt, roundIndex, remainingMs }: SuddenDeathPopupProps) {
   const [visible, setVisible] = useState(false);
+  const toast = useGameStore((s) => s.toast);
+  const connState = useGameStore((s) => s.connState);
   const reduceMotion = useReducedMotion() === true;
+  const connVisible = connState !== 'idle' && connState !== 'connected';
+  const topClass =
+    toast !== null && connVisible ? 'top-44' : toast !== null || connVisible ? 'top-32' : 'top-16';
 
   useEffect(() => {
     if (endsAt === undefined) {
@@ -27,7 +33,9 @@ export function SuddenDeathPopup({ endsAt, roundIndex, remainingMs }: SuddenDeat
   }, [endsAt, roundIndex]);
 
   return (
-    <div className="pointer-events-none fixed top-20 left-1/2 z-50 -translate-x-1/2 px-4">
+    <div
+      className={`pointer-events-none fixed ${topClass} left-1/2 z-50 w-full max-w-sm -translate-x-1/2 px-4 transition-[top] duration-150`}
+    >
       <AnimatePresence>
         {visible && (
           <motion.div

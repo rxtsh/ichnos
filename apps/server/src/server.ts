@@ -1,5 +1,5 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { extname, join, normalize } from 'node:path';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { extname, join, normalize, resolve, sep } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import pino, { type Logger } from 'pino';
@@ -265,7 +265,8 @@ export function createIchnosServer(overrides: Partial<ServerConfig> = {}): Ichno
 
   const staticDir = config.staticDir;
   if (staticDir !== undefined && existsSync(staticDir)) {
-    const indexHtmlPath = join(staticDir, 'index.html');
+    const resolvedStatic = resolve(staticDir);
+    const indexHtmlPath = join(resolvedStatic, 'index.html');
     const indexHtml = existsSync(indexHtmlPath) ? readFileSync(indexHtmlPath, 'utf8') : undefined;
     const indexBuf = indexHtml !== undefined ? Buffer.from(indexHtml, 'utf8') : undefined;
     const indexGzip =
@@ -297,9 +298,10 @@ export function createIchnosServer(overrides: Partial<ServerConfig> = {}): Ichno
         return reply.code(404).send({ error: 'not_found' });
       }
       const safeRel = normalize(urlPath).replace(/^(\.\.(\/|\\|$))+/, '');
-      const candidate = join(staticDir, safeRel);
+      const candidate = resolve(resolvedStatic, safeRel.replace(/^[/\\]+/, ''));
+      const withinStatic = candidate.startsWith(resolvedStatic + sep);
       const ext = extname(candidate);
-      if (ext.length > 0 && existsSync(candidate)) {
+      if (withinStatic && ext.length > 0 && existsSync(candidate) && statSync(candidate).isFile()) {
         let cached = assetCache.get(candidate);
         if (cached === undefined) {
           const raw = readFileSync(candidate);
@@ -313,7 +315,7 @@ export function createIchnosServer(overrides: Partial<ServerConfig> = {}): Ichno
           }
           assetCache.set(candidate, cached);
         }
-        const cacheControl = safeRel.startsWith('/assets/')
+        const cacheControl = candidate.startsWith(join(resolvedStatic, 'assets') + sep)
           ? 'public, max-age=31536000, immutable'
           : 'public, max-age=3600';
         return sendBody(req, reply, cached.mime, cached.raw, cached.gzipped, cacheControl);

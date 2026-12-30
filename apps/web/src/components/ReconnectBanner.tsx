@@ -21,11 +21,7 @@ export function ReconnectBanner() {
     connState === 'failed' ? '#ef4444' : connState === 'resynced' ? '#0d9488' : '#f59e0b';
 
   return (
-    <div
-      className="pointer-events-none fixed top-16 left-1/2 z-50 -translate-x-1/2 px-4"
-      role="status"
-      aria-live="polite"
-    >
+    <div role="status" aria-live="polite" className="max-w-full">
       <AnimatePresence>
         {visible && (
           <motion.div
@@ -36,7 +32,7 @@ export function ReconnectBanner() {
             transition={
               reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 28 }
             }
-            className="surface-card flex items-center gap-2.5 rounded-2xl px-4 py-2.5 text-xs font-semibold shadow-2xl"
+            className="surface-card flex max-w-[92vw] items-center gap-2.5 rounded-2xl px-4 py-2.5 text-center text-xs font-semibold shadow-2xl"
             style={{
               backgroundColor: 'var(--bg-elevated)',
               borderColor: `color-mix(in srgb, ${accentHex} 55%, transparent)`,

@@ -36,6 +36,7 @@ export class WsGateway {
   private readonly wss: WebSocketServer;
   private readonly sessions = new Map<WebSocket, SocketSession>();
   private readonly missedPongs = new WeakMap<WebSocket, number>();
+  private readonly pendingCookies = new WeakMap<IncomingMessage, string>();
   private readonly heartbeatTimer: NodeJS.Timeout;
 
   constructor(
@@ -47,6 +48,14 @@ export class WsGateway {
     this.wss = new WebSocketServer({
       noServer: true,
       handleProtocols: (protocols) => (protocols.has(SUBPROTOCOL) ? SUBPROTOCOL : false),
+    });
+
+    this.wss.on('headers', (headers, req) => {
+      const setCookie = this.pendingCookies.get(req);
+      if (setCookie !== undefined) {
+        headers.push(`Set-Cookie: ${setCookie}`);
+        this.pendingCookies.delete(req);
+      }
     });
 
     // Protocol-level WS ping every 15s keeps Fly.io proxy & NATs from dropping idle sockets.
@@ -117,9 +126,7 @@ export class WsGateway {
     if (isNewCookie) {
       const signed = signSessionId(this.config.cookieSecret, playerId);
       const setCookie = formatSessionCookie(signed, this.config.secureCookie);
-      this.wss.once('headers', (headers) => {
-        headers.push(`Set-Cookie: ${setCookie}`);
-      });
+      this.pendingCookies.set(req, setCookie);
     }
 
     this.wss.handleUpgrade(req, socket, head, (ws) => {
@@ -143,6 +150,18 @@ export class WsGateway {
         payload: { code, message, retryable },
       }),
     );
+  }
+
+  private detachFromPreviousRoom(
+    ws: WebSocket,
+    session: SocketSession,
+    nextRoom?: RoomActor,
+  ): void {
+    const prev = session.room;
+    if (prev !== undefined && prev !== nextRoom) {
+      prev.handleDisconnect(session.playerId, ws);
+      session.room = undefined;
+    }
   }
 
   private onMessage(ws: WebSocket, session: SocketSession, raw: string): void {
@@ -182,6 +201,7 @@ export class WsGateway {
           this.sendDirectError(ws, 'room_full', 'Server room capacity reached', true);
           return;
         }
+        this.detachFromPreviousRoom(ws, session, room);
         session.room = room;
         room.attachSocket(session.playerId, ws);
         const resumeToken = signResumeToken(
@@ -194,21 +214,23 @@ export class WsGateway {
           { playerId: session.playerId, role: 'player' },
           { inactivityExpiresAt: room.inactivityExpiresAt },
         );
-        ws.send(
-          JSON.stringify({
-            v: PROTOCOL_VERSION,
-            seq: room.state.seq,
-            roomId: room.roomId,
-            type: 'room.created',
-            payload: {
+        if (ws.readyState === 1) {
+          ws.send(
+            JSON.stringify({
+              v: PROTOCOL_VERSION,
+              seq: room.state.seq,
               roomId: room.roomId,
-              code: room.code,
-              playerId: session.playerId,
-              resumeToken,
-              snapshot,
-            },
-          }),
-        );
+              type: 'room.created',
+              payload: {
+                roomId: room.roomId,
+                code: room.code,
+                playerId: session.playerId,
+                resumeToken,
+                snapshot,
+              },
+            }),
+          );
+        }
         return;
       }
 
@@ -218,11 +240,8 @@ export class WsGateway {
           this.sendDirectError(ws, 'room_not_found', 'Room not found');
           return;
         }
-        session.room = room;
         void room.enqueue(() => {
-          room.attachSocket(session.playerId, ws);
           const now = Date.now();
-          room.touchActivity(now);
           const existing = room.state.players[session.playerId];
           if (existing === undefined) {
             room.applyEngineEvent(
@@ -238,12 +257,21 @@ export class WsGateway {
               { now },
               session.playerId,
             );
+            // If join failed (e.g. room_full), return error without attaching socket.
+            if (room.state.players[session.playerId] === undefined) {
+              this.sendDirectError(ws, 'room_full', 'Room is full');
+              return;
+            }
           } else if (existing.presence !== 'connected') {
             room.applyEngineEvent(
               { type: 'player.reconnected', playerId: session.playerId },
               { now },
             );
           }
+          this.detachFromPreviousRoom(ws, session, room);
+          session.room = room;
+          room.attachSocket(session.playerId, ws);
+          room.touchActivity(now);
           const resumeToken = signResumeToken(
             this.config.cookieSecret,
             room.roomId,
@@ -255,15 +283,17 @@ export class WsGateway {
             { playerId: session.playerId, role },
             { inactivityExpiresAt: room.inactivityExpiresAt },
           );
-          ws.send(
-            JSON.stringify({
-              v: PROTOCOL_VERSION,
-              seq: room.state.seq,
-              roomId: room.roomId,
-              type: 'snapshot',
-              payload: { ...snapshot, resumeToken },
-            }),
-          );
+          if (ws.readyState === 1) {
+            ws.send(
+              JSON.stringify({
+                v: PROTOCOL_VERSION,
+                seq: room.state.seq,
+                roomId: room.roomId,
+                type: 'snapshot',
+                payload: { ...snapshot, resumeToken },
+              }),
+            );
+          }
         });
         return;
       }
@@ -285,8 +315,13 @@ export class WsGateway {
           this.sendDirectError(ws, 'invalid_payload', 'Invalid resume token');
           return;
         }
-        session.room = room;
         void room.enqueue(() => {
+          if (room.state.players[session.playerId] === undefined) {
+            this.sendDirectError(ws, 'room_not_found', 'You are no longer in this room');
+            return;
+          }
+          this.detachFromPreviousRoom(ws, session, room);
+          session.room = room;
           room.attachSocket(session.playerId, ws);
           const now = Date.now();
           room.touchActivity(now);
@@ -322,6 +357,9 @@ export class WsGateway {
         if (room === undefined) {
           this.sendDirectError(ws, 'room_not_found', 'Not in a room');
           return;
+        }
+        if (cmd.type === 'room.leave') {
+          session.room = undefined;
         }
         void room.enqueue(() => {
           room.handleCommand(session.playerId, cmd.cmdId, cmd.type, cmd.payload);

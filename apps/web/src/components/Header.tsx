@@ -242,7 +242,7 @@ export function Header() {
               onClick={(e) => {
                 e.stopPropagation();
               }}
-              className="absolute top-0 right-0 flex h-full w-68 max-w-[82vw] flex-col gap-3 border-l p-4 shadow-2xl"
+              className="absolute top-0 right-0 flex h-full w-68 max-w-[82vw] flex-col gap-3 overflow-y-auto border-l p-4 shadow-2xl"
               style={{
                 backgroundColor: 'var(--bg-elevated)',
                 borderColor: 'var(--border-strong)',

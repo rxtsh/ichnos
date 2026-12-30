@@ -21,7 +21,6 @@
   --text-primary: #f4f4f5;
   --text-secondary: #a1a1aa;
   --text-muted: #71717a;
-  --grid-line: rgba(255, 255, 255, 0.04);
   --shadow-card: 0 24px 60px -24px rgba(0, 0, 0, 0.85);
 }
 
@@ -45,7 +44,6 @@
   --text-primary: #09090b;
   --text-secondary: #3f3f46;
   --text-muted: #71717a;
-  --grid-line: rgba(9, 9, 11, 0.055);
   --shadow-card: 0 20px 50px -24px rgba(9, 9, 11, 0.18);
 }
 
@@ -200,61 +198,6 @@ body {
   transform: translateY(1px);
 }
 
-.bg-grid-pattern {
-  background-image:
-    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
-  background-size: 48px 48px;
-  mask-image: radial-gradient(ellipse 85% 75% at 50% 42%, #000 35%, transparent 100%);
-}
-
-@keyframes floatSlow {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0) rotate(var(--r, 0deg));
-  }
-  50% {
-    transform: translate3d(0, -18px, 0) rotate(calc(var(--r, 0deg) + 2deg));
-  }
-}
-
-@keyframes floatDrift {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0) rotate(var(--r, 0deg));
-  }
-  33% {
-    transform: translate3d(10px, -14px, 0) rotate(calc(var(--r, 0deg) - 2deg));
-  }
-  66% {
-    transform: translate3d(-8px, -22px, 0) rotate(calc(var(--r, 0deg) + 2deg));
-  }
-}
-
-@keyframes orbPulse {
-  0%,
-  100% {
-    transform: scale(1) translate3d(0, 0, 0);
-    opacity: 0.7;
-  }
-  50% {
-    transform: scale(1.09) translate3d(16px, -12px, 0);
-    opacity: 0.95;
-  }
-}
-
-.animate-float-slow {
-  animation: floatSlow 9s ease-in-out infinite;
-}
-
-.animate-float-drift {
-  animation: floatDrift 12s ease-in-out infinite;
-}
-
-.animate-orb-pulse {
-  animation: orbPulse 14s ease-in-out infinite;
-}
-
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -262,11 +205,5 @@ body {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
-  }
-
-  .animate-float-slow,
-  .animate-float-drift,
-  .animate-orb-pulse {
-    animation: none !important;
   }
 }

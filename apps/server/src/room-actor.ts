@@ -58,7 +58,6 @@ export interface RoomActorOptions {
   readonly logger: Logger;
   readonly metrics: ServerMetrics;
   readonly onEmpty: (roomId: string) => void;
-  readonly onDestroy?: (roomId: string) => void;
 }
 
 export class RoomActor {
@@ -412,7 +411,6 @@ export class RoomActor {
         const roundCount = this.state.settings.rounds;
         const picked = selectRoundWord(seed, roundCount, 0);
         const secret = createRoundSecret(picked.word);
-        this.secrets.set(0, secret);
         const ownerFrames = this.applyEngineEvent(
           {
             type: 'series.start',
@@ -424,6 +422,9 @@ export class RoomActor {
           { now },
           playerId,
         );
+        if (this.state.series?.seed === seed) {
+          this.secrets.set(0, secret);
+        }
         this.storeDedupeFrames(playerId, cmdId, ownerFrames);
         break;
       }
@@ -495,6 +496,7 @@ export class RoomActor {
       }
 
       case 'chat.send': {
+        if (!this.sockets.has(playerId)) return;
         if (!this.limiter.allow(`chat:${playerId}`, RATE_LIMITS.chat, now)) {
           this.sendError(playerId, 'rate_limited', 'Chat limit: 5 per 10s', true);
           return;
@@ -527,6 +529,7 @@ export class RoomActor {
       }
 
       case 'reaction.send': {
+        if (!this.sockets.has(playerId)) return;
         if (!this.limiter.allow(`reaction:${playerId}`, RATE_LIMITS.reaction, now)) {
           this.sendError(playerId, 'rate_limited', 'Reaction limit: 10/s', true);
           return;

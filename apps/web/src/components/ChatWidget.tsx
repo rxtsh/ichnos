@@ -99,7 +99,7 @@ export function ChatWidget() {
             transition={
               reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 380, damping: 28 }
             }
-            className="surface-card flex h-[360px] w-[min(92vw,320px)] flex-col overflow-hidden rounded-2xl shadow-2xl"
+            className="surface-card flex h-[360px] max-h-[calc(100dvh-6rem)] w-[min(92vw,320px)] flex-col overflow-hidden rounded-2xl shadow-2xl"
             style={{
               backgroundColor: 'var(--bg-elevated)',
               borderColor: 'var(--border-strong)',

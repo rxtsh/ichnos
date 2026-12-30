@@ -238,4 +238,40 @@ describe('core controls & gameplay upgrades', () => {
       readyEndsAt: 251_000 + READY_COUNTDOWN_MS,
     });
   });
+
+  it('marks players dnf when leaving or timing out during ROUND_READY so round settles immediately', () => {
+    let s = createRoomState({
+      roomId: 'r1',
+      code: '12345',
+      hostId: 'p1',
+      hostName: 'Alice',
+      now: 0,
+      settings: { rounds: 1 },
+    });
+    s = reduce(s, { type: 'player.join', playerId: 'p2', name: 'Bob' }, ctx(10)).state;
+    s = reduce(
+      s,
+      {
+        type: 'series.start',
+        playerId: 'p1',
+        seed: 's',
+        dictVersion: 'd',
+        commitment: 'c0',
+      },
+      ctx(100),
+    ).state;
+    expect(s.phase).toBe('ROUND_READY');
+
+    // p1 leaves during countdown, p2 disconnects and grace expires during countdown
+    s = reduce(s, { type: 'player.leave', playerId: 'p1' }, ctx(200)).state;
+    s = reduce(s, { type: 'player.disconnected', playerId: 'p2' }, ctx(300)).state;
+    s = reduce(s, { type: 'timer.grace_expired', playerId: 'p2' }, ctx(60_300)).state;
+
+    expect(s.series?.rounds[0]?.players['p1']?.status).toBe('dnf');
+    expect(s.series?.rounds[0]?.players['p2']?.status).toBe('dnf');
+
+    const started = reduce(s, { type: 'timer.ready_end' }, ctx(60_400));
+    expect(started.state.phase).toBe('ROUND_SETTLED');
+    expect(started.events.some((e) => e.type === 'round.settled')).toBe(true);
+  });
 });

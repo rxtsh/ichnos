@@ -199,7 +199,7 @@ export function handleGraceExpired(
 
   let nextState: RoomState = pruneKickVotes({ ...state, players: nextPlayers, hostId });
 
-  if (nextState.phase === 'ROUND_LIVE') {
+  if (nextState.phase === 'ROUND_LIVE' || nextState.phase === 'ROUND_READY') {
     const round = getCurrentRound(nextState);
     const pr = round?.players[event.playerId];
     if (round !== undefined && pr !== undefined && pr.status === 'racing') {
@@ -212,7 +212,7 @@ export function handleGraceExpired(
       };
       nextState = withUpdatedRound(nextState, updatedRound);
 
-      if (areAllPlayersFinished(updatedRound)) {
+      if (nextState.phase === 'ROUND_LIVE' && areAllPlayersFinished(updatedRound)) {
         const settled = settleRound(nextState, updatedRound, ctx);
         return {
           state: settled.state,

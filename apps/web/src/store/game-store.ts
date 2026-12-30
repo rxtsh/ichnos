@@ -324,7 +324,10 @@ export const useGameStore = create<GameStore>((set, get) => {
       frame,
     );
 
-    const nextLastSeq = Math.max(prev.lastSeq, frame.seq);
+    const isNewRoom =
+      frame.type === 'room.created' ||
+      (frame.type === 'snapshot' && frame.roomId !== prev.room?.roomId);
+    const nextLastSeq = isNewRoom ? frame.seq : Math.max(prev.lastSeq, frame.seq);
     if (next.room !== null) {
       saveLastSeq(next.room.roomId, nextLastSeq);
       if (next.resumeToken !== null) {

@@ -1,10 +1,4 @@
-import {
-  DNF_POINTS,
-  DNF_TIME_PENALTY_MS,
-  PLACEMENT_POINTS,
-  SCORING_CONFIG,
-  SIXTH_PLUS_POINTS,
-} from './constants.js';
+import { DNF_POINTS, DNF_TIME_PENALTY_MS, SCORING_CONFIG } from './constants.js';
 import type {
   DifficultyTier,
   FailureReason,
@@ -113,16 +107,6 @@ export function buildRoundScoringConfig(
     tieEpsilon: SCORING_CONFIG.tieEpsilon,
     scoringVersion: SCORING_CONFIG.scoringVersion,
   };
-}
-
-/**
- * Legacy helper retained for exports/compatibility.
- */
-export function pointsForPlacement(placement: number | undefined): number {
-  if (placement === undefined || placement < 1) {
-    return DNF_POINTS;
-  }
-  return PLACEMENT_POINTS[placement] ?? SIXTH_PLUS_POINTS;
 }
 
 interface SolverEntry {

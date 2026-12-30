@@ -91,7 +91,10 @@ export function LobbyView({ room }: { readonly room: ProjectedRoomState }) {
           >
             {copied ? 'Copied link ✓' : 'Copy invite link'}
           </button>
-          <span className="font-mono text-[11px]" style={{ color: 'var(--text-muted)' }}>
+          <span
+            className="break-all text-center font-mono text-[11px]"
+            style={{ color: 'var(--text-muted)' }}
+          >
             {inviteUrl}
           </span>
         </div>

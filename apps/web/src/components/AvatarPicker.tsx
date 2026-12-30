@@ -90,7 +90,7 @@ export function AvatarPicker({ value, onChange }: AvatarPickerProps) {
         <div
           role="dialog"
           aria-label="Choose avatar emoji"
-          className="absolute left-0 z-40 mt-2 w-64 rounded-2xl border p-3 shadow-2xl backdrop-blur-xl sm:right-0 sm:left-auto"
+          className="absolute left-0 z-40 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-2xl border p-3 shadow-2xl backdrop-blur-xl"
           style={{
             borderColor: 'var(--border-strong)',
             backgroundColor: 'var(--bg-elevated)',

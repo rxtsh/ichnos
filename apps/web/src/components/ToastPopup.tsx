@@ -16,7 +16,7 @@ export function ToastPopup() {
   }, [toast, clearToast]);
 
   return (
-    <div className="pointer-events-none fixed top-16 left-1/2 z-50 -translate-x-1/2 px-4">
+    <div className="max-w-full">
       <AnimatePresence>
         {toast !== null && (
           <motion.div
@@ -28,7 +28,7 @@ export function ToastPopup() {
             transition={
               reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 28 }
             }
-            className="surface-card flex items-center gap-2 rounded-2xl px-4 py-2.5 text-xs font-semibold whitespace-nowrap shadow-2xl"
+            className="surface-card flex max-w-[min(92vw,420px)] items-center gap-2 rounded-2xl px-4 py-2.5 text-center text-xs leading-snug font-semibold shadow-2xl"
             style={{
               backgroundColor: 'var(--bg-elevated)',
               borderColor: 'color-mix(in srgb, var(--accent-2) 65%, transparent)',
