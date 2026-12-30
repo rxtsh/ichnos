@@ -27,6 +27,7 @@ ENV STATIC_DIR=/app/apps/web/dist
 COPY --from=build /app/package.json ./
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/packages/protocol/package.json ./packages/protocol/
+COPY --from=build /app/packages/protocol/node_modules ./packages/protocol/node_modules
 COPY --from=build /app/packages/protocol/dist ./packages/protocol/dist
 COPY --from=build /app/packages/engine/package.json ./packages/engine/
 COPY --from=build /app/packages/engine/dist ./packages/engine/dist
