@@ -13,6 +13,7 @@ import {
 import { applyServerFrame } from './apply-frame.js';
 import { isPaletteId, type PaletteId, type ThemeMode } from '../lib/colors.js';
 import { navigate } from '../lib/router.js';
+import { playLoseSound, playWinSound, unlockAudio } from '../lib/sounds.js';
 
 export type ConnectionState =
   'idle' | 'connecting' | 'connected' | 'reconnecting' | 'resynced' | 'failed';
@@ -41,6 +42,7 @@ interface GameStore {
   avatar: string;
   customEmojis: readonly string[];
   useNativeKeyboard: boolean;
+  muted: boolean;
   chatOpen: boolean;
   unreadChat: number;
   lastChatPopup: { readonly id: string; readonly msg: ChatMessagePayload } | null;
@@ -73,6 +75,7 @@ interface GameStore {
   addCustomEmoji: (emoji: string) => void;
   removeCustomEmoji: (emoji: string) => void;
   toggleNativeKeyboard: () => void;
+  toggleMuted: () => void;
   setChatOpen: (open: boolean) => void;
   dismissChatPopup: () => void;
   clearToast: () => void;
@@ -198,6 +201,14 @@ function loadUseNativeKeyboard(): boolean {
   }
 }
 
+function loadMuted(): boolean {
+  try {
+    return localStorage.getItem('ichnos:muted') === '1';
+  } catch {
+    return false;
+  }
+}
+
 function applyRootVisualAttrs(theme: ThemeMode, paletteId: PaletteId): void {
   if (typeof document === 'undefined') return;
   document.documentElement.dataset['theme'] = theme;
@@ -256,7 +267,7 @@ export const useGameStore = create<GameStore>((set, get) => {
     }, backoff);
   };
 
-  const handleFrame = (frame: ServerEnvelope): void => {
+  const handleFrame = (frame: ServerEnvelope, isReplay = false): void => {
     if (frame.type === 'ping') {
       const t0 = (frame.payload as { t0: number }).t0;
       sendRaw('pong', { t0 });
@@ -266,7 +277,7 @@ export const useGameStore = create<GameStore>((set, get) => {
     if (frame.type === 'replay') {
       const events = (frame.payload as { events: readonly ServerEnvelope[] }).events;
       for (const ev of events) {
-        handleFrame(ev);
+        handleFrame(ev, true);
       }
       set({
         connState: 'resynced',
@@ -357,6 +368,15 @@ export const useGameStore = create<GameStore>((set, get) => {
       clearSession(prev.desiredRoomCode);
     }
 
+    if (!isReplay && !get().muted && frame.type === 'guess.accepted') {
+      const payload = frame.payload as { row?: number; solveMs?: number };
+      if (payload.solveMs !== undefined) {
+        playWinSound();
+      } else if (payload.row === 5) {
+        playLoseSound();
+      }
+    }
+
     if (frame.type === 'server.draining') {
       const ms = (frame.payload as { reconnectAfterMs?: number }).reconnectAfterMs ?? 1_000;
       scheduleReconnect(ms);
@@ -403,6 +423,7 @@ export const useGameStore = create<GameStore>((set, get) => {
     avatar: loadAvatar(),
     customEmojis: loadCustomEmojis(),
     useNativeKeyboard: loadUseNativeKeyboard(),
+    muted: loadMuted(),
     chatOpen: false,
     unreadChat: 0,
     lastChatPopup: null,
@@ -581,6 +602,7 @@ export const useGameStore = create<GameStore>((set, get) => {
 
     submitGuess: () => {
       const s = get();
+      if (!s.muted) unlockAudio();
       const room = s.room;
       const series = room?.series;
       if (room === null || series === undefined || room.phase !== 'ROUND_LIVE') return;
@@ -681,6 +703,16 @@ export const useGameStore = create<GameStore>((set, get) => {
         // ignore
       }
       set({ useNativeKeyboard: next });
+    },
+
+    toggleMuted: () => {
+      const next = !get().muted;
+      try {
+        localStorage.setItem('ichnos:muted', next ? '1' : '0');
+      } catch {
+        // ignore
+      }
+      set({ muted: next });
     },
 
     setChatOpen: (open) => {

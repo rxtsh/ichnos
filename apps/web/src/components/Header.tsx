@@ -13,6 +13,8 @@ export function Header() {
   const leaveRoom = useGameStore((s) => s.leaveRoom);
   const useNativeKeyboard = useGameStore((s) => s.useNativeKeyboard);
   const toggleNativeKeyboard = useGameStore((s) => s.toggleNativeKeyboard);
+  const muted = useGameStore((s) => s.muted);
+  const toggleMuted = useGameStore((s) => s.toggleMuted);
   const paletteId = useGameStore((s) => s.paletteId);
   const palette = getPalette(paletteId);
   const reduceMotion = useReducedMotion() === true;
@@ -94,6 +96,22 @@ export function Header() {
               )}
             </div>
           )}
+
+          <button
+            type="button"
+            onClick={toggleMuted}
+            aria-label={muted ? 'Unmute sound effects' : 'Mute sound effects'}
+            aria-pressed={!muted}
+            title={muted ? 'Unmute sound effects' : 'Mute sound effects'}
+            className="flex h-8 w-8 items-center justify-center rounded-lg border text-sm transition hover:opacity-90 focus-visible:outline-2"
+            style={{
+              borderColor: 'var(--border-subtle)',
+              backgroundColor: 'var(--bg-surface)',
+              color: muted ? 'var(--text-muted)' : 'var(--text-primary)',
+            }}
+          >
+            {muted ? '🔇' : '🔊'}
+          </button>
 
           <button
             type="button"
@@ -285,6 +303,24 @@ export function Header() {
                   </div>
                 </div>
               )}
+
+              <button
+                type="button"
+                role="switch"
+                aria-checked={!muted}
+                onClick={toggleMuted}
+                className="touch-key flex w-full items-center justify-between rounded-xl border px-3.5 py-3 text-left text-sm font-medium"
+                style={{
+                  borderColor: !muted ? 'var(--accent-border)' : 'var(--border-subtle)',
+                  backgroundColor: !muted ? 'var(--accent-soft)' : 'var(--bg-input)',
+                  color: 'var(--text-primary)',
+                }}
+              >
+                <span>Sound Effects</span>
+                <span className="font-mono text-xs" style={{ color: 'var(--text-muted)' }}>
+                  {muted ? '🔇 Muted' : '🔊 On'}
+                </span>
+              </button>
 
               <button
                 type="button"
