@@ -2,6 +2,7 @@ import type { ProjectedRoomState } from '@ichnos/protocol';
 import { getPalette, type PaletteId } from '../lib/colors.js';
 import { formatElapsedMs } from '../lib/format-time.js';
 import { useGameStore } from '../store/game-store.js';
+import { IconCheck } from './ui/Icons.js';
 
 interface OpponentsRailProps {
   readonly room: ProjectedRoomState;
@@ -19,15 +20,27 @@ export function OpponentsRail({ room, paletteId }: OpponentsRailProps) {
 
   if (opponents.length === 0) {
     return (
-      <div className="surface-card rounded-xl p-3 text-xs" style={{ color: 'var(--text-muted)' }}>
-        No opponents racing yet.
+      <div
+        className="border-b pb-2 text-xs lg:border-b-0 lg:text-right"
+        style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}
+      >
+        Solo round
       </div>
     );
   }
 
   return (
     <section aria-label="Opponents" className="w-full">
-      <div className="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:overflow-x-visible">
+      <p
+        className="mb-2 hidden text-[11px] font-semibold lg:block"
+        style={{ color: 'var(--text-muted)' }}
+      >
+        Players ({opponents.length})
+      </p>
+      <div
+        className="flex gap-3 overflow-x-auto pb-2 lg:flex-col lg:gap-0 lg:divide-y lg:overflow-x-visible lg:border-t lg:border-b lg:pb-0"
+        style={{ borderColor: 'var(--border-subtle)' }}
+      >
         {opponents.map((opp) => {
           const pr = round?.players[opp.playerId];
           const revealed = pr?.revealedPatterns ?? [];
@@ -50,19 +63,17 @@ export function OpponentsRail({ room, paletteId }: OpponentsRailProps) {
             <div
               key={opp.playerId}
               data-player-id={opp.playerId}
-              style={{
-                borderColor: isSolved ? 'var(--accent-border)' : 'var(--border-subtle)',
-                backgroundColor: isSolved
-                  ? 'color-mix(in srgb, var(--accent) 12%, var(--bg-surface))'
-                  : 'var(--bg-surface)',
-              }}
-              className={`min-w-[104px] shrink-0 rounded-xl border p-2.5 backdrop-blur-md transition lg:min-w-0 ${
+              className={`min-w-[110px] shrink-0 rounded-md border p-2.5 lg:min-w-0 lg:rounded-none lg:border-0 lg:px-0 lg:py-3 ${
                 isAbandoned ? 'opacity-45' : ''
               }`}
+              style={{
+                borderColor: 'var(--border-subtle)',
+                backgroundColor: 'transparent',
+              }}
             >
-              <div className="mb-1.5 flex items-center justify-between gap-1 text-[11px]">
+              <div className="mb-2 flex items-center justify-between gap-2 text-xs">
                 <span
-                  className="flex min-w-0 items-center gap-1 font-semibold"
+                  className="flex min-w-0 items-center gap-1.5 font-semibold"
                   style={{ color: 'var(--text-primary)' }}
                 >
                   <span aria-hidden="true" className="text-sm leading-none">
@@ -70,20 +81,28 @@ export function OpponentsRail({ room, paletteId }: OpponentsRailProps) {
                   </span>
                   <span className="truncate">{opp.name}</span>
                 </span>
-                {isSolved && (
+                {isSolved ? (
                   <span
-                    className="shrink-0 rounded px-1 font-mono text-[10px] font-bold text-white"
-                    style={{ backgroundColor: palette.C.hex }}
+                    className="font-mono-num inline-flex shrink-0 items-center gap-0.5 text-[10px] font-bold"
+                    style={{ color: palette.C.hex }}
                   >
-                    ✓ {pr.solveMs !== undefined ? formatElapsedMs(pr.solveMs) : ''}
+                    <IconCheck size={11} />
+                    {pr.solveMs !== undefined ? formatElapsedMs(pr.solveMs) : ''}
+                  </span>
+                ) : (
+                  <span
+                    className="font-mono-num shrink-0 text-[10px]"
+                    style={{ color: 'var(--text-muted)' }}
+                  >
+                    {totalRows}/6
                   </span>
                 )}
               </div>
 
-              {/* Pure-color 6x5 mini grid (~70x60px) — never letters before settlement */}
+              {/* Pure-color 6x5 mini grid — never letters before settlement */}
               <div
-                className="mx-auto grid grid-cols-5 gap-[2px]"
-                style={{ width: 68, height: 58 }}
+                className="grid grid-cols-5 gap-[2px]"
+                style={{ width: 68, height: 56 }}
                 aria-label={`${opp.name} board: ${totalRows} guesses, ${pr?.status ?? 'waiting'}`}
               >
                 {Array.from({ length: 6 }).map((_, rIdx) => {
@@ -100,7 +119,7 @@ export function OpponentsRail({ room, paletteId }: OpponentsRailProps) {
                               ? palette[tile].hex
                               : isPending
                                 ? 'var(--text-muted)'
-                                : 'var(--bg-key)',
+                                : 'var(--bg-inset)',
                         }}
                         className={`rounded-[2px] ${isPending ? 'animate-pulse opacity-60' : ''}`}
                       />
@@ -109,41 +128,32 @@ export function OpponentsRail({ room, paletteId }: OpponentsRailProps) {
                 })}
               </div>
 
-              <div
-                className="mt-1.5 flex items-center justify-between font-mono text-[10px]"
-                style={{ color: 'var(--text-muted)' }}
-              >
-                <span>{totalRows}/6</span>
-                <span>
+              <div className="mt-1.5 flex items-center justify-between text-[10px]">
+                <span className="font-mono-num" style={{ color: 'var(--text-muted)' }}>
                   {opp.pingMs !== undefined
                     ? `${opp.pingMs}ms`
                     : opp.presence === 'reconnecting'
-                      ? '...'
+                      ? 'away'
                       : '—'}
                 </span>
+                {canVote && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      voteKick(opp.playerId);
+                    }}
+                    className="ui-focus font-mono-num text-[10px] font-semibold underline-offset-2 hover:underline"
+                    style={{ color: hasVoted ? 'var(--danger)' : 'var(--text-muted)' }}
+                    title="Vote to kick this player (requires all other players)"
+                  >
+                    {hasVoted
+                      ? `Voted ${votes.length}/${eligibleVoters}`
+                      : votes.length > 0
+                        ? `Kick ${votes.length}/${eligibleVoters}`
+                        : 'Kick'}
+                  </button>
+                )}
               </div>
-
-              {canVote && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    voteKick(opp.playerId);
-                  }}
-                  className="mt-1.5 w-full rounded-md border py-0.5 font-mono text-[9px] font-semibold transition hover:opacity-90"
-                  style={{
-                    borderColor: hasVoted ? '#ef4444' : 'var(--border-subtle)',
-                    backgroundColor: hasVoted ? 'rgba(239, 68, 68, 0.16)' : 'var(--bg-input)',
-                    color: hasVoted ? '#f87171' : 'var(--text-muted)',
-                  }}
-                  title="Vote to kick this player (requires all other players)"
-                >
-                  {hasVoted
-                    ? `Voted ${votes.length}/${eligibleVoters}`
-                    : votes.length > 0
-                      ? `Kick ${votes.length}/${eligibleVoters}`
-                      : 'Vote kick'}
-                </button>
-              )}
             </div>
           );
         })}

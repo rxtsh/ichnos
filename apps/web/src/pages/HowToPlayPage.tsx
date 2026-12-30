@@ -1,3 +1,5 @@
+import { Button } from '../components/ui/Button.js';
+import { IconArrowLeft } from '../components/ui/Icons.js';
 import { getPalette } from '../lib/colors.js';
 import { navigate } from '../lib/router.js';
 import { useGameStore } from '../store/game-store.js';
@@ -8,44 +10,78 @@ export function HowToPlayPage() {
 
   return (
     <main
-      className="mx-auto flex max-w-2xl flex-col gap-5 px-4 py-8 text-sm"
+      className="mx-auto flex max-w-2xl flex-col gap-8 px-5 py-10 text-sm leading-relaxed"
       style={{ color: 'var(--text-secondary)' }}
     >
-      <div className="flex items-center justify-between">
-        <h1
-          className="font-mono-wordmark text-3xl font-bold"
-          style={{ color: 'var(--text-primary)' }}
-        >
-          How to play Ichnos
-        </h1>
-        <button
-          type="button"
+      <div
+        className="flex items-end justify-between border-b pb-5"
+        style={{ borderColor: 'var(--border-subtle)' }}
+      >
+        <div>
+          <h1
+            className="font-display text-3xl font-black tracking-[-0.03em]"
+            style={{ color: 'var(--text-primary)' }}
+          >
+            Rules
+          </h1>
+          <p className="mt-1 text-xs" style={{ color: 'var(--text-muted)' }}>
+            Ichnos (Greek <em>ἴχνος</em>, &ldquo;trace&rdquo;) — real-time multiplayer word race
+          </p>
+        </div>
+        <Button
+          variant="secondary"
+          size="sm"
           onClick={() => {
             navigate('/');
           }}
-          className="rounded-lg border px-3 py-1.5 text-xs font-medium transition hover:opacity-90"
-          style={{
-            borderColor: 'var(--border-strong)',
-            backgroundColor: 'var(--bg-surface)',
-            color: 'var(--text-primary)',
-          }}
         >
+          <IconArrowLeft size={14} />
           Back
-        </button>
+        </Button>
       </div>
 
-      <p>
-        <strong style={{ color: 'var(--text-primary)' }}>Ichnos</strong> (Greek <em>ἴχνος</em>,
-        “trace, track”) is a real-time multiplayer word race. Every player in the room races against
-        the <strong style={{ color: 'var(--text-primary)' }}>same hidden 5-letter word</strong> and
-        the <strong style={{ color: 'var(--text-primary)' }}>same clock</strong>.
-      </p>
+      <section className="space-y-3">
+        <h2 className="font-display text-base font-bold" style={{ color: 'var(--text-primary)' }}>
+          Color Traces
+        </h2>
+        <ul className="space-y-2.5 text-xs">
+          <li className="flex items-center gap-3">
+            <span
+              className="tile-letter inline-flex h-7 w-7 items-center justify-center rounded-[3px] text-xs text-white"
+              style={{ backgroundColor: palette.C.hex }}
+            >
+              C
+            </span>
+            <span>Exact letter in the exact spot.</span>
+          </li>
+          <li className="flex items-center gap-3">
+            <span
+              className="tile-letter inline-flex h-7 w-7 items-center justify-center rounded-[3px] text-xs text-white"
+              style={{ backgroundColor: palette.P.hex }}
+            >
+              P
+            </span>
+            <span>Letter is in the word, wrong spot.</span>
+          </li>
+          <li className="flex items-center gap-3">
+            <span
+              className="tile-letter inline-flex h-7 w-7 items-center justify-center rounded-[3px] text-xs text-white"
+              style={{ backgroundColor: palette.A.hex }}
+            >
+              A
+            </span>
+            <span>Letter is not in the word.</span>
+          </li>
+        </ul>
+        <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+          Opponents and spectators see your colors instantly after each accepted guess — never your
+          letters until the round settles. Match timelines also show color stamps and guess timing
+          only, never other players&apos; guessed words.
+        </p>
+      </section>
 
-      <section className="surface-card rounded-2xl p-4">
-        <h2
-          className="mb-2.5 font-mono text-xs font-semibold tracking-wider uppercase"
-          style={{ color: 'var(--text-muted)' }}
-        >
+      <section className="space-y-2 border-t pt-6" style={{ borderColor: 'var(--border-subtle)' }}>
+        <h2 className="font-display text-base font-bold" style={{ color: 'var(--text-primary)' }}>
           Rooms & Roles
         </h2>
         <ul className="list-disc space-y-1.5 pl-4 text-xs">
@@ -54,9 +90,9 @@ export function HowToPlayPage() {
             <strong>5-digit numeric room codes</strong>.
           </li>
           <li>
-            Join as a <strong>player</strong> or click <strong>Spectate</strong> to watch live.
-            Mid-series joiners automatically enter as spectators and are excluded from scoring and
-            round-end conditions.
+            Join as a <strong>player</strong> or click <strong>Watch / Spectate</strong> to view
+            live. Mid-series joiners enter as spectators and are excluded from scoring and round-end
+            conditions.
           </li>
           <li>
             Every room closes automatically after <strong>5 minutes of inactivity</strong> (live
@@ -70,54 +106,8 @@ export function HowToPlayPage() {
         </ul>
       </section>
 
-      <section className="surface-card rounded-2xl p-4">
-        <h2
-          className="mb-2.5 font-mono text-xs font-semibold tracking-wider uppercase"
-          style={{ color: 'var(--text-muted)' }}
-        >
-          Color Traces
-        </h2>
-        <ul className="space-y-2 text-xs">
-          <li className="flex items-center gap-2">
-            <span
-              className="inline-flex h-6 w-6 items-center justify-center rounded font-bold text-white"
-              style={{ backgroundColor: palette.C.hex }}
-            >
-              C
-            </span>
-            <span>Exact letter in the exact spot.</span>
-          </li>
-          <li className="flex items-center gap-2">
-            <span
-              className="inline-flex h-6 w-6 items-center justify-center rounded font-bold text-white"
-              style={{ backgroundColor: palette.P.hex }}
-            >
-              P
-            </span>
-            <span>Letter is in the word, wrong spot.</span>
-          </li>
-          <li className="flex items-center gap-2">
-            <span
-              className="inline-flex h-6 w-6 items-center justify-center rounded font-bold text-white"
-              style={{ backgroundColor: palette.A.hex }}
-            >
-              A
-            </span>
-            <span>Letter is not in the word.</span>
-          </li>
-        </ul>
-        <p className="mt-3 text-xs" style={{ color: 'var(--text-muted)' }}>
-          Opponents and spectators see your <strong>colors instantly</strong> after each accepted
-          guess — never your letters until the round settles. Match timelines also show color stamps
-          and guess timing only, never other players&apos; guessed words.
-        </p>
-      </section>
-
-      <section className="surface-card rounded-2xl p-4">
-        <h2
-          className="mb-2.5 font-mono text-xs font-semibold tracking-wider uppercase"
-          style={{ color: 'var(--text-muted)' }}
-        >
+      <section className="space-y-2 border-t pt-6" style={{ borderColor: 'var(--border-subtle)' }}>
+        <h2 className="font-display text-base font-bold" style={{ color: 'var(--text-primary)' }}>
           Match Flow & Host Controls
         </h2>
         <ul className="list-disc space-y-1.5 pl-4 text-xs">
@@ -131,7 +121,7 @@ export function HowToPlayPage() {
           </li>
           <li>
             Each game starts with a quick <strong>3-second countdown</strong>. After a round ends,
-            only the host advances to the next round or podium.
+            only the host advances to the next round or final standings.
           </li>
           <li>
             A round ends when all players finish, when <strong>sudden death</strong> expires
@@ -149,22 +139,19 @@ export function HowToPlayPage() {
         </ul>
       </section>
 
-      <section className="surface-card rounded-2xl p-4">
-        <h2
-          className="mb-2.5 font-mono text-xs font-semibold tracking-wider uppercase"
-          style={{ color: 'var(--text-muted)' }}
-        >
-          Scoring (v2)
+      <section className="space-y-3 border-t pt-6" style={{ borderColor: 'var(--border-subtle)' }}>
+        <h2 className="font-display text-base font-bold" style={{ color: 'var(--text-primary)' }}>
+          Scoring
         </h2>
-        <p className="mb-2 text-xs">
+        <p className="text-xs">
           Every solve scores <strong>0–100</strong>: half from guesses used and half from speed
-          against a frozen per-round par time:
+          against a frozen per-round par time.
         </p>
         <div
-          className="mb-2.5 rounded-lg border px-3 py-2 font-mono text-[11px]"
+          className="font-mono-num rounded-md border px-3.5 py-2.5 text-[11px]"
           style={{
             borderColor: 'var(--border-subtle)',
-            backgroundColor: 'var(--bg-input)',
+            backgroundColor: 'var(--bg-inset)',
             color: 'var(--text-primary)',
           }}
         >
@@ -192,18 +179,14 @@ export function HowToPlayPage() {
         </ul>
       </section>
 
-      <section className="surface-card rounded-2xl p-4">
-        <h2
-          className="mb-2 font-mono text-xs font-semibold tracking-wider uppercase"
-          style={{ color: 'var(--text-muted)' }}
-        >
-          Fairness & Commit–Reveal
+      <section className="space-y-2 border-t pt-6" style={{ borderColor: 'var(--border-subtle)' }}>
+        <h2 className="font-display text-base font-bold" style={{ color: 'var(--text-primary)' }}>
+          Fairness
         </h2>
         <p className="text-xs">
           Ranking uses server receive time minus a clamped RTT credit (minimum of the last 5 pings ÷
           2, capped at <strong>150ms</strong>). Each round publishes a SHA-256 commitment at start
-          and reveals the word + salt at settlement so your browser verifies the answer was never
-          changed mid-round.
+          and reveals the word + salt at settlement so outcomes cannot be changed mid-round.
         </p>
       </section>
     </main>

@@ -1,14 +1,11 @@
 import { useEffect, useRef, useState, type SubmitEvent } from 'react';
 import { AvatarPicker } from '../components/AvatarPicker.js';
 import { HeroPreview } from '../components/HeroPreview.js';
+import { Button } from '../components/ui/Button.js';
+import { IconArrowRight, IconEye } from '../components/ui/Icons.js';
+import { Input } from '../components/ui/Input.js';
 import { navigate } from '../lib/router.js';
-import { useGameStore, loadSavedPlayerName } from '../store/game-store.js';
-
-const HIGHLIGHTS = [
-  { label: 'TIE EPSILON', value: '±0.05' },
-  { label: 'REVEAL', value: 'Instant' },
-  { label: 'FAIRNESS', value: 'SHA-256' },
-] as const;
+import { loadSavedPlayerName, useGameStore } from '../store/game-store.js';
 
 export function HomePage() {
   const [name, setName] = useState(() => loadSavedPlayerName());
@@ -19,7 +16,6 @@ export function HomePage() {
   const setAvatar = useGameStore((s) => s.setAvatar);
   const createRoom = useGameStore((s) => s.createRoom);
   const joinRoom = useGameStore((s) => s.joinRoom);
-
   const prevRoomRef = useRef(room);
 
   useEffect(() => {
@@ -32,8 +28,7 @@ export function HomePage() {
 
   const onCreate = (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const clean = name.trim() || 'Player';
-    void createRoom(clean, avatar);
+    void createRoom(name.trim() || 'Player', avatar);
   };
 
   const onJoin = (e: SubmitEvent<HTMLFormElement>) => {
@@ -50,122 +45,100 @@ export function HomePage() {
   };
 
   return (
-    <main className="mx-auto flex w-full max-w-5xl flex-col items-center gap-10 px-4 py-10 sm:py-14 lg:grid lg:grid-cols-[1.1fr_0.9fr] lg:items-center lg:gap-12 lg:py-20">
-      {/* Left hero column */}
-      <div className="flex flex-col items-center text-center lg:items-start lg:text-left">
-        <div
-          className="mb-4 inline-flex items-center gap-2 rounded-full border px-3 py-1 font-mono text-[11px] font-semibold tracking-wider uppercase"
-          style={{
-            borderColor: 'var(--accent-border)',
-            backgroundColor: 'var(--accent-soft)',
-            color: 'var(--accent)',
-          }}
-        >
-          <span
-            className="h-1.5 w-1.5 rounded-full animate-pulse"
-            style={{ backgroundColor: 'var(--accent)' }}
-            aria-hidden="true"
-          />
-          Live Word Race · 1–8 Players
-        </div>
+    <main className="mx-auto grid w-full max-w-5xl items-center gap-12 px-5 py-12 sm:py-16 lg:grid-cols-[1.15fr_0.85fr] lg:gap-16 lg:py-24">
+      <div className="mx-auto w-full max-w-md lg:mx-0">
+        {room !== null && (
+          <button
+            type="button"
+            onClick={() => {
+              navigate(`/r/${room.code}`);
+            }}
+            className="ui-focus mb-6 flex w-full items-center justify-between rounded-md border px-3.5 py-2 text-xs font-semibold transition hover:opacity-90"
+            style={{
+              borderColor: 'var(--accent-border)',
+              backgroundColor: 'var(--accent-soft)',
+              color: 'var(--accent)',
+            }}
+          >
+            <span className="font-mono-num">Active room #{room.code}</span>
+            <span className="inline-flex items-center gap-1">
+              Return <IconArrowRight size={13} />
+            </span>
+          </button>
+        )}
 
         <h1
-          className="font-mono-wordmark text-5xl font-bold tracking-tight sm:text-6xl"
+          className="font-display text-5xl leading-[0.95] font-black tracking-[-0.04em] sm:text-6xl"
           style={{ color: 'var(--text-primary)' }}
         >
           Ichnos
         </h1>
+        <p className="mt-3 text-base leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+          Same five-letter word. Same clock. Your opponents&apos; colors are the only traces you
+          get.
+        </p>
 
-        <p
-          className="mt-3 max-w-md text-sm leading-relaxed"
-          style={{ color: 'var(--text-secondary)' }}
+        {toast !== null && (
+          <div
+            role="alert"
+            className="mt-5 rounded-md border px-3 py-2 text-xs font-medium"
+            style={{
+              borderColor: 'var(--danger-border)',
+              backgroundColor: 'var(--danger-soft)',
+              color: 'var(--danger)',
+            }}
+          >
+            {toast}
+          </div>
+        )}
+
+        <form
+          onSubmit={onCreate}
+          className="relative z-20 mt-8 border-t pt-6"
+          style={{ borderColor: 'var(--border-subtle)' }}
         >
-          ἴχνος (<span className="italic">trace</span>) — same hidden word, same clock. Your
-          opponents&apos; color patterns are the only traces you get.
-        </p>
-
-        <p className="mt-2 font-mono text-sm font-semibold" style={{ color: 'var(--accent)' }}>
-          Follow the traces. Find the word.
-        </p>
-
-        {/* Action card */}
-        <div className="surface-card relative z-20 mt-6 w-full max-w-md rounded-2xl p-5">
-          {room !== null && (
-            <button
-              type="button"
-              onClick={() => {
-                navigate(`/r/${room.code}`);
+          <label
+            htmlFor="home-name"
+            className="mb-2 block text-xs font-semibold"
+            style={{ color: 'var(--text-secondary)' }}
+          >
+            Your name
+          </label>
+          <div className="flex items-center gap-2">
+            <AvatarPicker value={avatar} onChange={setAvatar} />
+            <Input
+              id="home-name"
+              type="text"
+              value={name}
+              maxLength={20}
+              onChange={(e) => {
+                setName(e.target.value);
               }}
-              className="mb-3 flex w-full items-center justify-between rounded-xl border px-3.5 py-2 text-xs font-semibold transition hover:opacity-90"
-              style={{
-                borderColor: 'var(--accent-border)',
-                backgroundColor: 'var(--accent-soft)',
-                color: 'var(--accent)',
-              }}
-            >
-              <span>Active room: {room.code}</span>
-              <span>Return →</span>
-            </button>
-          )}
-          {toast !== null && (
-            <div
-              role="alert"
-              className="mb-3 rounded-lg border border-amber-700/70 bg-amber-950/60 px-3 py-2 text-xs text-amber-200"
-            >
-              {toast}
-            </div>
-          )}
-
-          <form onSubmit={onCreate} className="flex flex-col gap-3">
-            <div className="flex flex-col gap-1.5 text-left text-xs">
-              <span
-                className="font-mono text-[11px] font-semibold tracking-wider uppercase"
-                style={{ color: 'var(--text-muted)' }}
-              >
-                Player Profile
-              </span>
-              <div className="flex items-center gap-2">
-                <AvatarPicker value={avatar} onChange={setAvatar} />
-                <input
-                  type="text"
-                  value={name}
-                  maxLength={20}
-                  onChange={(e) => {
-                    setName(e.target.value);
-                  }}
-                  placeholder="Enter your name"
-                  aria-label="Callsign"
-                  className="h-[42px] min-w-0 flex-1 rounded-lg border px-3 text-sm transition focus:outline-none"
-                  style={{
-                    borderColor: 'var(--border-strong)',
-                    backgroundColor: 'var(--bg-input)',
-                    color: 'var(--text-primary)',
-                  }}
-                />
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              className="accent-btn w-full rounded-xl px-4 py-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
-            >
-              Create Room
-            </button>
-          </form>
-
-          <div className="my-4 flex items-center gap-3">
-            <div className="h-px flex-1" style={{ backgroundColor: 'var(--border-subtle)' }} />
-            <span
-              className="font-mono text-[10px] tracking-widest uppercase"
-              style={{ color: 'var(--text-muted)' }}
-            >
-              or join
-            </span>
-            <div className="h-px flex-1" style={{ backgroundColor: 'var(--border-subtle)' }} />
+              placeholder="Display name"
+              className="h-10 min-w-0 flex-1"
+            />
           </div>
 
-          <form onSubmit={onJoin} className="flex flex-col gap-2">
-            <input
+          <Button type="submit" variant="primary" size="lg" className="mt-3 w-full">
+            Create Room
+          </Button>
+        </form>
+
+        <form
+          onSubmit={onJoin}
+          className="mt-6 border-t pt-6"
+          style={{ borderColor: 'var(--border-subtle)' }}
+        >
+          <label
+            htmlFor="home-code"
+            className="mb-2 block text-xs font-semibold"
+            style={{ color: 'var(--text-secondary)' }}
+          >
+            Join by code
+          </label>
+          <div className="flex gap-2">
+            <Input
+              id="home-code"
               type="text"
               inputMode="numeric"
               pattern="[0-9]{5}"
@@ -174,67 +147,40 @@ export function HomePage() {
               onChange={(e) => {
                 setCode(e.target.value.replace(/\D/g, '').slice(0, 5));
               }}
-              placeholder="5-DIGIT CODE"
+              placeholder="00000"
               aria-label="5-digit room code"
-              className="w-full rounded-lg border px-3 py-2.5 text-center font-mono text-sm tracking-[0.25em] transition focus:outline-none"
-              style={{
-                borderColor: 'var(--border-strong)',
-                backgroundColor: 'var(--bg-input)',
-                color: 'var(--text-primary)',
-              }}
+              className="font-mono-num h-10 min-w-0 flex-1 text-center tracking-[0.22em]"
             />
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="submit"
-                disabled={code.length !== 5}
-                className="rounded-xl border px-4 py-2.5 text-sm font-semibold transition hover:opacity-90 focus-visible:outline-2 disabled:opacity-40"
-                style={{
-                  borderColor: 'var(--border-strong)',
-                  backgroundColor: 'var(--bg-input)',
-                  color: 'var(--text-primary)',
-                }}
-              >
-                Join
-              </button>
-              <button
-                type="button"
-                disabled={code.length !== 5}
-                onClick={onSpectate}
-                className="rounded-xl border px-4 py-2.5 text-sm font-semibold transition hover:opacity-90 focus-visible:outline-2 disabled:opacity-40"
-                style={{
-                  borderColor: 'var(--accent-border)',
-                  backgroundColor: 'var(--accent-soft)',
-                  color: 'var(--accent)',
-                }}
-              >
-                Spectate
-              </button>
-            </div>
-          </form>
-        </div>
-
-        {/* Minimal gaming telemetry strip */}
-        <div className="mt-5 flex flex-wrap justify-center gap-2 lg:justify-start">
-          {HIGHLIGHTS.map((h) => (
-            <div
-              key={h.label}
-              className="flex items-center gap-2 rounded-lg border px-2.5 py-1.5 font-mono text-[11px]"
-              style={{
-                borderColor: 'var(--border-subtle)',
-                backgroundColor: 'var(--bg-surface)',
-              }}
+            <Button type="submit" variant="secondary" disabled={code.length !== 5}>
+              Join
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={code.length !== 5}
+              onClick={onSpectate}
+              className="border"
+              style={{ borderColor: 'var(--border-subtle)' }}
+              aria-label="Spectate room"
             >
-              <span style={{ color: 'var(--text-muted)' }}>{h.label}</span>
-              <span className="font-bold" style={{ color: 'var(--text-primary)' }}>
-                {h.value}
-              </span>
-            </div>
-          ))}
+              <IconEye size={15} />
+              <span className="hidden sm:inline">Watch</span>
+            </Button>
+          </div>
+        </form>
+
+        <div
+          className="font-mono-num mt-8 flex flex-wrap gap-x-5 gap-y-1 text-[11px]"
+          style={{ color: 'var(--text-muted)' }}
+        >
+          <span>1–8 players</span>
+          <span>6 guesses</span>
+          <span>Instant traces</span>
+          <span>No signup</span>
         </div>
       </div>
 
-      {/* Right floating preview column */}
-      <div className="w-full">
+      <div className="hidden w-full lg:block">
         <HeroPreview />
       </div>
     </main>

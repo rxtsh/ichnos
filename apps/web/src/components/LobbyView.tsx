@@ -4,6 +4,8 @@ import { formatElapsedMs } from '../lib/format-time.js';
 import { useGameStore } from '../store/game-store.js';
 import { MatchHistoryCard } from './MatchHistoryCard.js';
 import { ThemedSelect } from './ThemedSelect.js';
+import { Button } from './ui/Button.js';
+import { IconCheck, IconClock, IconCopy } from './ui/Icons.js';
 
 const ROUND_OPTIONS = [
   { value: 1 as const, label: '1 round' },
@@ -62,221 +64,240 @@ export function LobbyView({ room }: { readonly room: ProjectedRoomState }) {
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-4">
-      <div className="surface-card rounded-2xl p-5 text-center">
-        <p
-          className="font-mono text-xs tracking-wider uppercase"
-          style={{ color: 'var(--text-muted)' }}
-        >
-          Room Code
-        </p>
-        <p
-          className="font-mono-wordmark mt-1 text-4xl font-bold tracking-[0.22em]"
-          style={{ color: 'var(--accent)' }}
-        >
-          {room.code}
-        </p>
-        <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
-          <button
-            type="button"
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 py-4">
+      {/* Room code masthead */}
+      <div
+        className="flex flex-wrap items-end justify-between gap-4 border-b pb-5"
+        style={{ borderColor: 'var(--border-subtle)' }}
+      >
+        <div>
+          <p className="text-xs font-semibold" style={{ color: 'var(--text-muted)' }}>
+            Room code
+          </p>
+          <p
+            className="font-mono-num mt-1 text-4xl font-bold tracking-[0.16em] sm:text-5xl"
+            style={{ color: 'var(--text-primary)' }}
+          >
+            {room.code}
+          </p>
+        </div>
+
+        <div className="flex flex-col items-start gap-2 sm:items-end">
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={() => {
               void copyLink();
             }}
-            className="rounded-lg border px-3 py-1.5 text-xs font-medium transition hover:opacity-90 focus-visible:outline-2"
-            style={{
-              borderColor: 'var(--border-strong)',
-              backgroundColor: 'var(--bg-input)',
-              color: 'var(--text-primary)',
-            }}
           >
-            {copied ? 'Copied link ✓' : 'Copy invite link'}
-          </button>
-          <span className="font-mono text-[11px]" style={{ color: 'var(--text-muted)' }}>
-            {inviteUrl}
-          </span>
-        </div>
-        {remainingCloseMs !== null && (
-          <div className="mt-3 flex justify-center">
+            {copied ? <IconCheck size={14} /> : <IconCopy size={14} />}
+            <span>{copied ? 'Link copied' : 'Copy invite link'}</span>
+          </Button>
+          {remainingCloseMs !== null && (
             <span
-              className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[11px] font-semibold"
+              className="font-mono-num inline-flex items-center gap-1.5 text-[11px]"
               style={{
-                borderColor: closingCritical
-                  ? 'rgba(239, 68, 68, 0.6)'
-                  : closingSoon
-                    ? 'rgba(245, 158, 11, 0.55)'
-                    : 'var(--border-subtle)',
-                backgroundColor: closingCritical
-                  ? 'rgba(239, 68, 68, 0.14)'
-                  : closingSoon
-                    ? 'rgba(245, 158, 11, 0.12)'
-                    : 'var(--bg-input)',
                 color: closingCritical
-                  ? '#f87171'
+                  ? 'var(--danger)'
                   : closingSoon
-                    ? '#fbbf24'
-                    : 'var(--text-secondary)',
+                    ? 'var(--accent-2)'
+                    : 'var(--text-muted)',
               }}
               aria-live="off"
             >
-              <span aria-hidden="true">⏱</span>
-              Room closes in {formatElapsedMs(remainingCloseMs)} if inactive
+              <IconClock size={12} />
+              Closes in {formatElapsedMs(remainingCloseMs)} if idle
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* Two-column editorial lobby body */}
+      <div className="grid gap-8 md:grid-cols-[1.15fr_0.85fr]">
+        {/* Players roster */}
+        <section>
+          <div className="mb-3 flex items-baseline justify-between">
+            <h2 className="font-display text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
+              Players
+            </h2>
+            <span className="font-mono-num text-xs" style={{ color: 'var(--text-muted)' }}>
+              {room.players.length}/8
             </span>
           </div>
-        )}
-      </div>
+          <ul
+            className="divide-y border-t border-b"
+            style={{ borderColor: 'var(--border-subtle)' }}
+          >
+            {room.players.map((p) => {
+              const isSelf = p.playerId === room.you.playerId;
+              const eligibleCount = room.players.filter(
+                (pl) => pl.playerId !== p.playerId && pl.presence === 'connected',
+              ).length;
+              const votes = room.kickVotes?.[p.playerId] ?? [];
+              const hasVoted = votes.includes(room.you.playerId);
+              return (
+                <li
+                  key={p.playerId}
+                  data-player-id={p.playerId}
+                  className="flex items-center justify-between gap-2 py-2.5 text-sm"
+                >
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span className="shrink-0 text-lg leading-none" aria-hidden="true">
+                      {p.avatar ?? '🐺'}
+                    </span>
+                    <span
+                      className="truncate font-medium"
+                      style={{
+                        color:
+                          p.presence === 'connected' ? 'var(--text-primary)' : 'var(--text-muted)',
+                      }}
+                    >
+                      {p.name}
+                    </span>
+                    {p.playerId === room.hostId && (
+                      <span
+                        className="font-mono-num rounded px-1.5 py-0.5 text-[10px] font-semibold"
+                        style={{
+                          backgroundColor: 'var(--accent-soft)',
+                          color: 'var(--accent)',
+                        }}
+                      >
+                        Host
+                      </span>
+                    )}
+                    {p.role === 'spectator' && (
+                      <span
+                        className="font-mono-num rounded px-1.5 py-0.5 text-[10px] font-semibold"
+                        style={{
+                          backgroundColor: 'var(--bg-inset)',
+                          color: 'var(--text-secondary)',
+                        }}
+                      >
+                        Spectator
+                      </span>
+                    )}
+                    {p.presence !== 'connected' && (
+                      <span className="text-[11px]" style={{ color: 'var(--accent-2)' }}>
+                        {p.presence}
+                      </span>
+                    )}
+                  </div>
 
-      <div className="surface-card rounded-2xl p-4">
-        <h2
-          className="mb-2.5 font-mono text-xs font-semibold tracking-wider uppercase"
-          style={{ color: 'var(--text-muted)' }}
-        >
-          Players ({room.players.length}/8)
-        </h2>
-        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {room.players.map((p) => {
-            const isSelf = p.playerId === room.you.playerId;
-            const eligibleCount = room.players.filter(
-              (pl) => pl.playerId !== p.playerId && pl.presence === 'connected',
-            ).length;
-            const votes = room.kickVotes?.[p.playerId] ?? [];
-            const hasVoted = votes.includes(room.you.playerId);
-            return (
-              <li
-                key={p.playerId}
-                data-player-id={p.playerId}
-                className="flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs"
+                  {!isSelf && eligibleCount >= 1 && p.presence !== 'abandoned' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        voteKick(p.playerId);
+                      }}
+                      className="ui-focus shrink-0 text-[11px] font-semibold underline-offset-2 hover:underline"
+                      style={{ color: hasVoted ? 'var(--danger)' : 'var(--text-muted)' }}
+                      title="Vote to kick this player (unanimous)"
+                    >
+                      {hasVoted
+                        ? `Voted ${votes.length}/${eligibleCount}`
+                        : votes.length > 0
+                          ? `Kick ${votes.length}/${eligibleCount}`
+                          : 'Kick'}
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+
+        {/* Match settings + start */}
+        <section className="relative z-20 flex flex-col gap-4">
+          <div className="flex items-baseline justify-between">
+            <h2 className="font-display text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
+              Settings
+            </h2>
+            <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+              {isHost ? 'Host controls' : 'Host only'}
+            </span>
+          </div>
+
+          <div
+            className="divide-y border-t border-b text-xs"
+            style={{ borderColor: 'var(--border-subtle)' }}
+          >
+            <div className="flex items-center justify-between gap-4 py-2.5">
+              <span className="font-medium" style={{ color: 'var(--text-secondary)' }}>
+                Rounds
+              </span>
+              <div className="w-32">
+                <ThemedSelect
+                  ariaLabel="Rounds"
+                  disabled={!isHost}
+                  value={room.settings.rounds}
+                  options={ROUND_OPTIONS}
+                  onChange={(rounds) => {
+                    updateSettings({ rounds });
+                  }}
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-4 py-2.5">
+              <span className="font-medium" style={{ color: 'var(--text-secondary)' }}>
+                Sudden death
+              </span>
+              <div className="w-32">
+                <ThemedSelect
+                  ariaLabel="Sudden Death"
+                  disabled={!isHost}
+                  value={room.settings.suddenDeathS}
+                  options={SUDDEN_DEATH_OPTIONS}
+                  onChange={(suddenDeathS) => {
+                    updateSettings({ suddenDeathS });
+                  }}
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-4 py-2.5">
+              <span className="font-medium" style={{ color: 'var(--text-secondary)' }}>
+                Hard mode
+              </span>
+              <button
+                type="button"
+                disabled={!isHost}
+                aria-pressed={room.settings.hardMode}
+                onClick={() => {
+                  updateSettings({ hardMode: !room.settings.hardMode });
+                }}
+                className="ui-focus h-9 w-32 rounded-md border text-xs font-semibold transition disabled:opacity-50"
                 style={{
-                  borderColor: 'var(--border-subtle)',
-                  backgroundColor: 'var(--bg-input)',
+                  borderColor: room.settings.hardMode ? 'var(--accent)' : 'var(--border-strong)',
+                  backgroundColor: room.settings.hardMode
+                    ? 'var(--accent-soft)'
+                    : 'var(--bg-panel)',
+                  color: room.settings.hardMode ? 'var(--accent)' : 'var(--text-secondary)',
                 }}
               >
-                <div className="flex min-w-0 items-center gap-2">
-                  <span
-                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-sm"
-                    style={{
-                      borderColor:
-                        p.presence === 'connected' ? 'var(--accent-border)' : 'var(--accent-2)',
-                      backgroundColor: 'var(--bg-surface)',
-                    }}
-                    title={p.presence}
-                    aria-hidden="true"
-                  >
-                    {p.avatar ?? '🐺'}
-                  </span>
-                  <span className="truncate font-medium" style={{ color: 'var(--text-primary)' }}>
-                    {p.name}
-                  </span>
-                  <span
-                    className="font-mono text-[10px] font-bold"
-                    style={{ color: 'var(--accent)' }}
-                  >
-                    {p.playerId === room.hostId ? 'HOST' : p.role === 'spectator' ? 'SPEC' : ''}
-                  </span>
-                </div>
-
-                {!isSelf && eligibleCount >= 1 && p.presence !== 'abandoned' && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      voteKick(p.playerId);
-                    }}
-                    className="shrink-0 rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold transition hover:opacity-90"
-                    style={{
-                      borderColor: hasVoted ? '#ef4444' : 'var(--border-strong)',
-                      backgroundColor: hasVoted ? 'rgba(239, 68, 68, 0.16)' : 'transparent',
-                      color: hasVoted ? '#f87171' : 'var(--text-muted)',
-                    }}
-                    title="Vote to kick this player (unanimous)"
-                  >
-                    {hasVoted
-                      ? `Voted ${votes.length}/${eligibleCount}`
-                      : votes.length > 0
-                        ? `Kick ${votes.length}/${eligibleCount}`
-                        : 'Kick'}
-                  </button>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      </div>
-
-      <div className="surface-card relative z-20 rounded-2xl p-4">
-        <h2
-          className="mb-3 font-mono text-xs font-semibold tracking-wider uppercase"
-          style={{ color: 'var(--text-muted)' }}
-        >
-          Settings {isHost ? '(Host)' : '(Host only)'}
-        </h2>
-        <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
-          <div className="flex flex-col gap-1">
-            <span style={{ color: 'var(--text-secondary)' }}>Rounds</span>
-            <ThemedSelect
-              ariaLabel="Rounds"
-              disabled={!isHost}
-              value={room.settings.rounds}
-              options={ROUND_OPTIONS}
-              onChange={(rounds) => {
-                updateSettings({ rounds });
-              }}
-            />
+                {room.settings.hardMode ? 'On' : 'Off'}
+              </button>
+            </div>
           </div>
 
-          <div className="flex flex-col gap-1">
-            <span style={{ color: 'var(--text-secondary)' }}>Sudden Death</span>
-            <ThemedSelect
-              ariaLabel="Sudden Death"
-              disabled={!isHost}
-              value={room.settings.suddenDeathS}
-              options={SUDDEN_DEATH_OPTIONS}
-              onChange={(suddenDeathS) => {
-                updateSettings({ suddenDeathS });
-              }}
-            />
-          </div>
-
-          <div className="flex flex-col gap-1">
-            <span style={{ color: 'var(--text-secondary)' }}>Hard Mode</span>
-            <button
-              type="button"
-              disabled={!isHost}
-              aria-pressed={room.settings.hardMode}
-              onClick={() => {
-                updateSettings({ hardMode: !room.settings.hardMode });
-              }}
-              className="rounded-lg border px-2 py-2 font-semibold transition disabled:opacity-55"
-              style={{
-                borderColor: room.settings.hardMode
-                  ? 'var(--accent-border)'
-                  : 'var(--border-strong)',
-                backgroundColor: room.settings.hardMode ? 'var(--accent-soft)' : 'var(--bg-input)',
-                color: room.settings.hardMode ? 'var(--accent)' : 'var(--text-secondary)',
-              }}
-            >
-              {room.settings.hardMode ? 'On' : 'Off'}
-            </button>
-          </div>
-        </div>
-
-        <div className="mt-4">
-          <button
-            type="button"
+          <Button
+            variant="primary"
+            size="lg"
             disabled={!canStart}
             onClick={startSeries}
-            className="accent-btn w-full rounded-xl px-4 py-2.5 text-sm font-semibold focus-visible:outline-2 disabled:opacity-40"
+            className="w-full"
           >
             {isHost
               ? connectedPlayers.length < 1
-                ? 'Waiting for at least 1 player...'
+                ? 'Waiting for players...'
                 : hasReconnecting
-                  ? 'Waiting for all players in lobby...'
+                  ? 'Waiting for reconnect...'
                   : 'Start Game'
-              : 'Waiting for host to start...'}
-          </button>
-        </div>
+              : 'Waiting for host...'}
+          </Button>
+        </section>
       </div>
 
-      {/* Past match history stored for this room */}
       <MatchHistoryCard code={room.code} refreshKey={room.phase} />
     </div>
   );

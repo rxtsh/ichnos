@@ -24,14 +24,14 @@ export function CountdownOverlay({ readyEndsAt, roundIndex }: CountdownOverlayPr
 
   return (
     <div
-      className="fixed inset-0 z-40 flex flex-col items-center justify-center backdrop-blur-md"
-      style={{ backgroundColor: 'color-mix(in srgb, var(--bg-base) 82%, transparent)' }}
+      className="fixed inset-0 z-40 flex flex-col items-center justify-center"
+      style={{ backgroundColor: 'color-mix(in srgb, var(--bg-base) 92%, transparent)' }}
       role="status"
       aria-live="assertive"
       aria-label={`Starting round ${roundIndex + 1} in ${digit}`}
     >
       <p
-        className="mb-3 font-mono text-xs font-semibold tracking-[0.25em] uppercase"
+        className="font-mono-num mb-4 text-xs font-semibold tracking-[0.18em] uppercase"
         style={{ color: 'var(--text-muted)' }}
       >
         Round {roundIndex + 1}
@@ -40,15 +40,12 @@ export function CountdownOverlay({ readyEndsAt, roundIndex }: CountdownOverlayPr
       <AnimatePresence mode="wait">
         <motion.div
           key={digit}
-          initial={reduceMotion ? false : { scale: 1.35, opacity: 0 }}
+          initial={reduceMotion ? false : { scale: 1.18, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
-          exit={reduceMotion ? undefined : { scale: 0.72, opacity: 0 }}
-          transition={reduceMotion ? { duration: 0 } : { duration: 0.35, ease: 'easeOut' }}
-          className="font-mono-wordmark text-[10rem] leading-none font-bold select-none sm:text-[13rem]"
-          style={{
-            color: 'var(--accent)',
-            textShadow: '0 0 60px var(--accent-glow)',
-          }}
+          exit={reduceMotion ? undefined : { scale: 0.85, opacity: 0 }}
+          transition={reduceMotion ? { duration: 0 } : { duration: 0.28, ease: 'easeOut' }}
+          className="font-display text-[9rem] leading-none font-black select-none sm:text-[12rem]"
+          style={{ color: 'var(--accent)' }}
         >
           {digit}
         </motion.div>

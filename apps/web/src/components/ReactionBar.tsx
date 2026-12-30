@@ -1,6 +1,9 @@
 import { useState, type SubmitEvent } from 'react';
 import { REACTION_EMOJIS, isSingleEmoji } from '@ichnos/protocol';
 import { useGameStore } from '../store/game-store.js';
+import { Button } from './ui/Button.js';
+import { IconPlus, IconX } from './ui/Icons.js';
+import { Input } from './ui/Input.js';
 
 export function ReactionBar() {
   const sendReaction = useGameStore((s) => s.sendReaction);
@@ -37,9 +40,8 @@ export function ReactionBar() {
   return (
     <div
       aria-label="Quick emoji reactions"
-      className="surface-card mx-auto flex w-fit max-w-full flex-wrap items-center justify-center gap-1.5 rounded-2xl px-2.5 py-2"
+      className="mx-auto flex w-fit max-w-full flex-wrap items-center justify-center gap-1"
     >
-      {/* 6 default quick emojis */}
       {REACTION_EMOJIS.map((emoji) => (
         <button
           key={emoji}
@@ -48,17 +50,16 @@ export function ReactionBar() {
             sendReaction(emoji);
           }}
           aria-label={`React with ${emoji}`}
-          className="flex h-10 w-10 items-center justify-center rounded-xl border text-lg transition hover:-translate-y-0.5 hover:scale-110 active:scale-95 focus-visible:outline-2"
+          className="ui-focus flex h-9 w-9 items-center justify-center rounded-md border text-base transition hover:bg-[var(--bg-inset)] active:scale-95"
           style={{
             borderColor: 'var(--border-subtle)',
-            backgroundColor: 'var(--bg-input)',
+            backgroundColor: 'var(--bg-panel)',
           }}
         >
           {emoji}
         </button>
       ))}
 
-      {/* User-added custom quick emojis */}
       {customEmojis.map((emoji) => (
         <div key={emoji} className="group relative">
           <button
@@ -67,7 +68,7 @@ export function ReactionBar() {
               sendReaction(emoji);
             }}
             aria-label={`React with ${emoji}`}
-            className="flex h-10 w-10 items-center justify-center rounded-xl border text-lg transition hover:-translate-y-0.5 hover:scale-110 active:scale-95 focus-visible:outline-2"
+            className="ui-focus flex h-9 w-9 items-center justify-center rounded-md border text-base transition hover:bg-[var(--bg-inset)] active:scale-95"
             style={{
               borderColor: 'var(--accent-border)',
               backgroundColor: 'var(--accent-soft)',
@@ -81,61 +82,52 @@ export function ReactionBar() {
               removeCustomEmoji(emoji);
             }}
             aria-label={`Remove custom emoji ${emoji}`}
-            className="absolute -top-1.5 -right-1.5 hidden h-4 w-4 items-center justify-center rounded-full bg-zinc-800 text-[9px] text-white group-hover:flex hover:bg-red-600"
+            className="absolute -top-1.5 -right-1.5 hidden h-4 w-4 items-center justify-center rounded-full text-white group-hover:flex"
+            style={{ backgroundColor: 'var(--danger)' }}
           >
-            ×
+            <IconX size={10} />
           </button>
         </div>
       ))}
 
-      {/* + button to add custom quick emojis */}
       {adding ? (
         <form onSubmit={onAdd} className="flex flex-col items-center gap-1">
           <div className="flex items-center gap-1">
-            <input
+            <Input
               type="text"
               autoFocus
               value={draft}
               maxLength={16}
+              invalid={error !== null}
               onChange={(e) => {
                 onDraftChange(e.target.value);
               }}
               placeholder="Emoji"
               aria-label="Add custom quick emoji"
-              aria-invalid={error !== null}
-              className="h-10 w-16 rounded-xl border px-2 text-center text-base focus:outline-none"
-              style={{
-                borderColor: error !== null ? '#ef4444' : 'var(--accent)',
-                backgroundColor: 'var(--bg-input)',
-                color: 'var(--text-primary)',
-              }}
+              className="h-9 w-16 px-2 text-center text-base"
             />
-            <button
-              type="submit"
-              disabled={!isSingleEmoji(draft)}
-              className="accent-btn h-10 rounded-xl px-2.5 text-xs font-semibold disabled:opacity-40"
-            >
+            <Button type="submit" variant="primary" size="sm" disabled={!isSingleEmoji(draft)}>
               Add
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
               onClick={() => {
                 setAdding(false);
                 setDraft('');
                 setError(null);
               }}
-              className="h-10 rounded-xl border px-2 text-xs"
-              style={{
-                borderColor: 'var(--border-subtle)',
-                color: 'var(--text-muted)',
-              }}
               aria-label="Cancel adding emoji"
             >
-              ✕
-            </button>
+              <IconX size={14} />
+            </Button>
           </div>
           {error !== null && (
-            <span role="alert" className="text-[10px] font-medium text-red-400">
+            <span
+              role="alert"
+              className="text-[10px] font-medium"
+              style={{ color: 'var(--danger)' }}
+            >
               {error}
             </span>
           )}
@@ -148,14 +140,13 @@ export function ReactionBar() {
           }}
           aria-label="Add custom emoji reaction"
           title="Add your own quick emoji"
-          className="flex h-10 w-10 items-center justify-center rounded-xl border border-dashed text-lg font-bold transition hover:opacity-100 focus-visible:outline-2"
+          className="ui-focus flex h-9 w-9 items-center justify-center rounded-md border border-dashed transition hover:bg-[var(--bg-inset)]"
           style={{
             borderColor: 'var(--border-strong)',
-            backgroundColor: 'var(--bg-input)',
             color: 'var(--text-secondary)',
           }}
         >
-          +
+          <IconPlus size={15} />
         </button>
       )}
     </div>

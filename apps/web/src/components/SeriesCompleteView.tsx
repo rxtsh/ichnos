@@ -4,6 +4,7 @@ import { navigate } from '../lib/router.js';
 import { useGameStore } from '../store/game-store.js';
 import { MatchHistoryCard } from './MatchHistoryCard.js';
 import { RoundTimeline } from './RoundTimeline.js';
+import { Button } from './ui/Button.js';
 
 interface SeriesCompleteViewProps {
   readonly room: ProjectedRoomState;
@@ -58,204 +59,162 @@ export function SeriesCompleteView({ room }: SeriesCompleteViewProps) {
   });
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-5">
-      <div className="surface-card flex flex-col gap-5 rounded-2xl p-6">
-        <div className="text-center">
-          <p
-            className="font-mono text-xs tracking-wider uppercase"
-            style={{ color: 'var(--text-muted)' }}
-          >
-            Series Complete
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-8 py-4">
+      {/* Header */}
+      <div
+        className="flex flex-wrap items-end justify-between gap-4 border-b pb-5"
+        style={{ borderColor: 'var(--border-subtle)' }}
+      >
+        <div>
+          <p className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
+            Series complete · Room #{room.code}
           </p>
           <h1
-            className="font-mono-wordmark mt-1 text-3xl font-bold"
+            className="font-display mt-1 text-3xl font-black tracking-[-0.03em]"
             style={{ color: 'var(--text-primary)' }}
           >
             Final Standings
           </h1>
         </div>
 
-        {/* Responsive standings table with human-readable metrics */}
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[540px] border-separate border-spacing-y-2 text-left text-xs">
-            <thead>
-              <tr
-                className="font-mono text-[10px] tracking-wider uppercase"
-                style={{ color: 'var(--text-muted)' }}
-              >
-                <th className="px-3 pb-1">Player</th>
-                <th className="px-2 pb-1 text-center">Solved</th>
-                <th className="px-2 pb-1 text-right">Avg Time</th>
-                <th className="px-2 pb-1 text-right">Total Time</th>
-                <th className="px-2 pb-1 text-right">Avg Guesses</th>
-                <th className="px-3 pb-1 text-right">Score</th>
-              </tr>
-            </thead>
-            <tbody>
-              {detailed.map((s) => (
-                <tr
-                  key={s.playerId}
-                  style={{
-                    backgroundColor: s.rank === 1 ? 'var(--accent-soft)' : 'var(--bg-input)',
-                  }}
-                >
-                  <td
-                    className="rounded-l-xl border-y border-l px-3 py-3"
-                    style={{
-                      borderColor: s.rank === 1 ? 'var(--accent-border)' : 'var(--border-subtle)',
-                    }}
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <span
-                        className="w-6 font-mono text-sm font-bold"
-                        style={{ color: 'var(--accent)' }}
-                      >
-                        #{s.rank}
-                      </span>
-                      <span aria-hidden="true" className="text-lg leading-none">
-                        {avatarById.get(s.playerId) ?? '🐺'}
-                      </span>
-                      <span
-                        className="text-sm font-semibold"
-                        style={{ color: 'var(--text-primary)' }}
-                      >
-                        {nameById.get(s.playerId) ?? s.playerId}
-                      </span>
-                    </div>
-                  </td>
-                  <td
-                    className="border-y px-2 py-3 text-center font-mono font-semibold"
-                    style={{
-                      borderColor: s.rank === 1 ? 'var(--accent-border)' : 'var(--border-subtle)',
-                      color: 'var(--text-primary)',
-                    }}
-                  >
-                    {s.wordsSolved}/{s.roundCount}
-                  </td>
-                  <td
-                    className="border-y px-2 py-3 text-right font-mono"
-                    style={{
-                      borderColor: s.rank === 1 ? 'var(--accent-border)' : 'var(--border-subtle)',
-                      color: 'var(--text-secondary)',
-                    }}
-                  >
-                    {s.avgSolveMs !== null ? formatElapsedMs(s.avgSolveMs) : '—'}
-                  </td>
-                  <td
-                    className="border-y px-2 py-3 text-right font-mono"
-                    style={{
-                      borderColor: s.rank === 1 ? 'var(--accent-border)' : 'var(--border-subtle)',
-                      color: 'var(--text-secondary)',
-                    }}
-                  >
-                    {formatElapsedMs(s.totalSolveMs)}
-                  </td>
-                  <td
-                    className="border-y px-2 py-3 text-right font-mono"
-                    style={{
-                      borderColor: s.rank === 1 ? 'var(--accent-border)' : 'var(--border-subtle)',
-                      color: 'var(--text-secondary)',
-                    }}
-                  >
-                    {s.avgGuesses.toFixed(1)}
-                  </td>
-                  <td
-                    className="rounded-r-xl border-y border-r px-3 py-3 text-right font-mono text-sm font-bold"
-                    style={{
-                      borderColor: s.rank === 1 ? 'var(--accent-border)' : 'var(--border-subtle)',
-                      color: 'var(--accent)',
-                    }}
-                  >
-                    {s.totalPoints.toFixed(2)} pts
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        {detailed.some((s, idx) => idx > 0 && s.rank === detailed[idx - 1]?.rank) && (
-          <p className="text-center font-mono text-[11px]" style={{ color: 'var(--text-muted)' }}>
-            Shared placement: scores within ±0.05 tie and break on total elapsed (DNF = 300s), then
-            total guesses.
-          </p>
-        )}
-
-        {series !== undefined && (
-          <div
-            className="flex flex-wrap justify-center gap-2 border-t pt-3"
-            style={{ borderColor: 'var(--border-subtle)' }}
-          >
-            {series.rounds.map((r) => (
-              <span
-                key={r.index}
-                className="rounded-lg border px-2.5 py-1 font-mono text-xs"
-                style={{
-                  borderColor: 'var(--border-subtle)',
-                  backgroundColor: 'var(--bg-input)',
-                  color: 'var(--text-secondary)',
-                }}
-              >
-                R{r.index + 1}:{' '}
-                <strong style={{ color: 'var(--accent)' }}>{r.settled?.word ?? '—'}</strong>
-                {r.scoring !== undefined
-                  ? ` (Par ${Math.round(r.scoring.referenceMs / 1000)}s)`
-                  : ''}
-              </span>
-            ))}
-          </div>
-        )}
-
-        <div className="flex flex-wrap justify-center gap-2 pt-1">
+        <div className="flex flex-wrap items-center gap-2">
           {isHost ? (
-            <button
-              type="button"
-              onClick={restartSeries}
-              className="accent-btn rounded-xl px-5 py-2.5 text-xs font-semibold focus-visible:outline-2"
-            >
-              Back to Lobby (New Game)
-            </button>
+            <Button variant="primary" size="md" onClick={restartSeries}>
+              New Game
+            </Button>
           ) : (
-            <span
-              className="flex items-center rounded-xl border px-3.5 py-2 text-xs"
-              style={{
-                borderColor: 'var(--border-subtle)',
-                backgroundColor: 'var(--bg-input)',
-                color: 'var(--text-muted)',
-              }}
-            >
+            <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
               Waiting for host to restart...
             </span>
           )}
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="md"
             onClick={() => {
               navigate(`/r/${room.code}/replay`);
             }}
-            className="rounded-xl border px-4 py-2.5 text-xs font-semibold transition hover:opacity-90 focus-visible:outline-2"
-            style={{
-              borderColor: 'var(--border-strong)',
-              backgroundColor: 'var(--bg-input)',
-              color: 'var(--text-primary)',
-            }}
           >
-            Open Replay
-          </button>
+            Full Replay
+          </Button>
         </div>
       </div>
 
-      {/* Full round-by-round timeline directly on the end-game dashboard */}
-      <div className="surface-card rounded-2xl p-5">
+      {/* Editorial standings table */}
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[540px] border-collapse text-left text-xs">
+          <thead>
+            <tr
+              className="border-b text-[11px] font-semibold"
+              style={{ borderColor: 'var(--border-strong)', color: 'var(--text-muted)' }}
+            >
+              <th className="py-2 pr-3">Player</th>
+              <th className="px-2 py-2 text-center">Solved</th>
+              <th className="px-2 py-2 text-right">Avg Time</th>
+              <th className="px-2 py-2 text-right">Total Time</th>
+              <th className="px-2 py-2 text-right">Avg Guesses</th>
+              <th className="py-2 pl-3 text-right">Score</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y" style={{ borderColor: 'var(--border-subtle)' }}>
+            {detailed.map((s) => (
+              <tr
+                key={s.playerId}
+                style={{
+                  backgroundColor: s.rank === 1 ? 'var(--accent-soft)' : 'transparent',
+                }}
+              >
+                <td className="py-3 pr-3 pl-2">
+                  <div className="flex items-center gap-2.5">
+                    <span
+                      className="font-mono-num w-6 text-sm font-bold"
+                      style={{ color: s.rank === 1 ? 'var(--accent)' : 'var(--text-muted)' }}
+                    >
+                      #{s.rank}
+                    </span>
+                    <span aria-hidden="true" className="text-base leading-none">
+                      {avatarById.get(s.playerId) ?? '🐺'}
+                    </span>
+                    <span
+                      className="text-sm font-semibold"
+                      style={{ color: 'var(--text-primary)' }}
+                    >
+                      {nameById.get(s.playerId) ?? s.playerId}
+                    </span>
+                  </div>
+                </td>
+                <td
+                  className="font-mono-num px-2 py-3 text-center font-semibold"
+                  style={{ color: 'var(--text-primary)' }}
+                >
+                  {s.wordsSolved}/{s.roundCount}
+                </td>
+                <td
+                  className="font-mono-num px-2 py-3 text-right"
+                  style={{ color: 'var(--text-secondary)' }}
+                >
+                  {s.avgSolveMs !== null ? formatElapsedMs(s.avgSolveMs) : '—'}
+                </td>
+                <td
+                  className="font-mono-num px-2 py-3 text-right"
+                  style={{ color: 'var(--text-secondary)' }}
+                >
+                  {formatElapsedMs(s.totalSolveMs)}
+                </td>
+                <td
+                  className="font-mono-num px-2 py-3 text-right"
+                  style={{ color: 'var(--text-secondary)' }}
+                >
+                  {s.avgGuesses.toFixed(1)}
+                </td>
+                <td
+                  className="font-mono-num py-3 pr-2 pl-3 text-right text-sm font-bold"
+                  style={{ color: s.rank === 1 ? 'var(--accent)' : 'var(--text-primary)' }}
+                >
+                  {s.totalPoints.toFixed(2)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {detailed.some((s, idx) => idx > 0 && s.rank === detailed[idx - 1]?.rank) && (
+        <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+          Scores within ±0.05 tie and break on total elapsed (DNF = 300s), then total guesses.
+        </p>
+      )}
+
+      {series !== undefined && (
+        <div
+          className="font-mono-num flex flex-wrap gap-x-6 gap-y-2 border-t pt-4 text-xs"
+          style={{ borderColor: 'var(--border-subtle)' }}
+        >
+          {series.rounds.map((r) => (
+            <span key={r.index} style={{ color: 'var(--text-muted)' }}>
+              R{r.index + 1}:{' '}
+              <strong
+                className="font-display tracking-wide"
+                style={{ color: 'var(--text-primary)' }}
+              >
+                {r.settled?.word ?? '—'}
+              </strong>
+              {r.scoring !== undefined ? ` (${r.scoring.tier})` : ''}
+            </span>
+          ))}
+        </div>
+      )}
+
+      {/* Full round-by-round timeline */}
+      <section className="border-t pt-6" style={{ borderColor: 'var(--border-subtle)' }}>
         <h2
-          className="mb-3 font-mono text-xs font-semibold tracking-wider uppercase"
-          style={{ color: 'var(--text-muted)' }}
+          className="font-display mb-4 text-base font-bold"
+          style={{ color: 'var(--text-primary)' }}
         >
           Round Timelines
         </h2>
         <RoundTimeline code={room.code} compact refreshKey={room.phase} />
-      </div>
+      </section>
 
-      {/* Room match history visible to everyone in the room */}
       <MatchHistoryCard code={room.code} refreshKey={room.phase} />
     </div>
   );

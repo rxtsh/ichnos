@@ -2,6 +2,9 @@ import { useEffect, useRef, useState, type SubmitEvent } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { formatClockTime } from '../lib/format-time.js';
 import { useGameStore } from '../store/game-store.js';
+import { Button } from './ui/Button.js';
+import { IconMessage, IconSend, IconX } from './ui/Icons.js';
+import { Input } from './ui/Input.js';
 
 export function ChatWidget() {
   const chat = useGameStore((s) => s.chat);
@@ -23,7 +26,6 @@ export function ChatWidget() {
     }
   }, [chat.length, chatOpen, reduceMotion]);
 
-  // Auto-dismiss incoming chat toast bubble after 4 seconds
   useEffect(() => {
     if (lastChatPopup === null) return;
     const id = window.setTimeout(() => {
@@ -42,8 +44,7 @@ export function ChatWidget() {
   };
 
   return (
-    <div className="fixed right-4 bottom-4 z-40 flex flex-col items-end gap-2.5">
-      {/* Chatbot-style incoming message popup when widget is closed */}
+    <div className="fixed right-4 bottom-4 z-40 flex flex-col items-end gap-2">
       <AnimatePresence>
         {!chatOpen && lastChatPopup !== null && (
           <motion.button
@@ -52,29 +53,21 @@ export function ChatWidget() {
             onClick={() => {
               setChatOpen(true);
             }}
-            initial={reduceMotion ? false : { opacity: 0, y: 18, scale: 0.92 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={reduceMotion ? undefined : { opacity: 0, y: 12, scale: 0.95 }}
-            transition={
-              reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 28 }
-            }
-            className="surface-card flex max-w-[280px] items-start gap-2.5 rounded-2xl rounded-br-sm px-3.5 py-2.5 text-left shadow-xl"
+            initial={reduceMotion ? false : { opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reduceMotion ? undefined : { opacity: 0, y: 8 }}
+            transition={reduceMotion ? { duration: 0 } : { duration: 0.18, ease: 'easeOut' }}
+            className="flex max-w-[270px] items-start gap-2.5 rounded-lg border px-3 py-2.5 text-left shadow-lg"
             style={{
               backgroundColor: 'var(--bg-elevated)',
-              borderColor: 'var(--accent-border)',
+              borderColor: 'var(--border-strong)',
             }}
           >
-            <span
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border text-base"
-              style={{ borderColor: 'var(--border-subtle)', backgroundColor: 'var(--bg-input)' }}
-            >
+            <span className="shrink-0 text-base leading-none">
               {lastChatPopup.msg.avatar ?? '🐺'}
             </span>
             <div className="min-w-0 flex-1">
-              <p
-                className="truncate font-mono text-[11px] font-bold"
-                style={{ color: 'var(--accent)' }}
-              >
+              <p className="truncate text-[11px] font-bold" style={{ color: 'var(--accent)' }}>
                 {lastChatPopup.msg.name}
               </p>
               <p
@@ -88,60 +81,47 @@ export function ChatWidget() {
         )}
       </AnimatePresence>
 
-      {/* Expandable chat popup window */}
       <AnimatePresence>
         {chatOpen && (
           <motion.section
             aria-label="Room chat"
-            initial={reduceMotion ? false : { opacity: 0, y: 20, scale: 0.94 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={reduceMotion ? undefined : { opacity: 0, y: 16, scale: 0.95 }}
-            transition={
-              reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 380, damping: 28 }
-            }
-            className="surface-card flex h-[360px] w-[min(92vw,320px)] flex-col overflow-hidden rounded-2xl shadow-2xl"
+            initial={reduceMotion ? false : { opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reduceMotion ? undefined : { opacity: 0, y: 10 }}
+            transition={reduceMotion ? { duration: 0 } : { duration: 0.18, ease: 'easeOut' }}
+            className="flex h-[360px] w-[min(92vw,320px)] flex-col overflow-hidden rounded-lg border shadow-xl"
             style={{
               backgroundColor: 'var(--bg-elevated)',
               borderColor: 'var(--border-strong)',
             }}
           >
             <div
-              className="flex items-center justify-between border-b px-3.5 py-2.5"
-              style={{
-                borderColor: 'var(--border-subtle)',
-                backgroundColor: 'var(--accent-soft)',
-              }}
+              className="flex h-10 items-center justify-between border-b px-3.5"
+              style={{ borderColor: 'var(--border-subtle)' }}
             >
-              <div className="flex items-center gap-2">
-                <span
-                  className="h-2 w-2 rounded-full"
-                  style={{ backgroundColor: 'var(--accent)' }}
-                  aria-hidden="true"
-                />
-                <h2
-                  className="font-mono text-xs font-bold tracking-wider uppercase"
-                  style={{ color: 'var(--text-primary)' }}
-                >
-                  Room Chat
-                </h2>
-              </div>
+              <h2
+                className="font-display text-xs font-bold"
+                style={{ color: 'var(--text-primary)' }}
+              >
+                Room Chat
+              </h2>
               <button
                 type="button"
                 onClick={() => {
                   setChatOpen(false);
                 }}
                 aria-label="Minimize chat"
-                className="flex h-6 w-6 items-center justify-center rounded-md text-xs transition hover:opacity-75"
+                className="ui-focus flex h-6 w-6 items-center justify-center rounded transition hover:bg-[var(--bg-inset)]"
                 style={{ color: 'var(--text-secondary)' }}
               >
-                ✕
+                <IconX size={14} />
               </button>
             </div>
 
-            <div className="flex-1 space-y-2.5 overflow-y-auto p-3 text-xs">
+            <div className="flex-1 space-y-2 overflow-y-auto p-3 text-xs">
               {chat.length === 0 ? (
                 <p className="py-10 text-center" style={{ color: 'var(--text-muted)' }}>
-                  No messages yet. Say hi!
+                  No messages yet.
                 </p>
               ) : (
                 chat.map((m, i) => {
@@ -152,19 +132,13 @@ export function ChatWidget() {
                         className="flex justify-center"
                       >
                         <span
-                          className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px]"
-                          style={{
-                            borderColor: 'var(--border-subtle)',
-                            backgroundColor: 'var(--bg-input)',
-                            color: 'var(--text-muted)',
-                          }}
+                          className="inline-flex items-center gap-1.5 py-0.5 text-[10px]"
+                          style={{ color: 'var(--text-muted)' }}
                         >
                           <span aria-hidden="true">{m.avatar ?? '🐺'}</span>
                           <strong style={{ color: 'var(--text-secondary)' }}>{m.name}</strong>
                           <span>{m.text}</span>
-                          <span className="font-mono opacity-80">
-                            · {formatClockTime(m.sentAt)}
-                          </span>
+                          <span className="font-mono-num">· {formatClockTime(m.sentAt)}</span>
                         </span>
                       </div>
                     );
@@ -176,19 +150,12 @@ export function ChatWidget() {
                       className={`flex items-end gap-2 ${isMine ? 'justify-end' : 'justify-start'}`}
                     >
                       {!isMine && (
-                        <span
-                          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-sm"
-                          style={{
-                            borderColor: 'var(--border-subtle)',
-                            backgroundColor: 'var(--bg-input)',
-                          }}
-                          aria-hidden="true"
-                        >
+                        <span className="shrink-0 text-sm leading-none" aria-hidden="true">
                           {m.avatar ?? '🐺'}
                         </span>
                       )}
                       <div
-                        className="max-w-[78%] rounded-2xl px-3 py-1.5 break-words"
+                        className="max-w-[78%] rounded-md px-2.5 py-1.5 break-words"
                         style={
                           isMine
                             ? {
@@ -196,15 +163,14 @@ export function ChatWidget() {
                                 color: '#ffffff',
                               }
                             : {
-                                backgroundColor: 'var(--bg-input)',
-                                border: '1px solid var(--border-subtle)',
+                                backgroundColor: 'var(--bg-inset)',
                                 color: 'var(--text-primary)',
                               }
                         }
                       >
                         {!isMine && (
                           <p
-                            className="mb-0.5 font-mono text-[10px] font-bold"
+                            className="mb-0.5 text-[10px] font-bold"
                             style={{ color: 'var(--accent)' }}
                           >
                             {m.name}
@@ -221,37 +187,28 @@ export function ChatWidget() {
 
             <form
               onSubmit={onSubmit}
-              className="flex gap-1.5 border-t p-2.5"
+              className="flex gap-1.5 border-t p-2"
               style={{ borderColor: 'var(--border-subtle)' }}
             >
-              <input
+              <Input
                 type="text"
                 value={text}
                 maxLength={200}
                 onChange={(e) => {
                   setText(e.target.value);
                 }}
-                placeholder="Type a message..."
+                placeholder="Write a message..."
                 aria-label="Chat message"
-                className="min-w-0 flex-1 rounded-xl border px-3 py-2 text-xs focus:outline-none"
-                style={{
-                  borderColor: 'var(--border-strong)',
-                  backgroundColor: 'var(--bg-input)',
-                  color: 'var(--text-primary)',
-                }}
+                className="h-9 min-w-0 flex-1 text-xs"
               />
-              <button
-                type="submit"
-                className="accent-btn rounded-xl px-3.5 py-2 text-xs font-semibold focus-visible:outline-2"
-              >
-                Send
-              </button>
+              <Button type="submit" variant="primary" size="sm" aria-label="Send message">
+                <IconSend size={14} />
+              </Button>
             </form>
           </motion.section>
         )}
       </AnimatePresence>
 
-      {/* Floating launcher button */}
       <button
         type="button"
         onClick={() => {
@@ -259,22 +216,14 @@ export function ChatWidget() {
         }}
         aria-expanded={chatOpen}
         aria-label={chatOpen ? 'Close chat' : 'Open chat'}
-        className="accent-btn relative flex h-13 w-13 items-center justify-center rounded-full shadow-xl focus-visible:outline-2 focus-visible:outline-offset-2"
+        className="accent-btn ui-focus relative flex h-12 w-12 items-center justify-center rounded-full shadow-md"
       >
-        {chatOpen ? (
-          <span className="text-lg font-bold">✕</span>
-        ) : (
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path
-              d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7A2.5 2.5 0 0 1 17.5 16H10l-4.5 3.5V16H6.5A2.5 2.5 0 0 1 4 13.5v-7Z"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinejoin="round"
-            />
-          </svg>
-        )}
+        {chatOpen ? <IconX size={18} /> : <IconMessage size={19} />}
         {!chatOpen && unreadChat > 0 && (
-          <span className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 font-mono text-[10px] font-bold text-white shadow">
+          <span
+            className="font-mono-num absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[10px] font-bold text-white"
+            style={{ backgroundColor: 'var(--danger)' }}
+          >
             {unreadChat > 9 ? '9+' : unreadChat}
           </span>
         )}
