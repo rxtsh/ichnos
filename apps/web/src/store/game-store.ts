@@ -654,6 +654,10 @@ export const useGameStore = create<GameStore>((set, get) => {
         set({ toast: 'Enter a 5-letter word' });
         return;
       }
+      if (s.ws === null || s.ws.readyState !== WebSocket.OPEN) {
+        set({ toast: 'Reconnecting — try again in a moment' });
+        return;
+      }
       const guessId = newCmdId();
       const word = s.currentInput;
       set({ pendingGuess: { guessId, word }, toast: null });

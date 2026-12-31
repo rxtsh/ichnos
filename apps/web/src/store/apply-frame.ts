@@ -177,6 +177,7 @@ export function applyServerFrame(prev: FrameStatePatch, frame: ServerEnvelope): 
     return {
       ...prev,
       room: nextRoom,
+      pendingGuess: null,
       chat: prev.chat.length === 0 ? buildJoinMessages(nextRoom) : prev.chat,
       ...(resumeToken !== undefined ? { resumeToken } : {}),
     };
@@ -214,7 +215,14 @@ export function applyServerFrame(prev: FrameStatePatch, frame: ServerEnvelope): 
 
   if (frame.type === 'error') {
     const msg = typeof p['message'] === 'string' ? p['message'] : 'Error';
-    return { ...prev, toast: msg };
+    const code = typeof p['code'] === 'string' ? p['code'] : '';
+    const isNonGuessRateLimit =
+      code === 'rate_limited' && (msg.startsWith('Chat limit') || msg.startsWith('Reaction limit'));
+    return {
+      ...prev,
+      toast: msg,
+      ...(prev.pendingGuess !== null && !isNonGuessRateLimit ? { pendingGuess: null } : {}),
+    };
   }
 
   const room = prev.room;
