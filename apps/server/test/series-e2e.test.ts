@@ -262,6 +262,106 @@ describe('end-to-end WS series, zero-delay, team mode T8-T11, reconnect & chat',
     }
   });
 
+  it('allows smooth 2-player team mode selection, full series, restart into same lobby, swap, and 2nd series', async () => {
+    srv = createIchnosServer({ dbPath: ':memory:', logLevel: 'silent', port: 0 });
+    await srv.app.listen({ port: 0, host: '127.0.0.1' });
+    const addr = srv.app.server.address();
+    if (addr === null || typeof addr === 'string') throw new Error('No address');
+    const wsUrl = `ws://127.0.0.1:${addr.port}/ws`;
+
+    const p1 = await TestWsClient.connect(wsUrl);
+    const p2 = await TestWsClient.connect(wsUrl);
+
+    try {
+      p1.send('room.create', { name: 'Alice' });
+      const created = await p1.waitFor((f) => f.type === 'room.created');
+      const {
+        roomId,
+        code,
+        playerId: p1Id,
+      } = created.payload as { roomId: string; code: string; playerId: string };
+
+      p2.send('room.join', { code, name: 'Bob' });
+      const p2Snap = await p2.waitFor((f) => f.type === 'snapshot');
+      const p2Id = (p2Snap.payload as { you: { playerId: string } }).you.playerId;
+
+      // Host selects team mode with 2 players in lobby
+      p1.send('settings.update', { mode: 'team', rounds: 1, suddenDeathS: 30 });
+      await p2.waitFor((f) => f.type === 'settings.updated');
+      const initialTeams = await p1.waitFor((f) => f.type === 'teams.updated');
+      expect(
+        Object.keys((initialTeams.payload as { lobbyTeams: Record<string, string> }).lobbyTeams)
+          .length,
+      ).toBe(2);
+
+      // Play round 1 to completion
+      p1.send('series.start', {});
+      await p1.waitFor((f) => f.type === 'teams.assigned');
+      const room = srv.roomManager.getById(roomId);
+      if (room === undefined) throw new Error('Room missing');
+      await room.enqueue(() => {
+        room.applyEngineEvent({ type: 'timer.ready_end' }, { now: Date.now() });
+      });
+      await p2.waitFor((f) => f.type === 'round.started');
+      const secret1 = room.getSecretForTest(0);
+      if (secret1 === undefined) throw new Error('Secret missing');
+
+      const settledBefore = p1.received.length;
+      p1.send('guess.submit', { roundIndex: 0, guessId: 's1-p1', word: secret1.word });
+      p2.send('guess.submit', { roundIndex: 0, guessId: 's1-p2', word: secret1.word });
+      await p1.waitFor((f) => f.type === 'round.settled', 5_000, settledBefore);
+
+      p1.send('round.skip_settled', {});
+      await p2.waitFor((f) => f.type === 'series.completed');
+
+      // Restart back into same lobby
+      p1.send('series.restart', {});
+      const restarted = await p2.waitFor((f) => f.type === 'series.restarted');
+      const restartedTeams = (restarted.payload as { lobbyTeams?: Record<string, string> })
+        .lobbyTeams;
+      expect(restartedTeams).toBeDefined();
+      expect(Object.keys(restartedTeams ?? {}).sort()).toEqual([p1Id, p2Id].sort());
+
+      // Host swaps teams, toggles ffa -> team cleanly
+      const teamsBeforeSwap = p1.received.length;
+      p1.send('teams.swap', { playerA: p1Id, playerB: p2Id });
+      await p1.waitFor((f) => f.type === 'teams.updated', 5_000, teamsBeforeSwap);
+
+      const settingsBeforeToggle = p1.received.length;
+      p1.send('settings.update', { mode: 'ffa' });
+      await p1.waitFor((f) => f.type === 'settings.updated', 5_000, settingsBeforeToggle);
+
+      const settingsBackTeam = p1.received.length;
+      p1.send('settings.update', { mode: 'team' });
+      const backTeam = await p1.waitFor(
+        (f) => f.type === 'settings.updated',
+        5_000,
+        settingsBackTeam,
+      );
+      expect((backTeam.payload as { settings: { mode: string } }).settings.mode).toBe('team');
+
+      // Start & finish a 2nd team series smoothly in the same room
+      const start2Before = p1.received.length;
+      p1.send('series.start', {});
+      await p1.waitFor((f) => f.type === 'teams.assigned', 5_000, start2Before);
+      const started2Before = p2.received.length;
+      await room.enqueue(() => {
+        room.applyEngineEvent({ type: 'timer.ready_end' }, { now: Date.now() });
+      });
+      await p2.waitFor((f) => f.type === 'round.started', 5_000, started2Before);
+      const secret2 = room.getSecretForTest(0);
+      if (secret2 === undefined) throw new Error('Secret 2 missing');
+
+      const settled2Before = p1.received.length;
+      p1.send('guess.submit', { roundIndex: 0, guessId: 's2-p1', word: secret2.word });
+      p2.send('guess.submit', { roundIndex: 0, guessId: 's2-p2', word: secret2.word });
+      await p1.waitFor((f) => f.type === 'round.settled', 5_000, settled2Before);
+    } finally {
+      await p1.close();
+      await p2.close();
+    }
+  }, 15_000);
+
   it('broadcasts server.draining on graceful shutdown (E15)', async () => {
     const localSrv = createIchnosServer({ dbPath: ':memory:', logLevel: 'silent', port: 0 });
     await localSrv.app.listen({ port: 0, host: '127.0.0.1' });

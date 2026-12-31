@@ -56,9 +56,23 @@ export function LobbyView({ room }: { readonly room: ProjectedRoomState }) {
   const isTeamCountValid =
     activePlayerCount === 2 || activePlayerCount === 4 || activePlayerCount === 6;
   const isTeamMode = room.settings.mode === 'team';
+  const abandonedCount = room.players.filter((p) => p.presence === 'abandoned').length;
   const canStart =
     isHost && connectedPlayers.length >= 1 && !hasReconnecting && (!isTeamMode || isTeamCountValid);
   const inviteUrl = `${window.location.origin}/r/${room.code}`;
+
+  useEffect(() => {
+    if (swapPick === null) return;
+    if (!isTeamMode || !isTeamCountValid || !isHost) {
+      setSwapPick(null);
+      return;
+    }
+    const player = room.players.find((p) => p.playerId === swapPick.playerId);
+    const currentTeam = player?.teamId ?? room.lobbyTeams?.[swapPick.playerId];
+    if (player === undefined || player.role !== 'player' || currentTeam !== swapPick.teamId) {
+      setSwapPick(null);
+    }
+  }, [isHost, isTeamCountValid, isTeamMode, room.lobbyTeams, room.players, swapPick]);
 
   const copyLink = async () => {
     try {
@@ -119,6 +133,16 @@ export function LobbyView({ room }: { readonly room: ProjectedRoomState }) {
           <span className="font-mono text-[10px] font-bold" style={{ color: 'var(--accent)' }}>
             {p.playerId === room.hostId ? 'HOST' : p.role === 'spectator' ? 'SPEC' : ''}
           </span>
+          {p.presence === 'reconnecting' && (
+            <span className="font-mono text-[10px]" style={{ color: '#fbbf24' }}>
+              reconnecting
+            </span>
+          )}
+          {p.presence === 'abandoned' && (
+            <span className="font-mono text-[10px]" style={{ color: 'var(--text-muted)' }}>
+              away
+            </span>
+          )}
         </div>
 
         <div className="flex shrink-0 items-center gap-1">
@@ -157,12 +181,24 @@ export function LobbyView({ room }: { readonly room: ProjectedRoomState }) {
   };
 
   const teamAPlayers = room.players.filter(
-    (p) => (p.teamId ?? room.lobbyTeams?.[p.playerId]) === 'team_a' && p.role === 'player',
+    (p) =>
+      (p.teamId ?? room.lobbyTeams?.[p.playerId]) === 'team_a' &&
+      p.role === 'player' &&
+      p.presence !== 'abandoned',
   );
   const teamBPlayers = room.players.filter(
-    (p) => (p.teamId ?? room.lobbyTeams?.[p.playerId]) === 'team_b' && p.role === 'player',
+    (p) =>
+      (p.teamId ?? room.lobbyTeams?.[p.playerId]) === 'team_b' &&
+      p.role === 'player' &&
+      p.presence !== 'abandoned',
   );
   const spectators = room.players.filter((p) => p.role === 'spectator');
+  const teamsFullyMapped =
+    isTeamMode &&
+    isTeamCountValid &&
+    teamAPlayers.length > 0 &&
+    teamBPlayers.length > 0 &&
+    teamAPlayers.length + teamBPlayers.length === activePlayerCount;
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-5">
@@ -216,10 +252,12 @@ export function LobbyView({ room }: { readonly room: ProjectedRoomState }) {
           className="mb-1.5 font-mono text-[11px] font-semibold tracking-wider uppercase"
           style={{ color: 'var(--text-muted)' }}
         >
-          Players ({room.players.length}/{isTeamMode ? 6 : 8})
+          Players ({activePlayerCount}/{isTeamMode ? 6 : 8})
+          {spectators.length > 0 ? ` · ${spectators.length} spec` : ''}
+          {abandonedCount > 0 ? ` · ${abandonedCount} away` : ''}
         </h2>
         <div className="surface-panel p-5">
-          {isTeamMode && isTeamCountValid && teamAPlayers.length > 0 && teamBPlayers.length > 0 ? (
+          {teamsFullyMapped ? (
             <div className="space-y-3">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="space-y-1.5">
@@ -278,7 +316,7 @@ export function LobbyView({ room }: { readonly room: ProjectedRoomState }) {
               <span style={{ color: 'var(--text-secondary)' }}>Mode</span>
               {!isTeamCountValid && (
                 <span className="font-mono text-[10px]" style={{ color: 'var(--text-muted)' }}>
-                  team mode needs 2, 4, or 6 players
+                  needs 2, 4, or 6 players (have {activePlayerCount})
                 </span>
               )}
             </div>
@@ -393,7 +431,7 @@ export function LobbyView({ room }: { readonly room: ProjectedRoomState }) {
                 ? connectedPlayers.length < 1
                   ? 'Waiting'
                   : hasReconnecting
-                    ? 'Waiting'
+                    ? 'Waiting for reconnect'
                     : isTeamMode && !isTeamCountValid
                       ? 'Invalid size'
                       : 'Start game'

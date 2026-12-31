@@ -424,6 +424,119 @@ describe('Team Mode engine, quotas, rotation & T1-T12 (§12)', () => {
     expect(left2.state.series?.rounds[0]?.teams?.team_a.status).toBe('dnf');
   });
 
+  it('syncs lobbyTeams on series.restart, join/leave transitions, and LOBBY abandon/reconnect', () => {
+    // 1. 2-player team lobby: P2 disconnects & grace expires in LOBBY -> teams cleared;
+    //    P2 reconnects while still in LOBBY -> restored as player, teams rebuilt, mode selectable.
+    let s = createRoomState({
+      roomId: 'r-sync',
+      code: '77777',
+      hostId: 'p1',
+      hostName: 'P1',
+      now: 0,
+    });
+    s = reduce(s, { type: 'player.join', playerId: 'p2', name: 'P2' }, makeCtx(10)).state;
+    s = reduce(
+      s,
+      { type: 'settings.update', playerId: 'p1', settings: { mode: 'team', rounds: 1 } },
+      makeCtx(20),
+    ).state;
+    expect(s.lobbyTeams).toEqual({ p1: 'team_a', p2: 'team_b' });
+
+    s = reduce(s, { type: 'player.disconnected', playerId: 'p2' }, makeCtx(30)).state;
+    const graceInLobby = reduce(
+      s,
+      { type: 'timer.grace_expired', playerId: 'p2' },
+      makeCtx(30 + PRESENCE_GRACE_MS),
+    );
+    expect(graceInLobby.state.lobbyTeams).toBeUndefined();
+    expect(graceInLobby.events).toContainEqual({ type: 'teams.updated', lobbyTeams: {} });
+
+    const backInLobby = reduce(
+      graceInLobby.state,
+      { type: 'player.reconnected', playerId: 'p2' },
+      makeCtx(35 + PRESENCE_GRACE_MS),
+    );
+    expect(backInLobby.state.players['p2']?.role).toBe('player');
+    expect(backInLobby.state.lobbyTeams).toEqual({ p1: 'team_a', p2: 'team_b' });
+    expect(backInLobby.events).toContainEqual({
+      type: 'teams.updated',
+      lobbyTeams: { p1: 'team_a', p2: 'team_b' },
+    });
+
+    // 2. 3rd player joins team lobby -> lobbyTeams cleared cleanly; leaves -> restored.
+    const join3 = reduce(
+      backInLobby.state,
+      { type: 'player.join', playerId: 'p3', name: 'P3' },
+      makeCtx(70_000),
+    );
+    expect(join3.state.lobbyTeams).toBeUndefined();
+    expect(join3.events).toContainEqual({ type: 'teams.updated', lobbyTeams: {} });
+
+    const leave3 = reduce(join3.state, { type: 'player.leave', playerId: 'p3' }, makeCtx(71_000));
+    expect(leave3.state.lobbyTeams).toEqual({ p1: 'team_a', p2: 'team_b' });
+    expect(leave3.events).toContainEqual({
+      type: 'teams.updated',
+      lobbyTeams: { p1: 'team_a', p2: 'team_b' },
+    });
+
+    // 3. Start 2-player team series, 2 spectators join mid-series, finish, restart ->
+    //    all 4 promoted players get valid lobbyTeams included in series.restarted.
+    let match = reduce(
+      leave3.state,
+      {
+        type: 'series.start',
+        playerId: 'p1',
+        seed: 'restart-sync-1',
+        dictVersion: 'd1',
+        commitment: 'c0',
+      },
+      makeCtx(72_000),
+    ).state;
+    match = reduce(match, { type: 'timer.ready_end' }, makeCtx(72_000 + READY_COUNTDOWN_MS)).state;
+    match = reduce(
+      match,
+      { type: 'player.join', playerId: 'p3', name: 'P3' },
+      makeCtx(76_000),
+    ).state;
+    match = reduce(
+      match,
+      { type: 'player.join', playerId: 'p4', name: 'P4' },
+      makeCtx(76_100),
+    ).state;
+    match = reduce(match, { type: 'timer.hard_cap' }, makeCtx(320_000)).state;
+    match = reduce(match, { type: 'round.skip_settled', playerId: 'p1' }, makeCtx(321_000)).state;
+    expect(match.phase).toBe('SERIES_COMPLETE');
+
+    const restarted = reduce(match, { type: 'series.restart', playerId: 'p1' }, makeCtx(322_000));
+    expect(restarted.state.phase).toBe('LOBBY');
+    expect(restarted.state.lobbyTeams).toBeDefined();
+    expect(Object.keys(restarted.state.lobbyTeams ?? {}).sort()).toEqual(['p1', 'p2', 'p3', 'p4']);
+    const teamCounts = Object.values(restarted.state.lobbyTeams ?? {}).reduce<
+      Record<string, number>
+    >((acc, tid) => ({ ...acc, [tid]: (acc[tid] ?? 0) + 1 }), {});
+    expect(teamCounts).toEqual({ team_a: 2, team_b: 2 });
+    const restartEvent = restarted.events.find((e) => e.type === 'series.restarted');
+    expect(restartEvent?.type).toBe('series.restarted');
+    if (restartEvent?.type === 'series.restarted') {
+      expect(restartEvent.lobbyTeams).toEqual(restarted.state.lobbyTeams);
+    }
+
+    // Starting a 2nd team series with the restarted lobby succeeds cleanly.
+    const match2 = reduce(
+      restarted.state,
+      {
+        type: 'series.start',
+        playerId: 'p1',
+        seed: 'restart-sync-2',
+        dictVersion: 'd1',
+        commitment: 'c1',
+      },
+      makeCtx(323_000),
+    );
+    expect(match2.state.phase).toBe('ROUND_READY');
+    expect(match2.state.series?.teams).toHaveLength(2);
+  });
+
   it('preserves all Team Mode invariants and byte-for-byte replay determinism (fast-check)', () => {
     const WORDS = [
       'CRANE',

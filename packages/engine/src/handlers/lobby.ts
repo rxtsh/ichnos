@@ -10,19 +10,19 @@ import {
 } from '../constants.js';
 import {
   areAllPlayersFinished,
-  buildDefaultLobbyTeams,
   countConnectedPlayers,
   createInitialRoundPlayers,
   errorResult,
   getActiveLobbyPlayerIds,
   getCurrentRound,
   getNextHostId,
-  isLobbyTeamsValid,
   isValidTeamPlayerCount,
   noop,
   sanitizeAvatar,
   sanitizeName,
+  syncLobbyTeams,
   withUpdatedRound,
+  withoutLobbyTeams,
 } from '../helpers.js';
 import { cancelTimer, graceKey, readyEndKey, scheduleTimer } from '../timers.js';
 import type {
@@ -64,36 +64,6 @@ function isValidPartialSettings(partial: Partial<Settings>): boolean {
     return false;
   }
   return true;
-}
-
-function withoutLobbyTeams(state: RoomState): RoomState {
-  return {
-    roomId: state.roomId,
-    code: state.code,
-    phase: state.phase,
-    hostId: state.hostId,
-    settings: state.settings,
-    players: state.players,
-    ...(state.series !== undefined ? { series: state.series } : {}),
-    ...(state.readyEndsAt !== undefined ? { readyEndsAt: state.readyEndsAt } : {}),
-    ...(state.kickVotes !== undefined ? { kickVotes: state.kickVotes } : {}),
-    seq: state.seq,
-  };
-}
-
-function syncLobbyTeams(state: RoomState): RoomState {
-  if (state.settings.mode !== 'team') {
-    if (state.lobbyTeams === undefined) return state;
-    return withoutLobbyTeams(state);
-  }
-  if (isLobbyTeamsValid(state.players, state.lobbyTeams)) {
-    return state;
-  }
-  const built = buildDefaultLobbyTeams(state.players);
-  if (built === undefined) {
-    return withoutLobbyTeams(state);
-  }
-  return { ...state, lobbyTeams: built };
 }
 
 export function handleJoin(
@@ -148,9 +118,12 @@ export function handleJoin(
   ];
 
   if (nextState.phase === 'LOBBY' && nextState.settings.mode === 'team') {
+    const hadLobbyTeams = nextState.lobbyTeams !== undefined;
     nextState = syncLobbyTeams(nextState);
     if (nextState.lobbyTeams !== undefined) {
       events.push({ type: 'teams.updated', lobbyTeams: nextState.lobbyTeams });
+    } else if (hadLobbyTeams) {
+      events.push({ type: 'teams.updated', lobbyTeams: {} });
     }
   }
 
@@ -223,9 +196,12 @@ export function handleLeave(
   let nextState: RoomState = pruneKickVotes({ ...state, players: nextPlayers, hostId });
 
   if (nextState.phase === 'LOBBY' && nextState.settings.mode === 'team') {
+    const hadLobbyTeams = nextState.lobbyTeams !== undefined;
     nextState = syncLobbyTeams(nextState);
     if (nextState.lobbyTeams !== undefined) {
       events.push({ type: 'teams.updated', lobbyTeams: nextState.lobbyTeams });
+    } else if (hadLobbyTeams) {
+      events.push({ type: 'teams.updated', lobbyTeams: {} });
     }
   }
 

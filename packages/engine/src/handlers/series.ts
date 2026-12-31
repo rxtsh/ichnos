@@ -4,6 +4,7 @@ import {
   getCurrentRound,
   getPublicBoards,
   noop,
+  syncLobbyTeams,
   withUpdatedRound,
 } from '../helpers.js';
 import {
@@ -189,7 +190,7 @@ export function restartToLobby(state: RoomState, hostId: string): ReduceResult {
   }
   const nextHost =
     nextPlayers[hostId] !== undefined ? hostId : (Object.keys(nextPlayers)[0] ?? hostId);
-  const nextState: RoomState = {
+  const draftState: RoomState = {
     roomId: state.roomId,
     code: state.code,
     phase: 'LOBBY',
@@ -199,6 +200,7 @@ export function restartToLobby(state: RoomState, hostId: string): ReduceResult {
     ...(state.lobbyTeams !== undefined ? { lobbyTeams: state.lobbyTeams } : {}),
     seq: state.seq,
   };
+  const nextState = syncLobbyTeams(draftState);
   return {
     state: nextState,
     events: [
@@ -207,6 +209,7 @@ export function restartToLobby(state: RoomState, hostId: string): ReduceResult {
         hostId: nextHost,
         players: nextPlayers,
         settings: nextState.settings,
+        ...(nextState.lobbyTeams !== undefined ? { lobbyTeams: nextState.lobbyTeams } : {}),
       },
     ],
     timers: [],

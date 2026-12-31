@@ -4,6 +4,7 @@ import {
   getCurrentRound,
   getNextHostId,
   noop,
+  syncLobbyTeams,
   withUpdatedRound,
 } from '../helpers.js';
 import { buildRoundScoringConfig } from '../scoring.js';
@@ -176,6 +177,16 @@ export function handleGraceExpired(
   }
 
   let nextState: RoomState = pruneKickVotes({ ...state, players: nextPlayers, hostId });
+
+  if (nextState.phase === 'LOBBY' && nextState.settings.mode === 'team') {
+    const hadLobbyTeams = nextState.lobbyTeams !== undefined;
+    nextState = syncLobbyTeams(nextState);
+    if (nextState.lobbyTeams !== undefined) {
+      events.push({ type: 'teams.updated', lobbyTeams: nextState.lobbyTeams });
+    } else if (hadLobbyTeams) {
+      events.push({ type: 'teams.updated', lobbyTeams: {} });
+    }
+  }
 
   if (nextState.phase === 'ROUND_LIVE' || nextState.phase === 'ROUND_READY') {
     const round = getCurrentRound(nextState);

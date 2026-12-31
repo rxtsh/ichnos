@@ -325,6 +325,7 @@ export type EmittedEvent =
       readonly hostId: PlayerId;
       readonly players: Readonly<Record<PlayerId, PlayerInfo>>;
       readonly settings: Settings;
+      readonly lobbyTeams?: Readonly<Record<PlayerId, TeamId>>;
     }
   | {
       readonly type: 'vote_kick.updated';

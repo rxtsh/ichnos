@@ -69,6 +69,7 @@ function applyTeamIdMap(
   room: ProjectedRoomState,
   teamMap: Readonly<Record<PlayerId, TeamId>>,
 ): ProjectedRoomState {
+  const hasTeams = Object.keys(teamMap).length > 0;
   const players = room.players.map((pl) => {
     const tid = teamMap[pl.playerId];
     if (tid !== undefined) return { ...pl, teamId: tid };
@@ -87,6 +88,24 @@ function applyTeamIdMap(
     myTeamId !== undefined
       ? { ...room.you, teamId: myTeamId }
       : { playerId: room.you.playerId, role: room.you.role, rttCreditMs: room.you.rttCreditMs };
+  if (!hasTeams) {
+    return {
+      roomId: room.roomId,
+      code: room.code,
+      phase: room.phase,
+      hostId: room.hostId,
+      settings: room.settings,
+      players,
+      you,
+      ...(room.series !== undefined ? { series: room.series } : {}),
+      ...(room.readyEndsAt !== undefined ? { readyEndsAt: room.readyEndsAt } : {}),
+      ...(room.kickVotes !== undefined ? { kickVotes: room.kickVotes } : {}),
+      ...(room.inactivityExpiresAt !== undefined
+        ? { inactivityExpiresAt: room.inactivityExpiresAt }
+        : {}),
+      seq: room.seq,
+    };
+  }
   return { ...room, players, lobbyTeams: teamMap, you };
 }
 
@@ -454,17 +473,27 @@ export function applyServerFrame(prev: FrameStatePatch, frame: ServerEnvelope): 
           { name: string; avatar?: string; presence: Presence; role: Role; joinedAt: number }
         >
       >;
-      const players = Object.entries(playersMap).map(([playerId, info]) => ({
-        playerId,
-        name: info.name,
-        ...(info.avatar !== undefined ? { avatar: info.avatar } : {}),
-        presence: info.presence,
-        role: info.role,
-        joinedAt: info.joinedAt,
-      }));
+      const rawLobbyTeams = p['lobbyTeams'] as Readonly<Record<PlayerId, TeamId>> | undefined;
+      const lobbyTeams =
+        rawLobbyTeams !== undefined && Object.keys(rawLobbyTeams).length > 0
+          ? rawLobbyTeams
+          : undefined;
+      const players = Object.entries(playersMap).map(([playerId, info]) => {
+        const teamId = lobbyTeams?.[playerId];
+        return {
+          playerId,
+          name: info.name,
+          ...(info.avatar !== undefined ? { avatar: info.avatar } : {}),
+          presence: info.presence,
+          role: info.role,
+          joinedAt: info.joinedAt,
+          ...(teamId !== undefined ? { teamId } : {}),
+        };
+      });
       const hostId = asStr(p['hostId'], room.hostId);
       const settings = (p['settings'] as WireSettings | undefined) ?? room.settings;
       const myInfo = players.find((pl) => pl.playerId === room.you.playerId);
+      const myTeamId = lobbyTeams?.[room.you.playerId];
       return {
         ...prev,
         currentInput: '',
@@ -478,11 +507,15 @@ export function applyServerFrame(prev: FrameStatePatch, frame: ServerEnvelope): 
           hostId,
           settings,
           players,
-          ...(room.lobbyTeams !== undefined ? { lobbyTeams: room.lobbyTeams } : {}),
+          ...(lobbyTeams !== undefined ? { lobbyTeams } : {}),
+          ...(room.inactivityExpiresAt !== undefined
+            ? { inactivityExpiresAt: room.inactivityExpiresAt }
+            : {}),
           you: {
             playerId: room.you.playerId,
             role: myInfo?.role ?? 'player',
             rttCreditMs: room.you.rttCreditMs,
+            ...(myTeamId !== undefined ? { teamId: myTeamId } : {}),
           },
           seq: frame.seq,
         },

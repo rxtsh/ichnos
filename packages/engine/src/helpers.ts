@@ -222,6 +222,36 @@ export function isLobbyTeamsValid(
   return a === b;
 }
 
+export function withoutLobbyTeams(state: RoomState): RoomState {
+  return {
+    roomId: state.roomId,
+    code: state.code,
+    phase: state.phase,
+    hostId: state.hostId,
+    settings: state.settings,
+    players: state.players,
+    ...(state.series !== undefined ? { series: state.series } : {}),
+    ...(state.readyEndsAt !== undefined ? { readyEndsAt: state.readyEndsAt } : {}),
+    ...(state.kickVotes !== undefined ? { kickVotes: state.kickVotes } : {}),
+    seq: state.seq,
+  };
+}
+
+export function syncLobbyTeams(state: RoomState): RoomState {
+  if (state.settings.mode !== 'team') {
+    if (state.lobbyTeams === undefined) return state;
+    return withoutLobbyTeams(state);
+  }
+  if (isLobbyTeamsValid(state.players, state.lobbyTeams)) {
+    return state;
+  }
+  const built = buildDefaultLobbyTeams(state.players);
+  if (built === undefined) {
+    return withoutLobbyTeams(state);
+  }
+  return { ...state, lobbyTeams: built };
+}
+
 export function getPlayerTeamId(state: RoomState, playerId: PlayerId): TeamId | undefined {
   const teams = state.series?.teams;
   if (teams !== undefined) {
