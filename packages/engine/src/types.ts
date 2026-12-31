@@ -1,4 +1,8 @@
 export type PlayerId = string;
+export type TeamId = 'team_a' | 'team_b';
+export type GameMode = 'ffa' | 'team';
+export type TurnTimeoutS = 20 | 30 | 45;
+export type ScoringModeKey = 'ffa' | 'team_1v1' | 'team_2v2' | 'team_3v3';
 
 export type Tile = 'C' | 'P' | 'A';
 export type Pattern = readonly [Tile, Tile, Tile, Tile, Tile];
@@ -13,12 +17,14 @@ export type DifficultyTier = 'easy' | 'medium' | 'hard';
 
 export interface RoundScoringConfig {
   readonly tier: DifficultyTier;
+  readonly modeKey: ScoringModeKey;
+  readonly hardMode: boolean;
   readonly referenceMs: number;
   readonly referenceSource: 'tier_default';
   readonly guessWeight: number;
   readonly timeWeight: number;
   readonly tieEpsilon: number;
-  readonly scoringVersion: 2;
+  readonly scoringVersion: 3;
 }
 
 export type EngineErrorCode =
@@ -30,16 +36,21 @@ export type EngineErrorCode =
   | 'round_mismatch'
   | 'rows_exhausted'
   | 'already_finished'
+  | 'not_your_turn'
+  | 'quota_exhausted'
+  | 'teams_locked'
+  | 'invalid_team_size'
   | 'not_host'
   | 'lobby_only'
   | 'room_full'
   | 'invalid_payload';
 
 export interface Settings {
+  readonly mode: GameMode;
   readonly rounds: 1 | 3 | 5;
-  readonly revealDelayMs: 0 | 2000 | 4000 | 8000;
   readonly hardMode: boolean;
   readonly suddenDeathS: 30 | 45 | 60 | 120 | 'off';
+  readonly turnTimeoutS: TurnTimeoutS;
 }
 
 export interface PlayerInfo {
@@ -54,6 +65,7 @@ export interface GuessRow {
   readonly word: string;
   readonly pattern: Pattern;
   readonly receivedAt: number;
+  readonly submitterId?: PlayerId;
   readonly solveMs?: number;
   readonly rttCreditMs?: number;
   readonly guessScore?: number;
@@ -73,8 +85,58 @@ export interface PlayerRound {
   readonly rttCreditMs?: number;
 }
 
+export interface TeamQuota {
+  readonly cap: number;
+  readonly used: number;
+  readonly skipped: number;
+}
+
+export interface TeamMemberContribution {
+  readonly guessesContributed: number;
+  readonly turnsSkipped: number;
+}
+
+export interface TeamTurnState {
+  readonly teamId: TeamId;
+  readonly activeTurnIndex: number;
+  readonly activePlayerId: PlayerId;
+  readonly turnEndsAt: number;
+  readonly status: RoundStatus;
+  readonly solvedBy?: PlayerId;
+  readonly quotas: Readonly<Record<PlayerId, TeamQuota>>;
+}
+
+export interface TeamDefinition {
+  readonly teamId: TeamId;
+  readonly label: string;
+  readonly members: readonly PlayerId[];
+  readonly caps: Readonly<Record<PlayerId, number>>;
+  readonly roundOneOrder: readonly PlayerId[];
+}
+
+export interface TeamRound {
+  readonly teamId: TeamId;
+  readonly board: readonly GuessRow[];
+  readonly revealedRows: number;
+  readonly quotas: Readonly<Record<PlayerId, TeamQuota>>;
+  readonly turnOrder: readonly PlayerId[];
+  readonly activeTurnIndex: number;
+  readonly turnEndsAt: number;
+  readonly status: RoundStatus;
+  readonly solvedBy?: PlayerId;
+  readonly placement?: number;
+  readonly points: number;
+  readonly guessScore?: number;
+  readonly timeScore?: number;
+  readonly finalScore?: number;
+  readonly rttCreditMs?: number;
+}
+
 export interface Standing {
   readonly playerId: PlayerId;
+  readonly teamId?: TeamId;
+  readonly solvedBy?: PlayerId;
+  readonly memberStats?: Readonly<Record<PlayerId, TeamMemberContribution>>;
   readonly status: RoundStatus;
   readonly failureReason?: FailureReason;
   readonly placement?: number;
@@ -89,6 +151,7 @@ export interface Standing {
 
 export interface SeriesStanding {
   readonly playerId: PlayerId;
+  readonly teamId?: TeamId;
   readonly rank: number;
   readonly totalPoints: number;
   readonly totalSolveMs: number;
@@ -109,6 +172,7 @@ export interface RoundState {
   readonly suddenDeathEndsAt?: number;
   readonly scoring?: RoundScoringConfig;
   readonly players: Readonly<Record<PlayerId, PlayerRound>>;
+  readonly teams?: Readonly<Record<TeamId, TeamRound>>;
   readonly settled?: SettledRound;
 }
 
@@ -117,6 +181,7 @@ export interface SeriesState {
   readonly dictVersion: string;
   readonly roundCount: 1 | 3 | 5;
   readonly current: number;
+  readonly teams?: readonly TeamDefinition[];
   readonly rounds: readonly RoundState[];
   readonly finalStandings?: readonly SeriesStanding[];
 }
@@ -128,6 +193,7 @@ export interface RoomState {
   readonly hostId: PlayerId;
   readonly settings: Settings;
   readonly players: Readonly<Record<PlayerId, PlayerInfo>>;
+  readonly lobbyTeams?: Readonly<Record<PlayerId, TeamId>>;
   readonly series?: SeriesState;
   readonly readyEndsAt?: number;
   readonly kickVotes?: Readonly<Record<PlayerId, readonly PlayerId[]>>;
@@ -148,7 +214,7 @@ export interface Ctx {
 }
 
 export type TimerKind =
-  'ready_end' | 'reveal_due' | 'sudden_death_end' | 'hard_cap' | 'settled_end' | 'grace_expired';
+  'ready_end' | 'sudden_death_end' | 'hard_cap' | 'settled_end' | 'grace_expired' | 'turn_timeout';
 
 export interface TimerOpSchedule {
   readonly op: 'schedule';
@@ -183,6 +249,12 @@ export type InboundEvent =
       readonly settings: Partial<Settings>;
     }
   | {
+      readonly type: 'teams.swap';
+      readonly playerId: PlayerId;
+      readonly playerA: PlayerId;
+      readonly playerB: PlayerId;
+    }
+  | {
       readonly type: 'series.start';
       readonly playerId: PlayerId;
       readonly seed: string;
@@ -204,11 +276,7 @@ export type InboundEvent =
       readonly targetPlayerId: PlayerId;
     }
   | { readonly type: 'timer.ready_end' }
-  | {
-      readonly type: 'timer.reveal_due';
-      readonly playerId: PlayerId;
-      readonly row: number;
-    }
+  | { readonly type: 'timer.turn_timeout'; readonly teamId: TeamId }
   | { readonly type: 'timer.sudden_death_end' }
   | { readonly type: 'timer.hard_cap' }
   | { readonly type: 'timer.settled_end' }
@@ -232,6 +300,14 @@ export type EmittedEvent =
     }
   | { readonly type: 'host.changed'; readonly hostId: PlayerId }
   | { readonly type: 'settings.updated'; readonly settings: Settings }
+  | {
+      readonly type: 'teams.updated';
+      readonly lobbyTeams: Readonly<Record<PlayerId, TeamId>>;
+    }
+  | {
+      readonly type: 'teams.assigned';
+      readonly teams: readonly TeamDefinition[];
+    }
   | {
       readonly type: 'series.started';
       readonly dictVersion: string;
@@ -266,8 +342,36 @@ export type EmittedEvent =
       readonly scoring?: RoundScoringConfig;
     }
   | {
+      readonly type: 'turn.changed';
+      readonly roundIndex: number;
+      readonly teamId: TeamId;
+      readonly activePlayerId: PlayerId;
+      readonly activeTurnIndex: number;
+      readonly turnEndsAt: number;
+    }
+  | {
+      readonly type: 'turn.skipped';
+      readonly roundIndex: number;
+      readonly teamId: TeamId;
+      readonly playerId: PlayerId;
+      readonly reason: 'timeout';
+    }
+  | {
+      readonly type: 'quota.transferred';
+      readonly roundIndex: number;
+      readonly teamId: TeamId;
+      readonly from: PlayerId;
+      readonly to: readonly PlayerId[];
+      readonly amount: number;
+    }
+  | {
       readonly type: 'guess.accepted';
       readonly playerId: PlayerId;
+      readonly teamId?: TeamId;
+      readonly submitterId?: PlayerId;
+      readonly rowIndex?: number;
+      readonly quotaUsed?: number;
+      readonly turnState?: TeamTurnState;
       readonly roundIndex: number;
       readonly guessId: string;
       readonly row: number;
@@ -289,6 +393,7 @@ export type EmittedEvent =
   | {
       readonly type: 'pattern.revealed';
       readonly playerId: PlayerId;
+      readonly teamId?: TeamId;
       readonly roundIndex: number;
       readonly row: number;
       readonly pattern: Pattern;
@@ -305,8 +410,25 @@ export type EmittedEvent =
       readonly finalScore?: number;
     }
   | {
+      readonly type: 'team.solved';
+      readonly teamId: TeamId;
+      readonly solvedBy: PlayerId;
+      readonly roundIndex: number;
+      readonly row: number;
+      readonly solveMs: number;
+      readonly rttCreditMs?: number;
+      readonly guessScore?: number;
+      readonly timeScore?: number;
+      readonly finalScore?: number;
+    }
+  | {
       readonly type: 'player.exhausted';
       readonly playerId: PlayerId;
+      readonly roundIndex: number;
+    }
+  | {
+      readonly type: 'team.exhausted';
+      readonly teamId: TeamId;
       readonly roundIndex: number;
     }
   | {
@@ -320,7 +442,7 @@ export type EmittedEvent =
       readonly word: string;
       readonly salt: string;
       readonly standings: readonly Standing[];
-      readonly boards: Readonly<Record<PlayerId, readonly GuessRow[]>>;
+      readonly boards: Readonly<Record<string, readonly GuessRow[]>>;
       readonly settledEndsAt: number;
     }
   | {

@@ -1,18 +1,23 @@
-import type {
-  ChatMessagePayload,
-  GuessRow,
-  Pattern,
-  Phase,
-  PlayerId,
-  Presence,
-  ProjectedRoomState,
-  ReactionBurstPayload,
-  Role,
-  RoundScoringConfig,
-  ServerEnvelope,
-  SeriesStanding,
-  Standing,
-  WireSettings,
+import {
+  TEAM_LABELS,
+  type ChatMessagePayload,
+  type GuessRow,
+  type Pattern,
+  type Phase,
+  type PlayerId,
+  type Presence,
+  type ProjectedRoomState,
+  type ProjectedTeamRound,
+  type ReactionBurstPayload,
+  type Role,
+  type RoundScoringConfig,
+  type ServerEnvelope,
+  type SeriesStanding,
+  type Standing,
+  type TeamDefinition,
+  type TeamId,
+  type TeamTurnState,
+  type WireSettings,
 } from '@ichnos/protocol';
 
 export interface FrameStatePatch {
@@ -58,6 +63,68 @@ function buildJoinMessages(room: ProjectedRoomState): ChatMessagePayload[] {
       sentAt: pl.joinedAt,
       system: true,
     }));
+}
+
+function applyTeamIdMap(
+  room: ProjectedRoomState,
+  teamMap: Readonly<Record<PlayerId, TeamId>>,
+): ProjectedRoomState {
+  const players = room.players.map((pl) => {
+    const tid = teamMap[pl.playerId];
+    if (tid !== undefined) return { ...pl, teamId: tid };
+    return {
+      playerId: pl.playerId,
+      name: pl.name,
+      ...(pl.avatar !== undefined ? { avatar: pl.avatar } : {}),
+      presence: pl.presence,
+      role: pl.role,
+      joinedAt: pl.joinedAt,
+      ...(pl.pingMs !== undefined ? { pingMs: pl.pingMs } : {}),
+    };
+  });
+  const myTeamId = teamMap[room.you.playerId];
+  const you =
+    myTeamId !== undefined
+      ? { ...room.you, teamId: myTeamId }
+      : { playerId: room.you.playerId, role: room.you.role, rttCreditMs: room.you.rttCreditMs };
+  return { ...room, players, lobbyTeams: teamMap, you };
+}
+
+function initTeamRoundsFromDefs(
+  teams: readonly TeamDefinition[],
+  roundIndex: number,
+  startedAt: number,
+  turnTimeoutS: number,
+  room: ProjectedRoomState,
+): Record<TeamId, ProjectedTeamRound> {
+  const result = {} as Record<TeamId, ProjectedTeamRound>;
+  const turnEndsAt = startedAt + turnTimeoutS * 1_000;
+  for (const def of teams) {
+    const len = def.roundOneOrder.length;
+    const shift = len > 0 ? roundIndex % len : 0;
+    const turnOrder = [...def.roundOneOrder.slice(shift), ...def.roundOneOrder.slice(0, shift)];
+    const quotas: Record<PlayerId, { cap: number; used: number; skipped: number }> = {};
+    for (const pid of def.members) {
+      quotas[pid] = { cap: def.caps[pid] ?? 6 / def.members.length, used: 0, skipped: 0 };
+    }
+    const isMyTeam = room.you.teamId === def.teamId;
+    result[def.teamId] = {
+      teamId: def.teamId,
+      label: def.label || TEAM_LABELS[def.teamId],
+      members: turnOrder,
+      status: 'racing',
+      revealedPatterns: [],
+      totalRows: 0,
+      ...(isMyTeam ? { board: [] } : {}),
+      quotas,
+      turnOrder,
+      activeTurnIndex: 0,
+      activePlayerId: turnOrder[0] ?? '',
+      turnEndsAt,
+      points: 0,
+    };
+  }
+  return result;
 }
 
 export function applyServerFrame(prev: FrameStatePatch, frame: ServerEnvelope): FrameStatePatch {
@@ -279,11 +346,68 @@ export function applyServerFrame(prev: FrameStatePatch, frame: ServerEnvelope): 
         room: { ...room, seq: frame.seq, hostId: asStr(p['hostId'], room.hostId) },
       };
 
-    case 'settings.updated':
+    case 'settings.updated': {
+      const nextSettings = p['settings'] as WireSettings;
+      if (nextSettings.mode === 'ffa') {
+        return {
+          ...prev,
+          room: {
+            roomId: room.roomId,
+            code: room.code,
+            phase: room.phase,
+            hostId: room.hostId,
+            settings: nextSettings,
+            players: room.players.map((pl) => ({
+              playerId: pl.playerId,
+              name: pl.name,
+              ...(pl.avatar !== undefined ? { avatar: pl.avatar } : {}),
+              presence: pl.presence,
+              role: pl.role,
+              joinedAt: pl.joinedAt,
+              ...(pl.pingMs !== undefined ? { pingMs: pl.pingMs } : {}),
+            })),
+            you: {
+              playerId: room.you.playerId,
+              role: room.you.role,
+              rttCreditMs: room.you.rttCreditMs,
+            },
+            ...(room.series !== undefined ? { series: room.series } : {}),
+            ...(room.readyEndsAt !== undefined ? { readyEndsAt: room.readyEndsAt } : {}),
+            ...(room.kickVotes !== undefined ? { kickVotes: room.kickVotes } : {}),
+            ...(room.inactivityExpiresAt !== undefined
+              ? { inactivityExpiresAt: room.inactivityExpiresAt }
+              : {}),
+            seq: frame.seq,
+          },
+        };
+      }
       return {
         ...prev,
-        room: { ...room, seq: frame.seq, settings: p['settings'] as WireSettings },
+        room: { ...room, seq: frame.seq, settings: nextSettings },
       };
+    }
+
+    case 'teams.updated': {
+      const lobbyTeams = p['lobbyTeams'] as Readonly<Record<PlayerId, TeamId>>;
+      return {
+        ...prev,
+        room: { ...applyTeamIdMap(room, lobbyTeams), seq: frame.seq },
+      };
+    }
+
+    case 'teams.assigned': {
+      const teams = p['teams'] as readonly TeamDefinition[];
+      const teamMap: Record<PlayerId, TeamId> = {};
+      for (const t of teams) {
+        for (const pid of t.members) teamMap[pid] = t.teamId;
+      }
+      const mapped = applyTeamIdMap(room, teamMap);
+      if (mapped.series === undefined) return { ...prev, room: { ...mapped, seq: frame.seq } };
+      return {
+        ...prev,
+        room: { ...mapped, seq: frame.seq, series: { ...mapped.series, teams } },
+      };
+    }
 
     case 'series.started': {
       const dictVersion = asStr(p['dictVersion']);
@@ -354,9 +478,11 @@ export function applyServerFrame(prev: FrameStatePatch, frame: ServerEnvelope): 
           hostId,
           settings,
           players,
+          ...(room.lobbyTeams !== undefined ? { lobbyTeams: room.lobbyTeams } : {}),
           you: {
-            ...room.you,
+            playerId: room.you.playerId,
             role: myInfo?.role ?? 'player',
+            rttCreditMs: room.you.rttCreditMs,
           },
           seq: frame.seq,
         },
@@ -366,31 +492,43 @@ export function applyServerFrame(prev: FrameStatePatch, frame: ServerEnvelope): 
     case 'round.started': {
       if (room.series === undefined) return prev;
       const roundIndex = Number(p['roundIndex'] ?? 0);
+      const startedAt = Number(p['startedAt'] ?? 0);
       const players: Record<
         PlayerId,
-        ProjectedRoomState['series'] extends undefined
-          ? never
-          : NonNullable<ProjectedRoomState['series']>['rounds'][number]['players'][string]
+        NonNullable<ProjectedRoomState['series']>['rounds'][number]['players'][string]
       > = {};
-      for (const pl of room.players) {
-        if (pl.role === 'player') {
-          players[pl.playerId] = {
-            status: pl.presence === 'abandoned' ? 'dnf' : 'racing',
-            revealedPatterns: [],
-            totalRows: 0,
-            ...(pl.playerId === room.you.playerId ? { ownRows: [] } : {}),
-            points: 0,
-          };
+      if (room.series.teams === undefined) {
+        for (const pl of room.players) {
+          if (pl.role === 'player') {
+            players[pl.playerId] = {
+              status: pl.presence === 'abandoned' ? 'dnf' : 'racing',
+              revealedPatterns: [],
+              totalRows: 0,
+              ...(pl.playerId === room.you.playerId ? { ownRows: [] } : {}),
+              points: 0,
+            };
+          }
         }
       }
+      const teams =
+        room.series.teams !== undefined
+          ? initTeamRoundsFromDefs(
+              room.series.teams,
+              roundIndex,
+              startedAt,
+              room.settings.turnTimeoutS,
+              room,
+            )
+          : undefined;
       const scoring = p['scoring'] as RoundScoringConfig | undefined;
       const round = {
         index: roundIndex,
         commitment: asStr(p['commitment']),
-        startedAt: Number(p['startedAt'] ?? 0),
+        startedAt,
         hardEndsAt: Number(p['hardEndsAt'] ?? 0),
         ...(scoring !== undefined ? { scoring } : {}),
         players,
+        ...(teams !== undefined ? { teams } : {}),
       };
       const existing = room.series.rounds.filter((r) => r.index !== roundIndex);
       return {
@@ -411,9 +549,103 @@ export function applyServerFrame(prev: FrameStatePatch, frame: ServerEnvelope): 
       };
     }
 
+    case 'turn.changed': {
+      if (room.series === undefined) return prev;
+      const roundIndex = Number(p['roundIndex'] ?? 0);
+      const teamId = p['teamId'] as TeamId;
+      const activePlayerId = asStr(p['activePlayerId']);
+      const activeTurnIndex = Number(p['activeTurnIndex'] ?? 0);
+      const turnEndsAt = Number(p['turnEndsAt'] ?? 0);
+      const rounds = room.series.rounds.map((r) => {
+        if (r.index !== roundIndex || r.teams === undefined) return r;
+        const team = r.teams[teamId];
+        return {
+          ...r,
+          teams: {
+            ...r.teams,
+            [teamId]: { ...team, activePlayerId, activeTurnIndex, turnEndsAt },
+          },
+        };
+      });
+      return { ...prev, room: { ...room, seq: frame.seq, series: { ...room.series, rounds } } };
+    }
+
+    case 'turn.skipped': {
+      if (room.series === undefined) return prev;
+      const roundIndex = Number(p['roundIndex'] ?? 0);
+      const teamId = p['teamId'] as TeamId;
+      const playerId = asStr(p['playerId']);
+      const skippedName = room.players.find((pl) => pl.playerId === playerId)?.name ?? 'Player';
+      const rounds = room.series.rounds.map((r) => {
+        if (r.index !== roundIndex || r.teams === undefined) return r;
+        const team = r.teams[teamId];
+        const prevQ = team.quotas[playerId];
+        if (prevQ === undefined) return r;
+        return {
+          ...r,
+          teams: {
+            ...r.teams,
+            [teamId]: {
+              ...team,
+              quotas: { ...team.quotas, [playerId]: { ...prevQ, skipped: prevQ.skipped + 1 } },
+            },
+          },
+        };
+      });
+      const isMyTeam = room.you.teamId === teamId;
+      return {
+        ...prev,
+        ...(isMyTeam ? { toast: `${skippedName}'s turn timed out` } : {}),
+        room: { ...room, seq: frame.seq, series: { ...room.series, rounds } },
+      };
+    }
+
+    case 'quota.transferred': {
+      if (room.series === undefined) return prev;
+      const roundIndex = Number(p['roundIndex'] ?? 0);
+      const teamId = p['teamId'] as TeamId;
+      const fromId = asStr(p['from']);
+      const to = Array.isArray(p['to']) ? (p['to'] as readonly PlayerId[]) : [];
+      const amount = Number(p['amount'] ?? 0);
+      const fromName = room.players.find((pl) => pl.playerId === fromId)?.name ?? 'Teammate';
+      const notice = to.includes(room.you.playerId)
+        ? `${fromName} stepped away — their guesses passed to you`
+        : `${fromName} stepped away — remaining guesses redistributed`;
+
+      const rounds = room.series.rounds.map((r) => {
+        if (r.index !== roundIndex || r.teams === undefined) return r;
+        const team = r.teams[teamId];
+        const nextQuotas = { ...team.quotas };
+        const fromQ = nextQuotas[fromId];
+        if (fromQ !== undefined) {
+          nextQuotas[fromId] = { ...fromQ, cap: fromQ.used };
+        }
+        if (to.length > 0 && amount > 0) {
+          const base = Math.floor(amount / to.length);
+          const extra = amount % to.length;
+          to.forEach((rid, idx) => {
+            const share = base + (idx < extra ? 1 : 0);
+            const rq = nextQuotas[rid];
+            if (rq !== undefined) {
+              nextQuotas[rid] = { ...rq, cap: rq.cap + share };
+            }
+          });
+        }
+        return { ...r, teams: { ...r.teams, [teamId]: { ...team, quotas: nextQuotas } } };
+      });
+      return {
+        ...prev,
+        ...(room.you.teamId === teamId ? { toast: notice, announcement: notice } : {}),
+        room: { ...room, seq: frame.seq, series: { ...room.series, rounds } },
+      };
+    }
+
     case 'guess.accepted': {
       if (room.series === undefined) return prev;
       const roundIndex = Number(p['roundIndex'] ?? 0);
+      const teamId = typeof p['teamId'] === 'string' ? (p['teamId'] as TeamId) : undefined;
+      const submitterId = typeof p['submitterId'] === 'string' ? p['submitterId'] : undefined;
+      const turnState = p['turnState'] as TeamTurnState | undefined;
       const word = asStr(p['word']);
       const pattern = p['pattern'] as Pattern;
       const solveMs = typeof p['solveMs'] === 'number' ? p['solveMs'] : undefined;
@@ -421,17 +653,66 @@ export function applyServerFrame(prev: FrameStatePatch, frame: ServerEnvelope): 
       const guessScore = typeof p['guessScore'] === 'number' ? p['guessScore'] : undefined;
       const timeScore = typeof p['timeScore'] === 'number' ? p['timeScore'] : undefined;
       const finalScore = typeof p['finalScore'] === 'number' ? p['finalScore'] : undefined;
+      const rowNum = Number(p['row'] ?? 0);
       const me = room.you.playerId;
+
       const newRow: GuessRow = {
         word,
         pattern,
         receivedAt: Date.now(),
+        ...(submitterId !== undefined ? { submitterId } : {}),
         ...(solveMs !== undefined ? { solveMs } : {}),
         ...(rttCreditMs !== undefined ? { rttCreditMs } : {}),
         ...(guessScore !== undefined ? { guessScore } : {}),
         ...(timeScore !== undefined ? { timeScore } : {}),
         ...(finalScore !== undefined ? { finalScore } : {}),
       };
+
+      if (teamId !== undefined) {
+        const rounds = room.series.rounds.map((r) => {
+          if (r.index !== roundIndex || r.teams === undefined) return r;
+          const team = r.teams[teamId];
+          const prevBoard = team.board ?? [];
+          // Deduplicate on idempotent retry (T8): replace or append cleanly.
+          const board =
+            rowNum < prevBoard.length
+              ? prevBoard.map((row, idx) => (idx === rowNum ? newRow : row))
+              : [...prevBoard, newRow];
+          const revealedPatterns =
+            rowNum < team.revealedPatterns.length
+              ? team.revealedPatterns.map((pat, idx) => (idx === rowNum ? pattern : pat))
+              : [...team.revealedPatterns, pattern];
+          const updatedTeam: ProjectedTeamRound = {
+            ...team,
+            board,
+            revealedPatterns,
+            totalRows: Math.max(team.totalRows, board.length),
+            ...(turnState !== undefined
+              ? {
+                  activeTurnIndex: turnState.activeTurnIndex,
+                  activePlayerId: turnState.activePlayerId,
+                  turnEndsAt: turnState.turnEndsAt,
+                  status: turnState.status,
+                  quotas: turnState.quotas,
+                  ...(turnState.solvedBy !== undefined ? { solvedBy: turnState.solvedBy } : {}),
+                }
+              : {}),
+            ...(solveMs !== undefined ? { solveMs } : {}),
+            ...(rttCreditMs !== undefined ? { rttCreditMs } : {}),
+            ...(guessScore !== undefined ? { guessScore } : {}),
+            ...(timeScore !== undefined ? { timeScore } : {}),
+            ...(finalScore !== undefined ? { finalScore } : {}),
+          };
+          return { ...r, teams: { ...r.teams, [teamId]: updatedTeam } };
+        });
+        const isMySubmission = submitterId === undefined || submitterId === me;
+        return {
+          ...prev,
+          ...(isMySubmission ? { pendingGuess: null, currentInput: '' } : {}),
+          announcement: describeOwnRow(word, pattern, solveMs),
+          room: { ...room, seq: frame.seq, series: { ...room.series, rounds } },
+        };
+      }
 
       const rounds = room.series.rounds.map((r) => {
         if (r.index !== roundIndex) return r;
@@ -483,6 +764,10 @@ export function applyServerFrame(prev: FrameStatePatch, frame: ServerEnvelope): 
         round_mismatch: 'Stale round submission',
         rows_exhausted: 'No guesses remaining',
         already_finished: 'You already finished this round',
+        not_your_turn: 'not your turn',
+        quota_exhausted: 'no guesses left',
+        teams_locked: 'teams are locked',
+        invalid_team_size: 'team mode needs 2, 4, or 6 players',
       };
       const message = labels[code] ?? code;
       return {
@@ -497,13 +782,42 @@ export function applyServerFrame(prev: FrameStatePatch, frame: ServerEnvelope): 
     case 'pattern.revealed': {
       if (room.series === undefined) return prev;
       const roundIndex = Number(p['roundIndex'] ?? 0);
+      const teamId = typeof p['teamId'] === 'string' ? (p['teamId'] as TeamId) : undefined;
       const playerId = asStr(p['playerId']);
+      const rowNum = Number(p['row'] ?? 0);
       const pattern = p['pattern'] as Pattern;
+
+      if (teamId !== undefined) {
+        const rounds = room.series.rounds.map((r) => {
+          if (r.index !== roundIndex || r.teams === undefined) return r;
+          const team = r.teams[teamId];
+          const revealedPatterns =
+            rowNum < team.revealedPatterns.length
+              ? team.revealedPatterns
+              : [...team.revealedPatterns, pattern];
+          return {
+            ...r,
+            teams: {
+              ...r.teams,
+              [teamId]: {
+                ...team,
+                revealedPatterns,
+                totalRows: Math.max(team.totalRows, revealedPatterns.length),
+              },
+            },
+          };
+        });
+        return { ...prev, room: { ...room, seq: frame.seq, series: { ...room.series, rounds } } };
+      }
+
       const rounds = room.series.rounds.map((r) => {
         if (r.index !== roundIndex) return r;
         const pr = r.players[playerId];
         if (pr === undefined) return r;
-        const revealedPatterns = [...pr.revealedPatterns, pattern];
+        const revealedPatterns =
+          rowNum < pr.revealedPatterns.length
+            ? pr.revealedPatterns
+            : [...pr.revealedPatterns, pattern];
         return {
           ...r,
           players: {
@@ -545,6 +859,33 @@ export function applyServerFrame(prev: FrameStatePatch, frame: ServerEnvelope): 
       return { ...prev, room: { ...room, seq: frame.seq, series: { ...room.series, rounds } } };
     }
 
+    case 'team.solved': {
+      if (room.series === undefined) return prev;
+      const roundIndex = Number(p['roundIndex'] ?? 0);
+      const teamId = p['teamId'] as TeamId;
+      const solvedBy = asStr(p['solvedBy']);
+      const row = Number(p['row'] ?? 0);
+      const solveMs = typeof p['solveMs'] === 'number' ? p['solveMs'] : undefined;
+      const rounds = room.series.rounds.map((r) => {
+        if (r.index !== roundIndex || r.teams === undefined) return r;
+        const team = r.teams[teamId];
+        return {
+          ...r,
+          teams: {
+            ...r.teams,
+            [teamId]: {
+              ...team,
+              status: 'solved' as const,
+              solvedBy,
+              totalRows: Math.max(team.totalRows, row + 1),
+              ...(solveMs !== undefined ? { solveMs } : {}),
+            },
+          },
+        };
+      });
+      return { ...prev, room: { ...room, seq: frame.seq, series: { ...room.series, rounds } } };
+    }
+
     case 'player.exhausted': {
       if (room.series === undefined) return prev;
       const roundIndex = Number(p['roundIndex'] ?? 0);
@@ -556,6 +897,20 @@ export function applyServerFrame(prev: FrameStatePatch, frame: ServerEnvelope): 
         return {
           ...r,
           players: { ...r.players, [playerId]: { ...pr, status: 'exhausted' as const } },
+        };
+      });
+      return { ...prev, room: { ...room, seq: frame.seq, series: { ...room.series, rounds } } };
+    }
+
+    case 'team.exhausted': {
+      if (room.series === undefined) return prev;
+      const roundIndex = Number(p['roundIndex'] ?? 0);
+      const teamId = p['teamId'] as TeamId;
+      const rounds = room.series.rounds.map((r) => {
+        if (r.index !== roundIndex || r.teams === undefined) return r;
+        return {
+          ...r,
+          teams: { ...r.teams, [teamId]: { ...r.teams[teamId], status: 'exhausted' as const } },
         };
       });
       return { ...prev, room: { ...room, seq: frame.seq, series: { ...room.series, rounds } } };
@@ -577,9 +932,38 @@ export function applyServerFrame(prev: FrameStatePatch, frame: ServerEnvelope): 
       const word = asStr(p['word']);
       const salt = asStr(p['salt']);
       const standings = p['standings'] as readonly Standing[];
-      const boards = p['boards'] as Readonly<Record<PlayerId, readonly GuessRow[]>>;
+      const boards = p['boards'] as Readonly<Record<string, readonly GuessRow[]>>;
       const rounds = room.series.rounds.map((r) => {
         if (r.index !== roundIndex) return r;
+        if (r.teams !== undefined) {
+          const updatedTeams = { ...r.teams };
+          for (const s of standings) {
+            const tid = (s.teamId ?? s.playerId) as TeamId;
+            const prevTeam = updatedTeams[tid];
+            const board = boards[tid] ?? [];
+            updatedTeams[tid] = {
+              ...prevTeam,
+              status: s.status,
+              board,
+              revealedPatterns: board.map((b) => b.pattern),
+              totalRows: board.length,
+              ...(s.solvedBy !== undefined ? { solvedBy: s.solvedBy } : {}),
+              ...(s.solveMs !== undefined ? { solveMs: s.solveMs } : {}),
+              ...(s.rttCreditMs !== undefined ? { rttCreditMs: s.rttCreditMs } : {}),
+              ...(s.guessScore !== undefined ? { guessScore: s.guessScore } : {}),
+              ...(s.timeScore !== undefined ? { timeScore: s.timeScore } : {}),
+              ...(s.finalScore !== undefined ? { finalScore: s.finalScore } : {}),
+              ...(s.placement !== undefined ? { placement: s.placement } : {}),
+              points: s.finalScore ?? s.points,
+            };
+          }
+          return {
+            ...r,
+            teams: updatedTeams,
+            settled: { word, salt, standings, boards },
+          };
+        }
+
         const updatedPlayers = { ...r.players };
         for (const s of standings) {
           const board = boards[s.playerId] ?? [];

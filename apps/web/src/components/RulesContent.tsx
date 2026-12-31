@@ -139,11 +139,45 @@ export function RulesContent() {
           className="mb-2 font-mono text-xs font-semibold tracking-wider uppercase"
           style={{ color: 'var(--text-muted)' }}
         >
-          Scoring (v2)
+          Team Mode (2, 4, or 6 Players)
+        </h3>
+        <ul className="list-disc space-y-1.5 pl-4 text-xs">
+          <li>
+            Two teams (<strong>TEAM ■</strong> and <strong>TEAM □</strong>) race in parallel on
+            shared 6-guess boards: <strong>1v1</strong> (6 each), <strong>2v2</strong> (3 each), or{' '}
+            <strong>3v3</strong> (2 each). <strong>4v4 is FFA-only</strong> (6 does not divide
+            evenly).
+          </li>
+          <li>
+            All teammates see the full shared board with letters immediately. Duplicate and
+            hard-mode checks apply to the whole team board.
+          </li>
+          <li>
+            Turns rotate within each team and shift by one each round.{' '}
+            <strong>Rejected guesses never consume your turn or quota.</strong> Turn timeouts (20s /
+            30s / 45s, default 30s) skip to the next teammate while preserving your remaining quota.
+          </li>
+          <li>
+            <strong>Abandonment:</strong> if a teammate disconnects past the 60s grace window, their
+            remaining guesses transfer as evenly as possible to teammates (remainder to earliest
+            joined).
+          </li>
+        </ul>
+      </section>
+
+      <section
+        className="rounded-xl border p-4"
+        style={{ borderColor: 'var(--border-subtle)', backgroundColor: 'var(--bg-input)' }}
+      >
+        <h3
+          className="mb-2 font-mono text-xs font-semibold tracking-wider uppercase"
+          style={{ color: 'var(--text-muted)' }}
+        >
+          Scoring (v3)
         </h3>
         <p className="mb-2 text-xs">
           Every solve scores <strong>0–100</strong>: half from guesses used and half from speed
-          against a frozen per-round par time:
+          against a frozen per-round par time (in team mode, one solve scores for the whole team):
         </p>
         <div
           className="mb-2.5 rounded-lg border px-3 py-2 font-mono text-[11px]"
@@ -157,9 +191,12 @@ export function RulesContent() {
         </div>
         <ul className="list-disc space-y-1.5 pl-4 text-xs" style={{ color: 'var(--text-muted)' }}>
           <li>
-            <strong>Par times:</strong> Easy = <strong>75s</strong>, Medium = <strong>90s</strong>,
-            Hard = <strong>120s</strong> (1 round: medium · 3: easy, medium, medium · 5: easy,
-            medium, medium, hard, hard).
+            <strong>FFA par times:</strong> Easy = <strong>75s</strong>, Medium ={' '}
+            <strong>90s</strong>, Hard = <strong>120s</strong>.
+          </li>
+          <li>
+            <strong>Team par times:</strong> Easy = <strong>95s</strong>, Medium ={' '}
+            <strong>115s</strong>, Hard = <strong>150s</strong>.
           </li>
           <li>
             One fewer guess is worth a flat <strong>+8.33 pts</strong>. At par time, the time score

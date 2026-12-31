@@ -1,9 +1,11 @@
 import {
-  DEFAULT_REVEAL_DELAY_MS,
+  DEFAULT_GAME_MODE,
   DEFAULT_ROUNDS,
   DEFAULT_SUDDEN_DEATH_S,
+  DEFAULT_TURN_TIMEOUT_S,
   MAX_NAME_LENGTH,
   RTT_CREDIT_CAP_MS,
+  TEAM_IDS,
 } from './constants.js';
 import type {
   EngineErrorCode,
@@ -16,13 +18,16 @@ import type {
   RoundState,
   SeriesState,
   Settings,
+  TeamDefinition,
+  TeamId,
 } from './types.js';
 
 export const DEFAULT_SETTINGS: Settings = {
+  mode: DEFAULT_GAME_MODE,
   rounds: DEFAULT_ROUNDS,
-  revealDelayMs: DEFAULT_REVEAL_DELAY_MS,
   hardMode: false,
   suddenDeathS: DEFAULT_SUDDEN_DEATH_S,
+  turnTimeoutS: DEFAULT_TURN_TIMEOUT_S,
 };
 
 export interface CreateRoomParams {
@@ -122,6 +127,11 @@ export function createInitialRoundPlayers(
 }
 
 export function areAllPlayersFinished(round: RoundState): boolean {
+  if (round.teams !== undefined) {
+    const teamEntries = Object.values(round.teams);
+    if (teamEntries.length === 0) return true;
+    return teamEntries.every((t) => t.status !== 'racing');
+  }
   const entries = Object.values(round.players);
   if (entries.length === 0) return true;
   return entries.every((pr) => pr.status !== 'racing');
@@ -140,8 +150,14 @@ export function getNextHostId(
   return candidates[0]?.[0];
 }
 
-export function getPublicBoards(round: RoundState): Record<PlayerId, readonly GuessRow[]> {
-  const boards: Record<PlayerId, readonly GuessRow[]> = {};
+export function getPublicBoards(round: RoundState): Record<string, readonly GuessRow[]> {
+  const boards: Record<string, readonly GuessRow[]> = {};
+  if (round.teams !== undefined) {
+    for (const [teamId, team] of Object.entries(round.teams)) {
+      boards[teamId] = team.board;
+    }
+    return boards;
+  }
   for (const [playerId, pr] of Object.entries(round.players)) {
     boards[playerId] = pr.rows;
   }
@@ -156,4 +172,101 @@ export function countConnectedPlayers(players: Readonly<Record<PlayerId, PlayerI
     }
   }
   return count;
+}
+
+export function getActiveLobbyPlayerIds(players: Readonly<Record<PlayerId, PlayerInfo>>): string[] {
+  return Object.entries(players)
+    .filter(([, info]) => info.role === 'player' && info.presence !== 'abandoned')
+    .sort((a, b) => {
+      if (a[1].joinedAt !== b[1].joinedAt) return a[1].joinedAt - b[1].joinedAt;
+      return a[0].localeCompare(b[0]);
+    })
+    .map(([id]) => id);
+}
+
+export function isValidTeamPlayerCount(count: number): boolean {
+  return count === 2 || count === 4 || count === 6;
+}
+
+export function buildDefaultLobbyTeams(
+  players: Readonly<Record<PlayerId, PlayerInfo>>,
+): Record<PlayerId, TeamId> | undefined {
+  const active = getActiveLobbyPlayerIds(players);
+  if (!isValidTeamPlayerCount(active.length)) return undefined;
+  const result: Record<PlayerId, TeamId> = {};
+  for (let i = 0; i < active.length; i++) {
+    const pid = active[i];
+    if (pid === undefined) continue;
+    result[pid] = i % 2 === 0 ? TEAM_IDS[0] : TEAM_IDS[1];
+  }
+  return result;
+}
+
+export function isLobbyTeamsValid(
+  players: Readonly<Record<PlayerId, PlayerInfo>>,
+  lobbyTeams: Readonly<Record<PlayerId, TeamId>> | undefined,
+): boolean {
+  if (lobbyTeams === undefined) return false;
+  const active = getActiveLobbyPlayerIds(players);
+  if (!isValidTeamPlayerCount(active.length)) return false;
+  const keys = Object.keys(lobbyTeams);
+  if (keys.length !== active.length) return false;
+  let a = 0;
+  let b = 0;
+  for (const pid of active) {
+    const tid = lobbyTeams[pid];
+    if (tid === 'team_a') a++;
+    else if (tid === 'team_b') b++;
+    else return false;
+  }
+  return a === b;
+}
+
+export function getPlayerTeamId(state: RoomState, playerId: PlayerId): TeamId | undefined {
+  const teams = state.series?.teams;
+  if (teams !== undefined) {
+    return teams.find((t) => t.members.includes(playerId))?.teamId;
+  }
+  return state.lobbyTeams?.[playerId];
+}
+
+export function getTeamDefinition(
+  teams: readonly TeamDefinition[] | undefined,
+  teamId: TeamId,
+): TeamDefinition | undefined {
+  return teams?.find((t) => t.teamId === teamId);
+}
+
+/**
+ * Pure deterministic PRNG seeded from a string (FNV-1a 32-bit hash -> Mulberry32).
+ * Zero Node/Web crypto dependencies so packages/engine stays strictly pure.
+ */
+function hashSeed32(seed: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < seed.length; i++) {
+    h ^= seed.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return h >>> 0;
+}
+
+export function deterministicShuffle<T>(items: readonly T[], seed: string): T[] {
+  const arr = [...items];
+  let s = hashSeed32(seed);
+  const nextRand = (): number => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 0x1_0000_0000;
+  };
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(nextRand() * (i + 1));
+    const tmp = arr[i];
+    const swap = arr[j];
+    if (tmp !== undefined && swap !== undefined) {
+      arr[i] = swap;
+      arr[j] = tmp;
+    }
+  }
+  return arr;
 }

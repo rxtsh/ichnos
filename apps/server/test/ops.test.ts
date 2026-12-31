@@ -92,7 +92,7 @@ describe('Phase 9 ops endpoints (/metrics, /og, /r/:code meta, /replay)', () => 
 
       b.send('room.join', { code, name: 'Bob' });
       await b.waitFor((f) => f.type === 'snapshot');
-      a.send('settings.update', { rounds: 1, revealDelayMs: 0 });
+      a.send('settings.update', { rounds: 1 });
       await b.waitFor((f) => f.type === 'settings.updated');
       a.send('series.start', {});
       await a.waitFor((f) => f.type === 'series.started');

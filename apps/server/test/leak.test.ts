@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createIchnosServer, type IchnosServer } from '../src/server.js';
 import { TestWsClient } from './helpers/ws-client.js';
 
-describe('leak test (§15 binding security gate)', () => {
+describe('leak test (§15 / TEAM_MODE.md §6 binding security gate)', () => {
   let srv: IchnosServer | undefined;
 
   afterEach(async () => {
@@ -12,7 +12,7 @@ describe('leak test (§15 binding security gate)', () => {
     }
   });
 
-  it('never leaks answer, salt, internal.*, or opponent guess letters before round.settled', async () => {
+  it('FFA: never leaks answer, salt, internal.*, or opponent guess letters before round.settled and reveals colors immediately', async () => {
     srv = createIchnosServer({ dbPath: ':memory:', logLevel: 'silent', port: 0 });
     await srv.app.listen({ port: 0, host: '127.0.0.1' });
     const addr = srv.app.server.address();
@@ -24,7 +24,6 @@ describe('leak test (§15 binding security gate)', () => {
     const sniffer = await TestWsClient.connect(wsUrl);
 
     try {
-      // Alice creates room (2 rounds? use 3 rounds per settings default)
       alice.send('room.create', { name: 'Alice' });
       const created = await alice.waitFor((f) => f.type === 'room.created');
       const createdPayload = created.payload as { roomId: string; code: string; playerId: string };
@@ -34,11 +33,9 @@ describe('leak test (§15 binding security gate)', () => {
       bob.send('room.join', { code, name: 'Bob' });
       await bob.waitFor((f) => f.type === 'snapshot');
 
-      // Set revealDelayMs to 0 so pattern.revealed fires immediately during rounds
-      alice.send('settings.update', { revealDelayMs: 0, rounds: 3 });
+      alice.send('settings.update', { rounds: 3 });
       await bob.waitFor((f) => f.type === 'settings.updated');
 
-      // Start series
       alice.send('series.start', {});
       await alice.waitFor((f) => f.type === 'series.started');
 
@@ -52,7 +49,6 @@ describe('leak test (§15 binding security gate)', () => {
       const opponentProbeWords = ['SLATE', 'AUDIO', 'PLUMB', 'GHOST', 'BRINK'];
 
       for (let roundIndex = 0; roundIndex < 3; roundIndex++) {
-        // Trigger ready_end directly on actor for fast deterministic test without waiting 3s
         await room.enqueue(() => {
           room.applyEngineEvent({ type: 'timer.ready_end' }, { now: Date.now() });
         });
@@ -66,34 +62,48 @@ describe('leak test (§15 binding security gate)', () => {
         if (secret === undefined) throw new Error(`Missing secret for round ${roundIndex}`);
 
         const snifferIdxBefore = sniffer.received.length;
+        const bobIdxBefore = bob.received.length;
+        const aliceIdxBefore = alice.received.length;
 
-        // Bob submits a distinct non-winning guess word per round (avoid colliding with settled round 0)
         const probe =
           opponentProbeWords[roundIndex] !== secret.word
             ? (opponentProbeWords[roundIndex] ?? 'SLATE')
             : (opponentProbeWords[roundIndex + 3] ?? 'BRINK');
         bob.send('guess.submit', { roundIndex, guessId: `b-${roundIndex}-1`, word: probe });
-        await bob.waitFor(
+        const accepted = await bob.waitFor(
           (f) =>
             f.type === 'guess.accepted' &&
             (f.payload as { guessId: string }).guessId === `b-${roundIndex}-1`,
+          5_000,
+          bobIdxBefore,
         );
 
-        // Wait briefly for frames to propagate to Alice & Sniffer
-        await alice.waitFor(
+        // Zero-delay invariant: pattern.revealed seq is immediately adjacent to guess.accepted.
+        const reveal = await alice.waitFor(
           (f) =>
             f.type === 'pattern.revealed' &&
             (f.payload as { roundIndex: number }).roundIndex === roundIndex,
+          5_000,
+          aliceIdxBefore,
         );
+        expect(reveal.seq).toBe(accepted.seq + 1);
 
-        // Also request fresh snapshots mid-round for both Alice and Sniffer
-        const aliceIdxBefore = alice.received.length;
+        const specReveal = await sniffer.waitFor(
+          (f) =>
+            f.type === 'pattern.revealed' &&
+            (f.payload as { roundIndex: number }).roundIndex === roundIndex,
+          5_000,
+          snifferIdxBefore,
+        );
+        expect(specReveal.seq).toBe(accepted.seq + 1);
+
+        const aliceSnapBefore = alice.received.length;
+        const snifferSnapBefore = sniffer.received.length;
         alice.send('request_snapshot', {});
         sniffer.send('request_snapshot', {});
-        await alice.waitFor((f) => f.type === 'snapshot', 5_000, aliceIdxBefore);
-        await sniffer.waitFor((f) => f.type === 'snapshot', 5_000, snifferIdxBefore);
+        await alice.waitFor((f) => f.type === 'snapshot', 5_000, aliceSnapBefore);
+        await sniffer.waitFor((f) => f.type === 'snapshot', 5_000, snifferSnapBefore);
 
-        // Assert ZERO leakage in ALL frames received by Alice and Sniffer before settlement
         const preSettleFrames = [
           ...alice.received.slice(aliceIdxBefore),
           ...sniffer.received.slice(snifferIdxBefore),
@@ -107,7 +117,6 @@ describe('leak test (§15 binding security gate)', () => {
           expect(raw).not.toContain(probe);
         }
 
-        // Alice solves the round while Bob is still racing (separate player, no rate-limit conflict)
         const bobIdxPreSolve = bob.received.length;
         alice.send('guess.submit', {
           roundIndex,
@@ -120,7 +129,6 @@ describe('leak test (§15 binding security gate)', () => {
             (f.payload as { roundIndex: number }).roundIndex === roundIndex,
         );
 
-        // Verify Alice's winning word is NOT leaked on solve before round.settled!
         for (const frame of bob.received.slice(bobIdxPreSolve)) {
           expect(frame.type.startsWith('internal.')).toBe(false);
           const raw = JSON.stringify(frame);
@@ -128,7 +136,6 @@ describe('leak test (§15 binding security gate)', () => {
           expect(raw).not.toContain(secret.salt);
         }
 
-        // Settle via sudden death / hard cap trigger (so Bob didn't submit the word either)
         await room.enqueue(() => {
           room.applyEngineEvent(
             { type: 'timer.sudden_death_end' },
@@ -148,7 +155,6 @@ describe('leak test (§15 binding security gate)', () => {
         }
       }
 
-      // Finalize series
       alice.send('round.skip_settled', {});
       const complete = await sniffer.waitFor((f) => f.type === 'series.completed');
       expect((complete.payload as { words: string[] }).words).toHaveLength(3);
@@ -156,6 +162,130 @@ describe('leak test (§15 binding security gate)', () => {
       await alice.close();
       await bob.close();
       await sniffer.close();
+    }
+  }, 15_000);
+
+  it('Team Mode (2v2): teammates see letters immediately; cross-team and spectator sniffers get zero letters and instant colors', async () => {
+    srv = createIchnosServer({ dbPath: ':memory:', logLevel: 'silent', port: 0 });
+    await srv.app.listen({ port: 0, host: '127.0.0.1' });
+    const addr = srv.app.server.address();
+    if (addr === null || typeof addr === 'string') throw new Error('No address');
+    const wsUrl = `ws://127.0.0.1:${addr.port}/ws`;
+
+    const clients = await Promise.all(Array.from({ length: 5 }, () => TestWsClient.connect(wsUrl)));
+    const [p1, p2, p3, p4, spec] = clients;
+    if (!p1 || !p2 || !p3 || !p4 || !spec) throw new Error('Missing clients');
+
+    try {
+      p1.send('room.create', { name: 'P1' });
+      const created = await p1.waitFor((f) => f.type === 'room.created');
+      const {
+        roomId,
+        code,
+        playerId: p1Id,
+      } = created.payload as {
+        roomId: string;
+        code: string;
+        playerId: string;
+      };
+
+      const idToClient = new Map<string, TestWsClient>([[p1Id, p1]]);
+      for (const [idx, c] of [p2, p3, p4].entries()) {
+        c.send('room.join', { code, name: `P${idx + 2}` });
+        const snap = await c.waitFor((f) => f.type === 'snapshot');
+        idToClient.set((snap.payload as { you: { playerId: string } }).you.playerId, c);
+      }
+      spec.send('room.join', { code, name: 'Spec', asSpectator: true });
+      await spec.waitFor((f) => f.type === 'snapshot');
+
+      p1.send('settings.update', { mode: 'team', rounds: 1 });
+      await p4.waitFor((f) => f.type === 'settings.updated');
+
+      p1.send('series.start', {});
+      const assignedFrame = await p1.waitFor((f) => f.type === 'teams.assigned');
+      const teams = (
+        assignedFrame.payload as {
+          teams: { teamId: 'team_a' | 'team_b'; members: string[]; roundOneOrder: string[] }[];
+        }
+      ).teams;
+      const teamA = teams.find((t) => t.teamId === 'team_a');
+      const teamB = teams.find((t) => t.teamId === 'team_b');
+      if (!teamA || !teamB) throw new Error('Missing teams');
+
+      const room = srv.roomManager.getById(roomId);
+      if (room === undefined) throw new Error('Missing room');
+      await room.enqueue(() => {
+        room.applyEngineEvent({ type: 'timer.ready_end' }, { now: Date.now() });
+      });
+      await spec.waitFor((f) => f.type === 'round.started');
+
+      const secret = room.getSecretForTest(0);
+      if (secret === undefined) throw new Error('Missing secret');
+      const probe = secret.word === 'SLATE' ? 'AUDIO' : 'SLATE';
+
+      const aActiveId = teamA.roundOneOrder[0] ?? '';
+      const aMateId = teamA.roundOneOrder[1] ?? '';
+      const aActive = idToClient.get(aActiveId);
+      const aMate = idToClient.get(aMateId);
+      const b1 = idToClient.get(teamB.members[0] ?? '');
+      const b2 = idToClient.get(teamB.members[1] ?? '');
+      if (!aActive || !aMate || !b1 || !b2) throw new Error('Missing mapped clients');
+
+      const aMateIdx = aMate.received.length;
+      const b1Idx = b1.received.length;
+      const b2Idx = b2.received.length;
+      const specIdx = spec.received.length;
+
+      aActive.send('guess.submit', { roundIndex: 0, guessId: 't-g1', word: probe });
+
+      // Teammate MUST see full guess.accepted with letters immediately.
+      const mateAccepted = await aMate.waitFor((f) => f.type === 'guess.accepted', 5_000, aMateIdx);
+      expect((mateAccepted.payload as { word: string }).word).toBe(probe);
+
+      // Opponents & spectator MUST receive pattern.revealed immediately with adjacent seq.
+      const b1Reveal = await b1.waitFor((f) => f.type === 'pattern.revealed', 5_000, b1Idx);
+      const specReveal = await spec.waitFor((f) => f.type === 'pattern.revealed', 5_000, specIdx);
+      expect(b1Reveal.seq).toBe(mateAccepted.seq + 1);
+      expect(specReveal.seq).toBe(mateAccepted.seq + 1);
+
+      // Request mid-round snapshots on opponent & spectator sniffers.
+      b1.send('request_snapshot', {});
+      b2.send('request_snapshot', {});
+      spec.send('request_snapshot', {});
+      await b1.waitFor((f) => f.type === 'snapshot', 5_000, b1Idx);
+      await b2.waitFor((f) => f.type === 'snapshot', 5_000, b2Idx);
+      await spec.waitFor((f) => f.type === 'snapshot', 5_000, specIdx);
+
+      const snifferFrames = [
+        ...b1.received.slice(b1Idx),
+        ...b2.received.slice(b2Idx),
+        ...spec.received.slice(specIdx),
+      ];
+      for (const frame of snifferFrames) {
+        expect(frame.type.startsWith('internal.')).toBe(false);
+        const raw = JSON.stringify(frame);
+        expect(raw).not.toContain(secret.word);
+        expect(raw).not.toContain(secret.salt);
+        expect(raw).not.toContain(probe);
+      }
+
+      // Now Team A solves -> verify winning word still hidden from Team B & spectator until settlement!
+      const b1SolveIdx = b1.received.length;
+      const specSolveIdx = spec.received.length;
+      aMate.send('guess.submit', { roundIndex: 0, guessId: 't-solve', word: secret.word });
+      await b1.waitFor((f) => f.type === 'team.solved', 5_000, b1SolveIdx);
+      await spec.waitFor((f) => f.type === 'team.solved', 5_000, specSolveIdx);
+      for (const frame of [
+        ...b1.received.slice(b1SolveIdx),
+        ...spec.received.slice(specSolveIdx),
+      ]) {
+        expect(frame.type.startsWith('internal.')).toBe(false);
+        const raw = JSON.stringify(frame);
+        expect(raw).not.toContain(secret.word);
+        expect(raw).not.toContain(secret.salt);
+      }
+    } finally {
+      await Promise.all(clients.map((c) => c.close()));
     }
   }, 15_000);
 });

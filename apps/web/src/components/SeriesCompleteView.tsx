@@ -1,4 +1,4 @@
-import type { ProjectedRoomState } from '@ichnos/protocol';
+import { TEAM_LABELS, type ProjectedRoomState } from '@ichnos/protocol';
 import { formatElapsedMs } from '../lib/format-time.js';
 import { useGameStore } from '../store/game-store.js';
 import { MatchHistoryCard } from './MatchHistoryCard.js';
@@ -27,6 +27,8 @@ export function SeriesCompleteView({ room }: SeriesCompleteViewProps) {
   const nameById = new Map(room.players.map((p) => [p.playerId, p.name]));
   const avatarById = new Map(room.players.map((p) => [p.playerId, p.avatar ?? '🐺']));
 
+  const isTeamMode = series?.teams !== undefined;
+
   const detailed: DetailedStanding[] = baseStandings.map((s) => {
     const rounds = series?.rounds ?? [];
     let wordsSolved = 0;
@@ -34,6 +36,15 @@ export function SeriesCompleteView({ room }: SeriesCompleteViewProps) {
     let totalGuesses = 0;
 
     for (const r of rounds) {
+      if (isTeamMode && s.teamId !== undefined && r.teams !== undefined) {
+        const tr = r.teams[s.teamId];
+        totalGuesses += tr.totalRows;
+        if (tr.status === 'solved') {
+          wordsSolved += 1;
+          solvedTimeSum += tr.solveMs ?? tr.board?.[tr.board.length - 1]?.solveMs ?? 0;
+        }
+        continue;
+      }
       const pr = r.players[s.playerId];
       if (pr === undefined) continue;
       totalGuesses += pr.totalRows;
@@ -111,14 +122,18 @@ export function SeriesCompleteView({ room }: SeriesCompleteViewProps) {
                       >
                         #{s.rank}
                       </span>
-                      <span aria-hidden="true" className="text-lg leading-none">
-                        {avatarById.get(s.playerId) ?? '🐺'}
-                      </span>
+                      {!isTeamMode && (
+                        <span aria-hidden="true" className="text-lg leading-none">
+                          {avatarById.get(s.playerId) ?? '🐺'}
+                        </span>
+                      )}
                       <span
                         className="text-sm font-semibold"
                         style={{ color: 'var(--text-primary)' }}
                       >
-                        {nameById.get(s.playerId) ?? s.playerId}
+                        {s.playerId === 'team_a' || s.playerId === 'team_b'
+                          ? TEAM_LABELS[s.playerId]
+                          : (nameById.get(s.playerId) ?? s.playerId)}
                       </span>
                     </div>
                   </td>

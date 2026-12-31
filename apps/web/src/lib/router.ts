@@ -3,11 +3,13 @@ import { useEffect, useState } from 'react';
 export type Route =
   | { readonly name: 'home' }
   | { readonly name: 'how-to-play' }
+  | { readonly name: 'dev-states' }
   | { readonly name: 'room'; readonly code: string }
   | { readonly name: 'replay'; readonly code: string };
 
 export function parseRoute(pathname: string): Route {
   if (pathname === '/how-to-play') return { name: 'how-to-play' };
+  if (pathname === '/dev/states') return { name: 'dev-states' };
   const replayMatch = /^\/r\/(\d{5})\/replay\/?$/.exec(pathname);
   if (replayMatch?.[1] !== undefined) {
     return { name: 'replay', code: replayMatch[1] };

@@ -1,4 +1,4 @@
-import type { PlayerId, RoundState, TimerKind, TimerOp } from './types.js';
+import type { PlayerId, RoundState, TeamId, TimerKind, TimerOp } from './types.js';
 
 export function readyEndKey(roundIndex: number): string {
   return `round:${roundIndex}:ready_end`;
@@ -16,8 +16,8 @@ export function settledEndKey(roundIndex: number): string {
   return `round:${roundIndex}:settled_end`;
 }
 
-export function revealKey(roundIndex: number, playerId: PlayerId, row: number): string {
-  return `round:${roundIndex}:reveal:${playerId}:${row}`;
+export function turnTimeoutKey(roundIndex: number, teamId: TeamId): string {
+  return `round:${roundIndex}:turn_timeout:${teamId}`;
 }
 
 export function graceKey(playerId: PlayerId): string {
@@ -44,9 +44,9 @@ export function cancelAllRoundTimers(round: RoundState): TimerOp[] {
     ops.push(cancelTimer(suddenDeathKey(round.index)));
   }
 
-  for (const [playerId, pr] of Object.entries(round.players)) {
-    for (let row = pr.revealedRows; row < pr.rows.length; row++) {
-      ops.push(cancelTimer(revealKey(round.index, playerId, row)));
+  if (round.teams !== undefined) {
+    for (const teamId of Object.keys(round.teams) as TeamId[]) {
+      ops.push(cancelTimer(turnTimeoutKey(round.index, teamId)));
     }
   }
 

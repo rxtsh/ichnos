@@ -99,7 +99,7 @@ describe('gateway, rooms, idempotency & resync', () => {
       await bob.waitFor((f) => f.type === 'snapshot');
       await alice.waitFor((f) => f.type === 'player.joined');
 
-      alice.send('settings.update', { rounds: 1, revealDelayMs: 0 });
+      alice.send('settings.update', { rounds: 1 });
       await bob.waitFor((f) => f.type === 'settings.updated');
 
       alice.send('series.start', {});

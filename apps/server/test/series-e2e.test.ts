@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createIchnosServer, type IchnosServer } from '../src/server.js';
 import { TestWsClient } from './helpers/ws-client.js';
 
-describe('end-to-end WS series, timing, reconnect & chat (Phases 4, 5, 6, 8)', () => {
+describe('end-to-end WS series, zero-delay, team mode T8-T11, reconnect & chat', () => {
   let srv: IchnosServer | undefined;
 
   afterEach(async () => {
@@ -12,7 +12,7 @@ describe('end-to-end WS series, timing, reconnect & chat (Phases 4, 5, 6, 8)', (
     }
   });
 
-  it('Phase 4: 3 clients complete a single round with measured reveal delay (±150ms) and sudden death', async () => {
+  it('FFA: 3 clients complete a round with instant color reveal (0ms delay), sudden death, and E9 reconnect', async () => {
     srv = createIchnosServer({ dbPath: ':memory:', logLevel: 'silent', port: 0 });
     await srv.app.listen({ port: 0, host: '127.0.0.1' });
     const addr = srv.app.server.address();
@@ -33,8 +33,7 @@ describe('end-to-end WS series, timing, reconnect & chat (Phases 4, 5, 6, 8)', (
       p3.send('room.join', { code, name: 'Carol' });
       await p3.waitFor((f) => f.type === 'snapshot');
 
-      // Use 2000ms reveal delay so the test measures real timer jitter within ±150ms quickly.
-      p1.send('settings.update', { rounds: 1, revealDelayMs: 2000, suddenDeathS: 30 });
+      p1.send('settings.update', { rounds: 1, suddenDeathS: 30 });
       await p3.waitFor((f) => f.type === 'settings.updated');
 
       p1.send('series.start', {});
@@ -51,13 +50,14 @@ describe('end-to-end WS series, timing, reconnect & chat (Phases 4, 5, 6, 8)', (
       if (secret === undefined) throw new Error('Secret missing');
       const probe = secret.word === 'SLATE' ? 'AUDIO' : 'SLATE';
 
-      // Measure reveal delay on p2 when p1 submits a non-winning guess
-      const sentAt = Date.now();
+      // Instant color reveal (zero delay)
+      const p1Before = p1.received.length;
+      const p2Before = p2.received.length;
       p1.send('guess.submit', { roundIndex: 0, guessId: 'p1-g1', word: probe });
-      const reveal = await p2.waitFor((f) => f.type === 'pattern.revealed', 5_000);
-      const elapsed = Date.now() - sentAt;
+      const accepted = await p1.waitFor((f) => f.type === 'guess.accepted', 5_000, p1Before);
+      const reveal = await p2.waitFor((f) => f.type === 'pattern.revealed', 5_000, p2Before);
 
-      expect(Math.abs(elapsed - 2000)).toBeLessThanOrEqual(150);
+      expect(reveal.seq).toBe(accepted.seq + 1);
       expect(JSON.stringify(reveal)).not.toContain(probe);
 
       // p2 solves -> sudden_death.started fires
@@ -93,7 +93,123 @@ describe('end-to-end WS series, timing, reconnect & chat (Phases 4, 5, 6, 8)', (
     }
   }, 15_000);
 
-  it('Phase 6 & 8: enforces chat rate limit (5 per 10s), spectator exclusion (E13), and host migration (E12)', async () => {
+  it('Team Mode: verifies T8 (idempotent retry restores turn state & score), T10 (reconnect sees activePlayerId & turnEndsAt), and T11 (not_your_turn)', async () => {
+    srv = createIchnosServer({ dbPath: ':memory:', logLevel: 'silent', port: 0 });
+    await srv.app.listen({ port: 0, host: '127.0.0.1' });
+    const addr = srv.app.server.address();
+    if (addr === null || typeof addr === 'string') throw new Error('No address');
+    const wsUrl = `ws://127.0.0.1:${addr.port}/ws`;
+
+    const clients = await Promise.all(Array.from({ length: 4 }, () => TestWsClient.connect(wsUrl)));
+    const [p1, p2, p3, p4] = clients;
+    if (!p1 || !p2 || !p3 || !p4) throw new Error('Missing clients');
+
+    try {
+      p1.send('room.create', { name: 'P1' });
+      const created = await p1.waitFor((f) => f.type === 'room.created');
+      const {
+        roomId,
+        code,
+        playerId: p1Id,
+      } = created.payload as {
+        roomId: string;
+        code: string;
+        playerId: string;
+      };
+      const idToClient = new Map<string, TestWsClient>([[p1Id, p1]]);
+      for (const [i, c] of [p2, p3, p4].entries()) {
+        c.send('room.join', { code, name: `P${i + 2}` });
+        const snap = await c.waitFor((f) => f.type === 'snapshot');
+        idToClient.set((snap.payload as { you: { playerId: string } }).you.playerId, c);
+      }
+
+      p1.send('settings.update', { mode: 'team', rounds: 1, turnTimeoutS: 30 });
+      await p4.waitFor((f) => f.type === 'settings.updated');
+      p1.send('series.start', {});
+      const assigned = await p1.waitFor((f) => f.type === 'teams.assigned');
+      const teams = (
+        assigned.payload as {
+          teams: { teamId: 'team_a' | 'team_b'; roundOneOrder: string[] }[];
+        }
+      ).teams;
+      const teamA = teams.find((t) => t.teamId === 'team_a');
+      const teamB = teams.find((t) => t.teamId === 'team_b');
+      if (!teamA || !teamB) throw new Error('Missing teams');
+
+      const room = srv.roomManager.getById(roomId);
+      if (room === undefined) throw new Error('Missing room');
+      await room.enqueue(() => {
+        room.applyEngineEvent({ type: 'timer.ready_end' }, { now: Date.now() });
+      });
+      await p1.waitFor((f) => f.type === 'round.started');
+
+      const secret = room.getSecretForTest(0);
+      if (secret === undefined) throw new Error('Missing secret');
+      const a0Id = teamA.roundOneOrder[0] ?? '';
+      const a1Id = teamA.roundOneOrder[1] ?? '';
+      const b0Id = teamB.roundOneOrder[0] ?? '';
+      const a0 = idToClient.get(a0Id);
+      const a1 = idToClient.get(a1Id);
+      const b0 = idToClient.get(b0Id);
+      if (!a0 || !a1 || !b0) throw new Error('Missing team sockets');
+
+      // T11: out-of-turn submission rejected cleanly
+      a1.send('guess.submit', { roundIndex: 0, guessId: 't11', word: 'SLATE' });
+      const oot = await a1.waitFor((f) => f.type === 'guess.rejected');
+      expect((oot.payload as { code: string }).code).toBe('not_your_turn');
+
+      // T8: winning guess ack retry with identical cmdId restores board, score, solvedBy, AND turnState
+      const beforeWin = a0.received.length;
+      a0.send(
+        'guess.submit',
+        { roundIndex: 0, guessId: 't8-win', word: secret.word },
+        't8-cmd-retry',
+      );
+      const win1 = await a0.waitFor((f) => f.type === 'guess.accepted', 5_000, beforeWin);
+      const p1Payload = win1.payload as {
+        finalScore?: number;
+        turnState?: { status: string; solvedBy?: string; activePlayerId: string };
+      };
+      expect(p1Payload.turnState?.status).toBe('solved');
+      expect(p1Payload.turnState?.solvedBy).toBe(a0Id);
+      expect(p1Payload.finalScore).toBeGreaterThan(0);
+
+      const retryStart = a0.received.length;
+      a0.send(
+        'guess.submit',
+        { roundIndex: 0, guessId: 't8-win', word: secret.word },
+        't8-cmd-retry',
+      );
+      const winRetry = await a0.waitFor((f) => f.type === 'guess.accepted', 5_000, retryStart);
+      expect(winRetry.payload).toEqual(win1.payload);
+
+      // T10: reconnect during opponent's turn returns activePlayerId + turnEndsAt in snapshot
+      const b0Cookie = b0.sessionCookie;
+      await b0.close();
+      const b0Back = await TestWsClient.connect(wsUrl, b0Cookie);
+      try {
+        b0Back.send('room.join', { code, name: 'B0' });
+        const snap = await b0Back.waitFor((f) => f.type === 'snapshot');
+        const round0 = (
+          snap.payload as {
+            series: {
+              rounds: {
+                teams: Record<'team_a' | 'team_b', { activePlayerId: string; turnEndsAt: number }>;
+              }[];
+            };
+          }
+        ).series.rounds[0];
+        expect(round0?.teams.team_b.activePlayerId).toBe(b0Id);
+        expect(round0?.teams.team_b.turnEndsAt).toBeGreaterThan(Date.now());
+      } finally {
+        await b0Back.close();
+      }
+    } finally {
+      await Promise.all(clients.map((c) => c.close()));
+    }
+  }, 15_000);
+
+  it('enforces chat rate limit (5 per 10s), spectator exclusion (E13), and host migration (E12)', async () => {
     srv = createIchnosServer({ dbPath: ':memory:', logLevel: 'silent', port: 0 });
     await srv.app.listen({ port: 0, host: '127.0.0.1' });
     const addr = srv.app.server.address();
@@ -114,7 +230,6 @@ describe('end-to-end WS series, timing, reconnect & chat (Phases 4, 5, 6, 8)', (
       const p2Snap = await p2.waitFor((f) => f.type === 'snapshot');
       const p2Id = (p2Snap.payload as { you: { playerId: string } }).you.playerId;
 
-      // Chat rate limit: 5 allowed per 10s, 6th rejected
       for (let i = 0; i < 6; i++) {
         host.send('chat.send', { text: `msg ${i}` });
       }
@@ -130,12 +245,10 @@ describe('end-to-end WS series, timing, reconnect & chat (Phases 4, 5, 6, 8)', (
       host.send('series.start', {});
       await host.waitFor((f) => f.type === 'series.started');
 
-      // E13: mid-series joiner is spectator
       spec.send('room.join', { code, name: 'Spec' });
       const specSnap = await spec.waitFor((f) => f.type === 'snapshot');
       expect((specSnap.payload as { you: { role: string } }).you.role).toBe('spectator');
 
-      // E12: host leaves mid-series -> host migrates to Bob without reclaim
       const room = srv.roomManager.getById(roomId);
       if (room === undefined) throw new Error('Room missing');
       host.send('room.leave', {});
@@ -149,7 +262,7 @@ describe('end-to-end WS series, timing, reconnect & chat (Phases 4, 5, 6, 8)', (
     }
   });
 
-  it('Phase 5: broadcasts server.draining on graceful shutdown (E15)', async () => {
+  it('broadcasts server.draining on graceful shutdown (E15)', async () => {
     const localSrv = createIchnosServer({ dbPath: ':memory:', logLevel: 'silent', port: 0 });
     await localSrv.app.listen({ port: 0, host: '127.0.0.1' });
     const addr = localSrv.app.server.address();

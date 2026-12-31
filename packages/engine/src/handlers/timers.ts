@@ -15,8 +15,10 @@ import type {
   ReduceResult,
   RoomState,
   RoundState,
+  TimerOp,
 } from '../types.js';
 import { settleRound } from './series.js';
+import { createInitialTeamRounds, handleTeamAbandonment, handleTurnTimeout } from './team.js';
 import { pruneKickVotes } from './vote-kick.js';
 
 export function handleReadyEnd(state: RoomState, ctx: Ctx): ReduceResult {
@@ -35,12 +37,24 @@ export function handleReadyEnd(state: RoomState, ctx: Ctx): ReduceResult {
 
   const startedAt = ctx.now;
   const hardEndsAt = startedAt + ROUND_HARD_CAP_MS;
+  const teamDefs = state.series?.teams;
+  const isTeamMode = teamDefs !== undefined;
+  const participantCount = isTeamMode
+    ? teamDefs.reduce((sum, t) => sum + t.members.length, 0)
+    : Object.keys(round.players).length;
+
   const scoring =
     state.series !== undefined
-      ? buildRoundScoringConfig(state.series.roundCount, round.index)
-      : buildRoundScoringConfig(3, round.index);
+      ? buildRoundScoringConfig(
+          state.series.roundCount,
+          round.index,
+          isTeamMode ? 'team' : 'ffa',
+          participantCount,
+          state.settings.hardMode,
+        )
+      : buildRoundScoringConfig(3, round.index, 'ffa', 2, state.settings.hardMode);
 
-  const liveRound: RoundState = {
+  let liveRound: RoundState = {
     ...round,
     startedAt,
     hardEndsAt,
@@ -63,6 +77,20 @@ export function handleReadyEnd(state: RoomState, ctx: Ctx): ReduceResult {
       scoring,
     },
   ];
+  const timers: TimerOp[] = [];
+
+  if (teamDefs !== undefined) {
+    const teamInit = createInitialTeamRounds(
+      teamDefs,
+      round.index,
+      state.players,
+      startedAt,
+      state.settings.turnTimeoutS,
+    );
+    liveRound = { ...liveRound, teams: teamInit.teams };
+    events.push(...teamInit.events);
+    timers.push(...teamInit.timers);
+  }
 
   const updatedLive = withUpdatedRound(state, liveRound);
   const liveState: RoomState = {
@@ -72,12 +100,13 @@ export function handleReadyEnd(state: RoomState, ctx: Ctx): ReduceResult {
     hostId: updatedLive.hostId,
     settings: updatedLive.settings,
     players: updatedLive.players,
+    ...(updatedLive.lobbyTeams !== undefined ? { lobbyTeams: updatedLive.lobbyTeams } : {}),
     ...(updatedLive.series !== undefined ? { series: updatedLive.series } : {}),
     ...(updatedLive.kickVotes !== undefined ? { kickVotes: updatedLive.kickVotes } : {}),
     seq: updatedLive.seq,
   };
 
-  // E8 edge case: if everyone abandoned during ROUND_READY, settle immediately.
+  // E8 / T7 edge case: if everyone abandoned during ROUND_READY, settle immediately.
   if (areAllPlayersFinished(liveRound)) {
     const settled = settleRound(liveState, liveRound, ctx);
     return {
@@ -92,59 +121,8 @@ export function handleReadyEnd(state: RoomState, ctx: Ctx): ReduceResult {
     events,
     timers: [
       scheduleTimer(hardCapKey(round.index), 'hard_cap', hardEndsAt, { roundIndex: round.index }),
+      ...timers,
     ],
-  };
-}
-
-export function handleRevealDue(
-  state: RoomState,
-  event: Extract<InboundEvent, { type: 'timer.reveal_due' }>,
-): ReduceResult {
-  if (state.phase !== 'ROUND_LIVE') {
-    return noop(state);
-  }
-  const round = getCurrentRound(state);
-  if (round === undefined) {
-    return noop(state);
-  }
-  const pr = round.players[event.playerId];
-  if (pr === undefined) {
-    return noop(state);
-  }
-
-  // Strictly contiguous reveal: ignore out-of-order or already-revealed rows.
-  if (event.row !== pr.revealedRows) {
-    return noop(state);
-  }
-
-  const row = pr.rows[event.row];
-  if (row === undefined) {
-    return noop(state);
-  }
-
-  const updatedRound: RoundState = {
-    ...round,
-    players: {
-      ...round.players,
-      [event.playerId]: {
-        ...pr,
-        revealedRows: pr.revealedRows + 1,
-      },
-    },
-  };
-
-  return {
-    state: withUpdatedRound(state, updatedRound),
-    events: [
-      {
-        type: 'pattern.revealed',
-        playerId: event.playerId,
-        roundIndex: round.index,
-        row: event.row,
-        pattern: row.pattern,
-      },
-    ],
-    timers: [],
   };
 }
 
@@ -201,6 +179,15 @@ export function handleGraceExpired(
 
   if (nextState.phase === 'ROUND_LIVE' || nextState.phase === 'ROUND_READY') {
     const round = getCurrentRound(nextState);
+    if (round !== undefined && round.teams !== undefined && nextState.phase === 'ROUND_LIVE') {
+      const teamRes = handleTeamAbandonment(nextState, round, event.playerId, ctx);
+      return {
+        state: teamRes.state,
+        events: [...events, ...teamRes.events],
+        timers: teamRes.timers,
+      };
+    }
+
     const pr = round?.players[event.playerId];
     if (round !== undefined && pr !== undefined && pr.status === 'racing') {
       const updatedRound: RoundState = {
@@ -225,3 +212,5 @@ export function handleGraceExpired(
 
   return { state: nextState, events, timers: [] };
 }
+
+export { handleTurnTimeout };

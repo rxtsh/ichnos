@@ -1,5 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { GuessRow, Pattern, Standing } from '@ichnos/protocol';
+import {
+  TEAM_LABELS,
+  type GuessRow,
+  type Pattern,
+  type Standing,
+  type TeamId,
+} from '@ichnos/protocol';
 import { getPalette } from '../lib/colors.js';
 import { formatClockTime, formatPreciseMs } from '../lib/format-time.js';
 import { useGameStore } from '../store/game-store.js';
@@ -17,6 +23,11 @@ interface ReplayEvent {
     readonly type?: string;
     readonly roundIndex?: number;
     readonly playerId?: string;
+    readonly teamId?: TeamId;
+    readonly solvedBy?: string;
+    readonly from?: string;
+    readonly to?: readonly string[];
+    readonly amount?: number;
     readonly word?: string;
     readonly pattern?: Pattern;
     readonly row?: number;
@@ -50,7 +61,11 @@ function buildRounds(events: readonly ReplayEvent[]): RoundSummary[] {
       t === 'round.started' ||
       t === 'guess.accepted' ||
       t === 'player.solved' ||
+      t === 'team.solved' ||
       t === 'player.exhausted' ||
+      t === 'team.exhausted' ||
+      t === 'turn.skipped' ||
+      t === 'quota.transferred' ||
       t === 'sudden_death.started' ||
       t === 'round.settled'
     ) {
@@ -139,6 +154,9 @@ export function RoundTimeline({
 
   const getPlayer = (pid: string | undefined): ReplayPlayerMeta => {
     if (pid === undefined) return { name: 'Player', avatar: '🐺' };
+    if (pid === 'team_a' || pid === 'team_b') {
+      return { name: TEAM_LABELS[pid], avatar: pid === 'team_a' ? '■' : '□' };
+    }
     return players[pid] ?? { name: pid.slice(0, 6), avatar: '🐺' };
   };
 
@@ -298,15 +316,15 @@ export function RoundTimeline({
                   className="absolute top-2 -left-[25px] h-2.5 w-2.5 rounded-full border-2"
                   style={{
                     backgroundColor:
-                      t === 'player.solved'
+                      t === 'player.solved' || t === 'team.solved'
                         ? palette.C.hex
-                        : t === 'sudden_death.started'
+                        : t === 'sudden_death.started' || t === 'quota.transferred'
                           ? palette.P.hex
                           : 'var(--bg-elevated)',
                     borderColor:
-                      t === 'player.solved'
+                      t === 'player.solved' || t === 'team.solved'
                         ? palette.C.hex
-                        : t === 'sudden_death.started'
+                        : t === 'sudden_death.started' || t === 'quota.transferred'
                           ? palette.P.hex
                           : 'var(--border-strong)',
                   }}
@@ -373,6 +391,28 @@ export function RoundTimeline({
                       </>
                     )}
 
+                    {t === 'team.solved' && (
+                      <span className="font-bold" style={{ color: 'var(--accent)' }}>
+                        {ev.data.teamId !== undefined ? TEAM_LABELS[ev.data.teamId] : 'TEAM'} solved
+                        by {getPlayer(ev.data.solvedBy).name} in{' '}
+                        {formatPreciseMs(ev.data.solveMs ?? relMs)} ({(ev.data.row ?? 0) + 1}/6
+                        guesses)
+                      </span>
+                    )}
+
+                    {t === 'turn.skipped' && (
+                      <span style={{ color: 'var(--text-secondary)' }}>
+                        {player.name}&apos;s turn timed out (quota kept)
+                      </span>
+                    )}
+
+                    {t === 'quota.transferred' && (
+                      <span style={{ color: palette.P.hex }}>
+                        {getPlayer(ev.data.from).name} stepped away — {ev.data.amount ?? 0} guesses
+                        transferred
+                      </span>
+                    )}
+
                     {t === 'player.exhausted' && (
                       <>
                         <span aria-hidden="true">{player.avatar}</span>
@@ -380,6 +420,13 @@ export function RoundTimeline({
                           {player.name} ran out of guesses (6/6)
                         </span>
                       </>
+                    )}
+
+                    {t === 'team.exhausted' && (
+                      <span style={{ color: 'var(--text-secondary)' }}>
+                        {ev.data.teamId !== undefined ? TEAM_LABELS[ev.data.teamId] : 'TEAM'} ran
+                        out of guesses (6/6)
+                      </span>
                     )}
 
                     {t === 'sudden_death.started' && (

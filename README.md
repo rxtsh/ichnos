@@ -60,6 +60,17 @@ flowchart LR
   Crypto and show a **verified ✓** badge.
 - Full residual unfairness analysis: [docs/FAIRNESS.md](./docs/FAIRNESS.md).
 
+## Information Model & Zero-Delay FFA Tradeoff
+
+All opponent and spectator color patterns are published with **zero delay**
+(`0ms`), while guess letters remain hidden outside the submitting team until
+`round.settled`. In **Team Mode** (`1v1`, `2v2`, `3v3`), turn quotas ration
+actions instead of information (shared 6-guess board, seeded round-to-round
+rotation, rejected guesses never burn a turn). **Honest tradeoff:** zero-delay
+FFA is more stall-prone because watching opponents' openers costs no timer
+delay; sudden death, the 240s hard cap, and the time-score curve counterweight
+it (see [ADR-0003](./docs/adr/0003-scarcity-model.md)).
+
 ## Threat Model (Explicit Scope)
 
 `ichnos` is designed for **private, invite-only rooms among trusted friends**.
@@ -110,5 +121,5 @@ pnpm --filter @ichnos/web dev
 - [Load test report](./docs/LOADTEST.md)
 - [ADR-0001: Server-authoritative event log](./docs/adr/0001-server-authoritative-event-log.md)
 - [ADR-0002: Raw WebSocket over Socket.IO](./docs/adr/0002-raw-ws-over-socketio.md)
-- [ADR-0003: Fixed reveal delay](./docs/adr/0003-reveal-delay.md)
+- [ADR-0003: Zero-delay traces & scarcity model (turn quotas)](./docs/adr/0003-scarcity-model.md)
 - [ADR-0004: In-memory rooms with SQLite event log](./docs/adr/0004-in-memory-rooms-sqlite-log.md)

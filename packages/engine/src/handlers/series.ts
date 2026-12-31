@@ -1,4 +1,4 @@
-import { READY_COUNTDOWN_MS } from '../constants.js';
+import { READY_COUNTDOWN_MS, TEAM_IDS } from '../constants.js';
 import {
   createInitialRoundPlayers,
   getCurrentRound,
@@ -6,7 +6,12 @@ import {
   noop,
   withUpdatedRound,
 } from '../helpers.js';
-import { computeRoundStandings, computeSeriesStandings } from '../scoring.js';
+import {
+  computeRoundStandings,
+  computeSeriesStandings,
+  computeTeamRoundStandings,
+  computeTeamSeriesStandings,
+} from '../scoring.js';
 import { cancelAllRoundTimers, readyEndKey, scheduleTimer, settledEndKey } from '../timers.js';
 import type {
   Ctx,
@@ -17,6 +22,8 @@ import type {
   RoomState,
   RoundState,
   SeriesState,
+  TeamId,
+  TeamRound,
 } from '../types.js';
 
 export function settleRound(state: RoomState, round: RoundState, ctx: Ctx): ReduceResult {
@@ -28,37 +35,67 @@ export function settleRound(state: RoomState, round: RoundState, ctx: Ctx): Redu
     throw new Error(`settleRound requires ctx.secret for round ${round.index}`);
   }
 
-  const standings = computeRoundStandings(round.players, round.scoring, state.players);
-  const standingByPlayer = new Map(standings.map((s) => [s.playerId, s]));
+  const standings =
+    round.teams !== undefined
+      ? computeTeamRoundStandings(round.teams, round.scoring)
+      : computeRoundStandings(round.players, round.scoring, state.players);
+  const standingById = new Map(standings.map((s) => [s.playerId, s]));
 
-  const settledPlayers: Record<PlayerId, PlayerRound> = {};
-  for (const [playerId, pr] of Object.entries(round.players)) {
-    const standing = standingByPlayer.get(playerId);
-    settledPlayers[playerId] = {
-      status: pr.status === 'racing' ? 'dnf' : pr.status,
-      rows: pr.rows,
-      revealedRows: pr.rows.length,
-      ...(standing?.placement !== undefined ? { placement: standing.placement } : {}),
-      points: standing?.finalScore ?? standing?.points ?? 0,
-      ...(standing?.guessScore !== undefined ? { guessScore: standing.guessScore } : {}),
-      ...(standing?.timeScore !== undefined ? { timeScore: standing.timeScore } : {}),
-      ...(standing?.finalScore !== undefined ? { finalScore: standing.finalScore } : {}),
-      ...(standing?.rttCreditMs !== undefined ? { rttCreditMs: standing.rttCreditMs } : {}),
+  let settledRound: RoundState;
+  if (round.teams !== undefined) {
+    const settledTeams = {} as Record<TeamId, TeamRound>;
+    for (const [teamId, team] of Object.entries(round.teams) as [TeamId, TeamRound][]) {
+      const standing = standingById.get(teamId);
+      settledTeams[teamId] = {
+        ...team,
+        status: team.status === 'racing' ? 'dnf' : team.status,
+        revealedRows: team.board.length,
+        ...(standing?.placement !== undefined ? { placement: standing.placement } : {}),
+        points: standing?.finalScore ?? standing?.points ?? 0,
+        ...(standing?.guessScore !== undefined ? { guessScore: standing.guessScore } : {}),
+        ...(standing?.timeScore !== undefined ? { timeScore: standing.timeScore } : {}),
+        ...(standing?.finalScore !== undefined ? { finalScore: standing.finalScore } : {}),
+        ...(standing?.rttCreditMs !== undefined ? { rttCreditMs: standing.rttCreditMs } : {}),
+      };
+    }
+    settledRound = {
+      ...round,
+      teams: settledTeams,
+      settled: {
+        word: secret.word.trim().toUpperCase(),
+        salt: secret.salt,
+        standings,
+      },
+    };
+  } else {
+    const settledPlayers: Record<PlayerId, PlayerRound> = {};
+    for (const [playerId, pr] of Object.entries(round.players)) {
+      const standing = standingById.get(playerId);
+      settledPlayers[playerId] = {
+        status: pr.status === 'racing' ? 'dnf' : pr.status,
+        rows: pr.rows,
+        revealedRows: pr.rows.length,
+        ...(standing?.placement !== undefined ? { placement: standing.placement } : {}),
+        points: standing?.finalScore ?? standing?.points ?? 0,
+        ...(standing?.guessScore !== undefined ? { guessScore: standing.guessScore } : {}),
+        ...(standing?.timeScore !== undefined ? { timeScore: standing.timeScore } : {}),
+        ...(standing?.finalScore !== undefined ? { finalScore: standing.finalScore } : {}),
+        ...(standing?.rttCreditMs !== undefined ? { rttCreditMs: standing.rttCreditMs } : {}),
+      };
+    }
+    settledRound = {
+      ...round,
+      players: settledPlayers,
+      settled: {
+        word: secret.word.trim().toUpperCase(),
+        salt: secret.salt,
+        standings,
+      },
     };
   }
 
-  const settledRound: RoundState = {
-    ...round,
-    players: settledPlayers,
-    settled: {
-      word: secret.word.trim().toUpperCase(),
-      salt: secret.salt,
-      standings,
-    },
-  };
-
   const settledEndsAt = ctx.now;
-  // No auto-advance timer: only the host may advance to the next round or podium.
+  // Cancel hard cap, sudden death, and any active team turn timers.
   const timers = cancelAllRoundTimers(round);
 
   const events: EmittedEvent[] = [
@@ -93,8 +130,10 @@ export function advanceAfterSettled(state: RoomState, ctx: Ctx): ReduceResult {
 
   const nextIndex = state.series.current + 1;
   if (nextIndex >= state.series.roundCount) {
-    const playerIds = Object.keys(currentRound.players);
-    const finalStandings = computeSeriesStandings(state.series.rounds, playerIds);
+    const isTeamMode = state.series.teams !== undefined;
+    const finalStandings = isTeamMode
+      ? computeTeamSeriesStandings(state.series.rounds, TEAM_IDS)
+      : computeSeriesStandings(state.series.rounds, Object.keys(currentRound.players));
     const words = state.series.rounds.map((r) => r.settled?.word ?? '');
 
     const series: SeriesState = {
@@ -109,13 +148,14 @@ export function advanceAfterSettled(state: RoomState, ctx: Ctx): ReduceResult {
     };
   }
 
+  const isTeamMode = state.series.teams !== undefined;
   const nextCommitment = ctx.nextCommitment ?? '';
   const nextRound: RoundState = {
     index: nextIndex,
     commitment: nextCommitment,
     startedAt: 0,
     hardEndsAt: 0,
-    players: createInitialRoundPlayers(state.players),
+    players: isTeamMode ? {} : createInitialRoundPlayers(state.players),
   };
 
   const series: SeriesState = {
@@ -156,6 +196,7 @@ export function restartToLobby(state: RoomState, hostId: string): ReduceResult {
     hostId: nextHost,
     settings: state.settings,
     players: nextPlayers,
+    ...(state.lobbyTeams !== undefined ? { lobbyTeams: state.lobbyTeams } : {}),
     seq: state.seq,
   };
   return {

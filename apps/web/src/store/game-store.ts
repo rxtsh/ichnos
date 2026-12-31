@@ -60,6 +60,7 @@ interface GameStore {
   updateSettings: (partial: Partial<WireSettings>) => void;
   startSeries: () => void;
   restartSeries: () => void;
+  swapTeams: (playerA: string, playerB: string) => void;
   voteKick: (targetPlayerId: string) => void;
   skipSettled: () => void;
   setInputChar: (ch: string) => void;
@@ -371,11 +372,18 @@ export const useGameStore = create<GameStore>((set, get) => {
       clearSession(prev.desiredRoomCode);
     }
 
-    if (!isReplay && !get().muted && frame.type === 'guess.accepted') {
-      const payload = frame.payload as { row?: number; solveMs?: number };
-      if (payload.solveMs !== undefined) {
-        playWinSound();
-      } else if (payload.row === 5) {
+    if (!isReplay && !get().muted) {
+      if (frame.type === 'guess.accepted') {
+        const payload = frame.payload as { row?: number; solveMs?: number; teamId?: string };
+        if (payload.solveMs !== undefined) {
+          playWinSound();
+        } else if (payload.row === 5 && payload.teamId === undefined) {
+          playLoseSound();
+        }
+      } else if (
+        frame.type === 'team.exhausted' &&
+        (frame.payload as { teamId?: string }).teamId === next.room?.you.teamId
+      ) {
         playLoseSound();
       }
     }
@@ -571,6 +579,10 @@ export const useGameStore = create<GameStore>((set, get) => {
       sendRaw('series.restart', {});
     },
 
+    swapTeams: (playerA, playerB) => {
+      sendRaw('teams.swap', { playerA, playerB });
+    },
+
     voteKick: (targetPlayerId) => {
       sendRaw('vote_kick.cast', { targetPlayerId });
     },
@@ -610,10 +622,19 @@ export const useGameStore = create<GameStore>((set, get) => {
       const series = room?.series;
       if (room === null || series === undefined || room.phase !== 'ROUND_LIVE') return;
       if (s.pendingGuess !== null) return;
-      const myRound = series.rounds.find((r) => r.index === series.current)?.players[
-        room.you.playerId
-      ];
-      if (myRound === undefined || myRound.status !== 'racing') return;
+      const currentRound = series.rounds.find((r) => r.index === series.current);
+      if (currentRound?.teams !== undefined) {
+        const myTeamId = room.you.teamId;
+        const myTeam = myTeamId !== undefined ? currentRound.teams[myTeamId] : undefined;
+        if (myTeam === undefined || myTeam.status !== 'racing') return;
+        if (myTeam.activePlayerId !== room.you.playerId) {
+          set({ toast: 'not your turn' });
+          return;
+        }
+      } else {
+        const myRound = currentRound?.players[room.you.playerId];
+        if (myRound === undefined || myRound.status !== 'racing') return;
+      }
       if (s.currentInput.length !== 5) {
         set({ toast: 'Enter a 5-letter word' });
         return;

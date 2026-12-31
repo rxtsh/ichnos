@@ -10,6 +10,9 @@ import type {
   RoundStatus,
   SeriesStanding,
   Standing,
+  TeamDefinition,
+  TeamId,
+  TeamQuota,
 } from './types-mirror.js';
 
 export interface ProjectedPlayerInfo {
@@ -20,6 +23,7 @@ export interface ProjectedPlayerInfo {
   readonly role: Role;
   readonly joinedAt: number;
   readonly pingMs?: number;
+  readonly teamId?: TeamId;
 }
 
 export interface ProjectedPlayerRound {
@@ -27,6 +31,29 @@ export interface ProjectedPlayerRound {
   readonly revealedPatterns: readonly Pattern[];
   readonly totalRows: number;
   readonly ownRows?: readonly GuessRow[];
+  readonly solveMs?: number;
+  readonly rttCreditMs?: number;
+  readonly guessScore?: number;
+  readonly timeScore?: number;
+  readonly finalScore?: number;
+  readonly placement?: number;
+  readonly points: number;
+}
+
+export interface ProjectedTeamRound {
+  readonly teamId: TeamId;
+  readonly label: string;
+  readonly members: readonly PlayerId[];
+  readonly status: RoundStatus;
+  readonly revealedPatterns: readonly Pattern[];
+  readonly totalRows: number;
+  readonly board?: readonly GuessRow[];
+  readonly quotas: Readonly<Record<PlayerId, TeamQuota>>;
+  readonly turnOrder: readonly PlayerId[];
+  readonly activeTurnIndex: number;
+  readonly activePlayerId: PlayerId;
+  readonly turnEndsAt: number;
+  readonly solvedBy?: PlayerId;
   readonly solveMs?: number;
   readonly rttCreditMs?: number;
   readonly guessScore?: number;
@@ -44,6 +71,7 @@ export interface ProjectedRoundState {
   readonly suddenDeathEndsAt?: number;
   readonly scoring?: RoundScoringConfig;
   readonly players: Readonly<Record<PlayerId, ProjectedPlayerRound>>;
+  readonly teams?: Readonly<Record<TeamId, ProjectedTeamRound>>;
   readonly settled?: {
     readonly word: string;
     readonly salt: string;
@@ -59,15 +87,18 @@ export interface ProjectedRoomState {
   readonly hostId: PlayerId;
   readonly settings: WireSettings;
   readonly players: readonly ProjectedPlayerInfo[];
+  readonly lobbyTeams?: Readonly<Record<PlayerId, TeamId>>;
   readonly you: {
     readonly playerId: PlayerId;
     readonly role: Role;
     readonly rttCreditMs: number;
+    readonly teamId?: TeamId;
   };
   readonly series?: {
     readonly dictVersion: string;
     readonly roundCount: 1 | 3 | 5;
     readonly current: number;
+    readonly teams?: readonly TeamDefinition[];
     readonly rounds: readonly ProjectedRoundState[];
     readonly finalStandings?: readonly SeriesStanding[];
   };

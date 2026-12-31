@@ -13,7 +13,7 @@ import {
   withUpdatedRound,
 } from '../helpers.js';
 import { buildRoundScoringConfig, calculateScore, elapsedMs } from '../scoring.js';
-import { revealKey, scheduleTimer, suddenDeathKey } from '../timers.js';
+import { scheduleTimer, suddenDeathKey } from '../timers.js';
 import type {
   Ctx,
   EmittedEvent,
@@ -27,6 +27,7 @@ import type {
   TimerOp,
 } from '../types.js';
 import { settleRound } from './series.js';
+import { handleTeamGuessSubmit } from './team.js';
 
 function rejectGuess(
   state: RoomState,
@@ -63,6 +64,10 @@ export function handleGuessSubmit(
   }
   if (event.roundIndex !== round.index) {
     return rejectGuess(state, event, 'round_mismatch');
+  }
+
+  if (round.teams !== undefined) {
+    return handleTeamGuessSubmit(state, round, event, ctx);
   }
 
   const playerInfo = state.players[event.playerId];
@@ -111,7 +116,14 @@ export function handleGuessSubmit(
     creditApplied = credit;
     solveMs = elapsedMs(ctx.now, round.startedAt, credit);
     const scoring =
-      round.scoring ?? buildRoundScoringConfig(state.series?.roundCount ?? 3, round.index);
+      round.scoring ??
+      buildRoundScoringConfig(
+        state.series?.roundCount ?? 3,
+        round.index,
+        'ffa',
+        Object.keys(round.players).length,
+        state.settings.hardMode,
+      );
     scoreBreakdown = calculateScore(
       rowIndex + 1,
       solveMs,
@@ -133,6 +145,7 @@ export function handleGuessSubmit(
   const rows = [...playerRound.rows, newRow];
   const exhausted = !solved && rows.length >= MAX_GUESSES;
 
+  // Zero-delay model (TEAM_MODE.md §2): emit pattern.revealed synchronously immediately after guess.accepted.
   const events: EmittedEvent[] = [
     {
       type: 'guess.accepted',
@@ -146,26 +159,21 @@ export function handleGuessSubmit(
       ...(creditApplied !== undefined ? { rttCreditMs: creditApplied } : {}),
       ...(scoreBreakdown !== undefined ? scoreBreakdown : {}),
     },
-  ];
-  const timers: TimerOp[] = [];
-
-  let revealedRows = playerRound.revealedRows;
-  if (state.settings.revealDelayMs === 0 && revealedRows === rowIndex) {
-    revealedRows = rowIndex + 1;
-    events.push({
+    {
       type: 'pattern.revealed',
       playerId: event.playerId,
       roundIndex: round.index,
       row: rowIndex,
       pattern,
-    });
-  }
+    },
+  ];
+  const timers: TimerOp[] = [];
 
   const updatedPlayerRound: PlayerRound = {
     ...playerRound,
     status: solved ? 'solved' : exhausted ? 'exhausted' : 'racing',
     rows,
-    revealedRows,
+    revealedRows: rows.length,
     ...(creditApplied !== undefined ? { rttCreditMs: creditApplied } : {}),
     ...(scoreBreakdown !== undefined
       ? {
@@ -214,19 +222,6 @@ export function handleGuessSubmit(
     };
   }
 
-  // Round remains live: schedule delayed reveal if applicable.
-  if (state.settings.revealDelayMs > 0) {
-    timers.push(
-      scheduleTimer(
-        revealKey(round.index, event.playerId, rowIndex),
-        'reveal_due',
-        ctx.now + state.settings.revealDelayMs,
-        { roundIndex: round.index, playerId: event.playerId, row: rowIndex },
-      ),
-    );
-  }
-
-  // Sudden death (default 2m) starts when a player solves OR more than half are out of guesses.
   const totalPlayers = Object.keys(updatedRound.players).length;
   const exhaustedCount = Object.values(updatedRound.players).filter(
     (p) => p.status === 'exhausted',

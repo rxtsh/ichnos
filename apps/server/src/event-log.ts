@@ -167,7 +167,32 @@ export class EventLog {
   }
 
   parseSettings(json: string): Partial<Settings> {
-    return JSON.parse(json) as Partial<Settings>;
+    const raw = JSON.parse(json) as Record<string, unknown>;
+    const out: {
+      mode?: Settings['mode'];
+      rounds?: Settings['rounds'];
+      hardMode?: boolean;
+      suddenDeathS?: Settings['suddenDeathS'];
+      turnTimeoutS?: Settings['turnTimeoutS'];
+    } = {};
+    if (raw['mode'] === 'ffa' || raw['mode'] === 'team') out.mode = raw['mode'];
+    if (raw['rounds'] === 1 || raw['rounds'] === 3 || raw['rounds'] === 5) {
+      out.rounds = raw['rounds'];
+    }
+    if (typeof raw['hardMode'] === 'boolean') out.hardMode = raw['hardMode'];
+    if (
+      raw['suddenDeathS'] === 30 ||
+      raw['suddenDeathS'] === 45 ||
+      raw['suddenDeathS'] === 60 ||
+      raw['suddenDeathS'] === 120 ||
+      raw['suddenDeathS'] === 'off'
+    ) {
+      out.suddenDeathS = raw['suddenDeathS'];
+    }
+    if (raw['turnTimeoutS'] === 20 || raw['turnTimeoutS'] === 30 || raw['turnTimeoutS'] === 45) {
+      out.turnTimeoutS = raw['turnTimeoutS'];
+    }
+    return out;
   }
 
   parseLogEnvelope(entry: StoredLogEntry): LogEnvelope {

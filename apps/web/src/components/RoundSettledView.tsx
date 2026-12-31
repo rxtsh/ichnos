@@ -1,4 +1,4 @@
-import type { ProjectedRoomState } from '@ichnos/protocol';
+import { TEAM_LABELS, type ProjectedRoomState, type TeamId } from '@ichnos/protocol';
 import { getPalette, type PaletteId } from '../lib/colors.js';
 import { useGameStore } from '../store/game-store.js';
 
@@ -21,6 +21,12 @@ export function RoundSettledView({ room, paletteId }: RoundSettledViewProps) {
 
   const nameById = new Map(room.players.map((p) => [p.playerId, p.name]));
   const avatarById = new Map(room.players.map((p) => [p.playerId, p.avatar ?? '🐺']));
+  const isTeamMode = round.teams !== undefined;
+
+  const subjectLabel = (id: string, teamId?: TeamId) => {
+    if (teamId !== undefined) return TEAM_LABELS[teamId];
+    return nameById.get(id) ?? id;
+  };
 
   return (
     <div className="surface-card mx-auto flex w-full max-w-3xl flex-col gap-4 rounded-2xl p-5">
@@ -67,16 +73,21 @@ export function RoundSettledView({ room, paletteId }: RoundSettledViewProps) {
         </div>
       </div>
 
-      {/* Standings with SCORING.MD v2 guess/time breakdown bars */}
+      {/* Standings with SCORING.MD v3 guess/time breakdown bars */}
       <div className="space-y-2">
         {settled.standings.map((s) => {
-          const isMe = s.playerId === room.you.playerId;
+          const isMe =
+            s.teamId !== undefined
+              ? room.you.teamId === s.teamId
+              : s.playerId === room.you.playerId;
           const finalScore = s.finalScore ?? s.points;
           const guessWeight = round.scoring?.guessWeight ?? 0.5;
           const timeWeight = round.scoring?.timeWeight ?? 0.5;
           const guessContrib = (s.guessScore ?? 0) * guessWeight;
           const timeContrib = (s.timeScore ?? 0) * timeWeight;
           const isAbandoned = s.failureReason === 'abandoned';
+          const solvedByName =
+            s.solvedBy !== undefined ? (nameById.get(s.solvedBy) ?? s.solvedBy) : undefined;
           return (
             <div
               key={s.playerId}
@@ -91,12 +102,19 @@ export function RoundSettledView({ room, paletteId }: RoundSettledViewProps) {
                   <span className="w-6 font-mono font-bold" style={{ color: 'var(--text-muted)' }}>
                     {s.placement !== undefined ? `#${s.placement}` : '—'}
                   </span>
-                  <span aria-hidden="true" className="text-base leading-none">
-                    {avatarById.get(s.playerId) ?? '🐺'}
+                  {s.teamId === undefined && (
+                    <span aria-hidden="true" className="text-base leading-none">
+                      {avatarById.get(s.playerId) ?? '🐺'}
+                    </span>
+                  )}
+                  <span className="font-mono font-bold" style={{ color: 'var(--text-primary)' }}>
+                    {subjectLabel(s.playerId, s.teamId)}
                   </span>
-                  <span className="font-medium" style={{ color: 'var(--text-primary)' }}>
-                    {nameById.get(s.playerId) ?? s.playerId}
-                  </span>
+                  {solvedByName !== undefined && (
+                    <span className="font-mono text-[11px]" style={{ color: 'var(--accent)' }}>
+                      solved by {solvedByName}
+                    </span>
+                  )}
                   {isMe && s.rttCreditMs !== undefined && s.rttCreditMs > 0 && (
                     <span className="font-mono text-[10px]" style={{ color: 'var(--accent)' }}>
                       (-{Math.round(s.rttCreditMs)}ms credit)
@@ -151,13 +169,30 @@ export function RoundSettledView({ room, paletteId }: RoundSettledViewProps) {
                   The clock kept running while you were away.
                 </p>
               ) : null}
+
+              {/* Per-member contribution stats (unscored display stats) */}
+              {s.memberStats !== undefined && (
+                <div
+                  className="mt-1 flex flex-wrap gap-2 border-t pt-1.5 font-mono text-[10px]"
+                  style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}
+                >
+                  {Object.entries(s.memberStats).map(([pid, stats]) => (
+                    <span key={pid}>
+                      {nameById.get(pid) ?? pid.slice(0, 6)}: {stats.guessesContributed}g
+                      {stats.turnsSkipped > 0 ? ` · ${stats.turnsSkipped} skipped` : ''}
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
           );
         })}
       </div>
 
       {/* All boards now revealed with letters */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+      <div
+        className={`grid gap-3 ${isTeamMode ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4'}`}
+      >
         {settled.standings.map((s) => {
           const rows = settled.boards[s.playerId] ?? [];
           return (
@@ -170,29 +205,43 @@ export function RoundSettledView({ room, paletteId }: RoundSettledViewProps) {
               }}
             >
               <p
-                className="mb-1.5 truncate text-xs font-medium"
+                className="mb-1.5 truncate font-mono text-xs font-bold"
                 style={{ color: 'var(--text-primary)' }}
               >
-                <span aria-hidden="true" className="mr-1">
-                  {avatarById.get(s.playerId) ?? '🐺'}
-                </span>
-                {nameById.get(s.playerId) ?? s.playerId}
+                {s.teamId === undefined && (
+                  <span aria-hidden="true" className="mr-1">
+                    {avatarById.get(s.playerId) ?? '🐺'}
+                  </span>
+                )}
+                {subjectLabel(s.playerId, s.teamId)}
               </p>
               <div className="mx-auto flex w-fit flex-col gap-0.5">
                 {rows.map((row, rIdx) => (
-                  <div key={rIdx} className="flex gap-0.5">
-                    {Array.from(row.word).map((ch, cIdx) => {
-                      const tile = row.pattern[cIdx] ?? 'A';
-                      return (
-                        <span
-                          key={cIdx}
-                          style={{ backgroundColor: palette[tile].hex }}
-                          className="flex h-6 w-6 items-center justify-center rounded-[3px] font-mono text-[11px] font-bold text-white"
-                        >
-                          {ch}
-                        </span>
-                      );
-                    })}
+                  <div key={rIdx} className="flex items-center gap-1.5">
+                    {isTeamMode && (
+                      <span
+                        className="w-12 truncate text-right font-mono text-[10px]"
+                        style={{ color: 'var(--text-muted)' }}
+                      >
+                        {row.submitterId !== undefined
+                          ? (nameById.get(row.submitterId) ?? row.submitterId.slice(0, 6))
+                          : ''}
+                      </span>
+                    )}
+                    <div className="flex gap-0.5">
+                      {Array.from(row.word).map((ch, cIdx) => {
+                        const tile = row.pattern[cIdx] ?? 'A';
+                        return (
+                          <span
+                            key={cIdx}
+                            style={{ backgroundColor: palette[tile].hex }}
+                            className="flex h-6 w-6 items-center justify-center rounded-[3px] font-mono text-[11px] font-bold text-white"
+                          >
+                            {ch}
+                          </span>
+                        );
+                      })}
+                    </div>
                   </div>
                 ))}
               </div>

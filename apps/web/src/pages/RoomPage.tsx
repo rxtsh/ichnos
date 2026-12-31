@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type SubmitEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type SubmitEvent } from 'react';
 import { AvatarPicker } from '../components/AvatarPicker.js';
 import { Board } from '../components/Board.js';
 import { ChatWidget } from '../components/ChatWidget.js';
@@ -11,6 +11,7 @@ import { ReactionOverlay } from '../components/ReactionOverlay.js';
 import { RoundSettledView } from '../components/RoundSettledView.js';
 import { SeriesCompleteView } from '../components/SeriesCompleteView.js';
 import { SuddenDeathPopup } from '../components/SuddenDeathPopup.js';
+import { TeamTurnBanner } from '../components/TeamTurnBanner.js';
 import { formatElapsedMs } from '../lib/format-time.js';
 import { useGameStore, loadSavedPlayerName } from '../store/game-store.js';
 
@@ -36,6 +37,11 @@ export function RoomPage({ code }: { readonly code: string }) {
   const [now, setNow] = useState(() => Date.now());
   const mobileInputRef = useRef<HTMLInputElement | null>(null);
 
+  const playerNames = useMemo(
+    () => new Map(room?.players.map((p) => [p.playerId, p.name]) ?? []),
+    [room?.players],
+  );
+
   // Automatically resume saved session on page refresh (no re-entering name).
   useEffect(() => {
     if (room === null || room.code !== code) {
@@ -43,18 +49,21 @@ export function RoomPage({ code }: { readonly code: string }) {
     }
   }, [code, room, resumeIfSaved]);
 
-  // Tick countdown clock during live rounds
+  // Tick timer faster in team mode for crisp tenths on turn countdown.
+  const isTeamMode = room?.settings.mode === 'team';
   useEffect(() => {
     if (room?.phase !== 'ROUND_LIVE') return;
-    const id = window.setInterval(() => {
-      setNow(Date.now());
-    }, 250);
+    const id = window.setInterval(
+      () => {
+        setNow(Date.now());
+      },
+      isTeamMode ? 100 : 250,
+    );
     return () => {
       clearInterval(id);
     };
-  }, [room?.phase]);
+  }, [room?.phase, isTeamMode]);
 
-  // Mobile backgrounding / tab wake health check (§12)
   useEffect(() => {
     document.addEventListener('visibilitychange', handleVisibilityChange);
     return () => {
@@ -62,7 +71,6 @@ export function RoomPage({ code }: { readonly code: string }) {
     };
   }, [handleVisibilityChange]);
 
-  // Physical keyboard support (§12)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -181,23 +189,41 @@ export function RoomPage({ code }: { readonly code: string }) {
 
   const series = room.series;
   const round = series?.rounds.find((r) => r.index === series.current);
+  const myTeamId = room.you.teamId;
+  const myTeam =
+    round?.teams !== undefined && myTeamId !== undefined ? round.teams[myTeamId] : undefined;
   const myRound = round?.players[room.you.playerId];
-  const ownRows = myRound?.ownRows ?? [];
+  const isTeamRound = round?.teams !== undefined;
+  const ownRows = isTeamRound ? (myTeam?.board ?? []) : (myRound?.ownRows ?? []);
   const isSpectator = room.you.role === 'spectator';
-  const inputLocked = isSpectator || myRound?.status !== 'racing' || pendingGuess !== null;
+
+  const isMyTurn = isTeamRound
+    ? myTeam?.status === 'racing' && myTeam.activePlayerId === room.you.playerId
+    : myRound?.status === 'racing';
+  const activeTeammateName =
+    myTeam !== undefined ? (playerNames.get(myTeam.activePlayerId) ?? 'teammate') : '';
+  const turnLockedLabel =
+    isTeamRound && !isSpectator && myTeam?.status === 'racing' && !isMyTurn
+      ? `waiting for ${activeTeammateName}`
+      : undefined;
+  const inputLocked = isSpectator || !isMyTurn || pendingGuess !== null;
 
   const suddenDeathRemainingMs =
     round?.suddenDeathEndsAt !== undefined ? Math.max(0, round.suddenDeathEndsAt - now) : null;
   const elapsedMs =
     round !== undefined && round.startedAt > 0
-      ? myRound?.status === 'solved' && myRound.solveMs !== undefined
-        ? myRound.solveMs
-        : Math.max(0, now - round.startedAt)
+      ? isTeamRound
+        ? myTeam?.status === 'solved' && myTeam.solveMs !== undefined
+          ? myTeam.solveMs
+          : Math.max(0, now - round.startedAt)
+        : myRound?.status === 'solved' && myRound.solveMs !== undefined
+          ? myRound.solveMs
+          : Math.max(0, now - round.startedAt)
       : 0;
+  const turnRemainingMs = myTeam !== undefined ? Math.max(0, myTeam.turnEndsAt - now) : 0;
 
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-col gap-2 px-2 py-2 sm:gap-3 sm:px-4 sm:py-3">
-      {/* Screen-reader ARIA live region announcing OWN results only (§12) */}
       <div className="sr-only" aria-live="polite" aria-atomic="true">
         {announcement}
       </div>
@@ -229,10 +255,9 @@ export function RoomPage({ code }: { readonly code: string }) {
             remainingMs={suddenDeathRemainingMs ?? 0}
           />
 
-          {/* Empty left spacer on desktop so the game stays strictly centered */}
           <div className="hidden lg:order-1 lg:block" aria-hidden="true" />
 
-          <div className="order-1 w-full lg:order-3 lg:w-[220px] lg:justify-self-end">
+          <div className="order-1 w-full lg:order-3 lg:w-[236px] lg:justify-self-end">
             <OpponentsRail room={room} paletteId={paletteId} />
           </div>
 
@@ -279,7 +304,7 @@ export function RoomPage({ code }: { readonly code: string }) {
                 </span>
               )}
               <span
-                className="rounded-lg border px-2.5 py-1 font-bold"
+                className="rounded-lg border px-2.5 py-1 font-bold tabular-nums"
                 style={{
                   borderColor: 'var(--accent-border)',
                   backgroundColor: 'var(--accent-soft)',
@@ -292,7 +317,7 @@ export function RoomPage({ code }: { readonly code: string }) {
               {suddenDeathRemainingMs !== null && (
                 <span
                   role="status"
-                  className="rounded-lg border px-2.5 py-1 font-bold"
+                  className="rounded-lg border px-2.5 py-1 font-bold tabular-nums"
                   style={{
                     borderColor: 'color-mix(in srgb, var(--accent-2) 65%, transparent)',
                     backgroundColor: 'color-mix(in srgb, var(--accent-2) 18%, transparent)',
@@ -302,44 +327,54 @@ export function RoomPage({ code }: { readonly code: string }) {
                   ⚡ {formatElapsedMs(suddenDeathRemainingMs)}
                 </span>
               )}
-              {myRound?.status === 'solved' && (
+              {!isTeamRound && myRound?.status === 'solved' && (
                 <span className="font-semibold" style={{ color: 'var(--accent)' }}>
                   Solved! Input locked.
                 </span>
               )}
-              {myRound?.status === 'exhausted' && (
+              {!isTeamRound && myRound?.status === 'exhausted' && (
                 <span className="font-semibold" style={{ color: 'var(--text-secondary)' }}>
                   Out of guesses.
                 </span>
               )}
             </div>
 
+            {isTeamRound && myTeam !== undefined && !isSpectator && (
+              <TeamTurnBanner
+                isYourTurn={isMyTurn}
+                activeName={activeTeammateName}
+                remainingMs={turnRemainingMs}
+                status={myTeam.status}
+                teamLabel={myTeam.label}
+                {...(myTeam.solvedBy !== undefined
+                  ? { solvedByName: playerNames.get(myTeam.solvedBy) ?? myTeam.solvedBy }
+                  : {})}
+              />
+            )}
+
             <div
               onClick={() => {
-                if (useNativeKeyboard && !isSpectator && myRound?.status === 'racing') {
+                if (useNativeKeyboard && !inputLocked) {
                   mobileInputRef.current?.focus();
                 }
               }}
-              className={
-                useNativeKeyboard && !isSpectator && myRound?.status === 'racing'
-                  ? 'cursor-text'
-                  : undefined
-              }
+              className={useNativeKeyboard && !inputLocked ? 'cursor-text' : undefined}
             >
               <Board
                 rows={ownRows}
                 currentInput={currentInput}
                 pendingWord={pendingGuess?.word ?? null}
                 paletteId={paletteId}
+                showSubmitter={isTeamRound && !isSpectator}
+                playerNames={playerNames}
               />
             </div>
 
-            {useNativeKeyboard && !isSpectator && myRound?.status === 'racing' && (
+            {useNativeKeyboard && !inputLocked && (
               <form
                 onSubmit={(e: SubmitEvent<HTMLFormElement>) => {
                   e.preventDefault();
                   submitGuess();
-                  // Keep focus so mobile keyboard stays open and automatically moves to next row.
                   mobileInputRef.current?.focus();
                 }}
                 className="flex w-full max-w-[320px] items-center gap-2 sm:hidden"
@@ -354,7 +389,6 @@ export function RoomPage({ code }: { readonly code: string }) {
                   autoCorrect="off"
                   spellCheck={false}
                   value={currentInput}
-                  readOnly={pendingGuess !== null}
                   onChange={(e) => {
                     setInput(e.target.value);
                   }}
@@ -379,7 +413,7 @@ export function RoomPage({ code }: { readonly code: string }) {
                 />
                 <button
                   type="submit"
-                  disabled={pendingGuess !== null || currentInput.length !== 5}
+                  disabled={currentInput.length !== 5}
                   className="accent-btn touch-key h-11 shrink-0 rounded-xl px-4 text-xs font-semibold disabled:opacity-40"
                 >
                   Enter
@@ -392,6 +426,7 @@ export function RoomPage({ code }: { readonly code: string }) {
                 rows={ownRows}
                 paletteId={paletteId}
                 disabled={inputLocked}
+                {...(turnLockedLabel !== undefined ? { lockedLabel: turnLockedLabel } : {})}
                 onChar={setInputChar}
                 onBackspace={backspace}
                 onEnter={submitGuess}
@@ -405,15 +440,11 @@ export function RoomPage({ code }: { readonly code: string }) {
 
       {room.phase === 'SERIES_COMPLETE' && <SeriesCompleteView room={room} />}
 
-      {/* Separate quick emoji reaction bar (6 defaults + custom + button) */}
       <div className="mt-1 pb-20 sm:mt-2 sm:pb-16">
         <ReactionBar />
       </div>
 
-      {/* Instagram-Live-style floating emoji bursts originating from sender boxes */}
       <ReactionOverlay />
-
-      {/* Floating website-chatbot-style room chat popup */}
       <ChatWidget />
     </main>
   );

@@ -1,11 +1,133 @@
-import type { ProjectedRoomState } from '@ichnos/protocol';
+import { useEffect, useRef, useState } from 'react';
+import { TEAM_LABELS, type ProjectedRoomState, type TeamId } from '@ichnos/protocol';
 import { getPalette, type PaletteId } from '../lib/colors.js';
 import { formatElapsedMs } from '../lib/format-time.js';
 import { useGameStore } from '../store/game-store.js';
+import { QuotaPips } from './TeamTurnBanner.js';
 
 interface OpponentsRailProps {
   readonly room: ProjectedRoomState;
   readonly paletteId: PaletteId;
+}
+
+function TeamRailSection({
+  room,
+  teamId,
+  paletteId,
+}: {
+  readonly room: ProjectedRoomState;
+  readonly teamId: TeamId;
+  readonly paletteId: PaletteId;
+}) {
+  const palette = getPalette(paletteId);
+  const series = room.series;
+  const round = series?.rounds.find((r) => r.index === series.current);
+  const team = round?.teams?.[teamId];
+  const prevRowCountRef = useRef<number>(team?.totalRows ?? 0);
+  const [pulse, setPulse] = useState(false);
+
+  useEffect(() => {
+    const next = team?.totalRows ?? 0;
+    if (next > prevRowCountRef.current) {
+      setPulse(true);
+      const id = window.setTimeout(() => {
+        setPulse(false);
+      }, 450);
+      prevRowCountRef.current = next;
+      return () => {
+        clearTimeout(id);
+      };
+    }
+    prevRowCountRef.current = next;
+    return undefined;
+  }, [team?.totalRows]);
+
+  if (team === undefined) return null;
+
+  const isMyTeam = room.you.teamId === teamId;
+  const isSolved = team.status === 'solved';
+  const showLetters = isMyTeam && team.board !== undefined;
+  const playerMap = new Map(room.players.map((p) => [p.playerId, p]));
+
+  return (
+    <div
+      data-team-id={teamId}
+      className={`min-w-[160px] shrink-0 rounded-xl border p-2.5 transition-all lg:min-w-0 ${
+        pulse ? 'ring-2 ring-[var(--accent)]' : ''
+      }`}
+      style={{
+        borderColor: isSolved ? 'var(--accent-border)' : 'var(--border-subtle)',
+        backgroundColor: isSolved
+          ? 'color-mix(in srgb, var(--accent) 12%, var(--bg-surface))'
+          : 'var(--bg-surface)',
+      }}
+    >
+      <div className="mb-1.5 flex items-center justify-between gap-1 font-mono text-[11px]">
+        <span className="font-bold" style={{ color: 'var(--text-primary)' }}>
+          {team.label || TEAM_LABELS[teamId]}
+          {isMyTeam ? ' · you' : ''}
+        </span>
+        {isSolved && (
+          <span
+            className="shrink-0 rounded px-1 font-mono text-[10px] font-bold text-white"
+            style={{ backgroundColor: palette.C.hex }}
+          >
+            ✓ {team.solveMs !== undefined ? formatElapsedMs(team.solveMs) : ''}
+          </span>
+        )}
+      </div>
+
+      {/* Teammates see full letters; opponents & spectators see color patterns only */}
+      <div className="mx-auto grid w-fit grid-cols-5 gap-[3px]" aria-label={`${team.label} board`}>
+        {Array.from({ length: 6 }).map((_, rIdx) => {
+          const rowWithLetters = showLetters ? team.board[rIdx] : undefined;
+          const rowPattern = team.revealedPatterns[rIdx];
+          return Array.from({ length: 5 }).map((__, cIdx) => {
+            const tile = rowWithLetters?.pattern[cIdx] ?? rowPattern?.[cIdx];
+            const ch = showLetters ? (rowWithLetters?.word[cIdx] ?? '') : '';
+            return (
+              <div
+                key={`${rIdx}-${cIdx}`}
+                style={{
+                  backgroundColor: tile !== undefined ? palette[tile].hex : 'var(--bg-key)',
+                }}
+                className={`flex items-center justify-center rounded-[2px] font-mono text-[9px] font-bold text-white ${
+                  showLetters ? 'h-4 w-4' : 'h-3 w-3'
+                }`}
+              >
+                {ch}
+              </div>
+            );
+          });
+        })}
+      </div>
+
+      <div className="mt-2 space-y-1">
+        {team.turnOrder.map((pid) => {
+          const pl = playerMap.get(pid);
+          const quota = team.quotas[pid];
+          const isActive = team.status === 'racing' && team.activePlayerId === pid;
+          return (
+            <div
+              key={pid}
+              data-player-id={pid}
+              className="flex items-center justify-between gap-1 text-[10px]"
+              style={{
+                color: isActive ? 'var(--accent)' : 'var(--text-secondary)',
+                opacity: pl?.presence === 'abandoned' ? 0.45 : 1,
+              }}
+            >
+              <span className="truncate font-medium">
+                {isActive ? '▸ ' : ''}
+                {pl?.name ?? pid.slice(0, 6)}
+              </span>
+              {quota !== undefined && <QuotaPips quota={quota} />}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
 }
 
 export function OpponentsRail({ room, paletteId }: OpponentsRailProps) {
@@ -13,6 +135,23 @@ export function OpponentsRail({ room, paletteId }: OpponentsRailProps) {
   const palette = getPalette(paletteId);
   const series = room.series;
   const round = series?.rounds.find((r) => r.index === series.current);
+
+  if (round?.teams !== undefined) {
+    return (
+      <section aria-label="Teams" className="w-full">
+        <div className="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:overflow-x-visible">
+          <TeamRailSection room={room} teamId="team_a" paletteId={paletteId} />
+          <div
+            aria-hidden="true"
+            className="hidden h-px w-full lg:block"
+            style={{ backgroundColor: 'var(--border-strong)' }}
+          />
+          <TeamRailSection room={room} teamId="team_b" paletteId={paletteId} />
+        </div>
+      </section>
+    );
+  }
+
   const opponents = room.players.filter(
     (p) => p.playerId !== room.you.playerId && p.role === 'player',
   );
@@ -80,7 +219,6 @@ export function OpponentsRail({ room, paletteId }: OpponentsRailProps) {
                 )}
               </div>
 
-              {/* Pure-color 6x5 mini grid (~70x60px) — never letters before settlement */}
               <div
                 className="mx-auto grid grid-cols-5 gap-[2px]"
                 style={{ width: 68, height: 58 }}
@@ -88,21 +226,15 @@ export function OpponentsRail({ room, paletteId }: OpponentsRailProps) {
               >
                 {Array.from({ length: 6 }).map((_, rIdx) => {
                   const rowPattern = revealed[rIdx];
-                  const isPending = rowPattern === undefined && rIdx < totalRows;
                   return Array.from({ length: 5 }).map((__, cIdx) => {
                     const tile = rowPattern?.[cIdx];
                     return (
                       <div
                         key={`${rIdx}-${cIdx}`}
                         style={{
-                          backgroundColor:
-                            tile !== undefined
-                              ? palette[tile].hex
-                              : isPending
-                                ? 'var(--text-muted)'
-                                : 'var(--bg-key)',
+                          backgroundColor: tile !== undefined ? palette[tile].hex : 'var(--bg-key)',
                         }}
-                        className={`rounded-[2px] ${isPending ? 'animate-pulse opacity-60' : ''}`}
+                        className="rounded-[2px]"
                       />
                     );
                   });

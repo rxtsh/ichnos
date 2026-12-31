@@ -18,12 +18,14 @@ import {
 
 const MEDIUM_SCORING: RoundScoringConfig = {
   tier: 'medium',
+  modeKey: 'ffa',
+  hardMode: false,
   referenceMs: 90_000,
   referenceSource: 'tier_default',
   guessWeight: 0.5,
   timeWeight: 0.5,
   tieEpsilon: 0.05,
-  scoringVersion: 2,
+  scoringVersion: 3,
 };
 
 function solvedPlayer(solveMs: number, guessesUsed: number, referenceMs = 90_000): PlayerRound {

@@ -2,13 +2,18 @@ import { DNF_POINTS, DNF_TIME_PENALTY_MS, SCORING_CONFIG } from './constants.js'
 import type {
   DifficultyTier,
   FailureReason,
+  GameMode,
   PlayerId,
   PlayerInfo,
   PlayerRound,
   RoundScoringConfig,
   RoundState,
+  ScoringModeKey,
   SeriesStanding,
   Standing,
+  TeamId,
+  TeamMemberContribution,
+  TeamRound,
 } from './types.js';
 
 export interface ScoreBreakdown {
@@ -35,7 +40,8 @@ export function elapsedMs(receivedAt: number, roundStartedAt: number, creditMs: 
 }
 
 /**
- * SCORING.MD v2 reference formula (pure, division-only for IEEE-754 replay determinism).
+ * SCORING.MD v3 reference formula (pure, division-only for IEEE-754 replay determinism).
+ * Unchanged from v2.
  */
 export function calculateScore(
   guessesUsed: number,
@@ -89,18 +95,33 @@ export function tierForRound(roundCount: 1 | 3 | 5, roundIndex: number): Difficu
   return 'hard';
 }
 
-export function referenceMsForTier(tier: DifficultyTier): number {
-  return SCORING_CONFIG.referenceMsByTier[tier];
+export function scoringModeKey(mode: GameMode, playerCount: number): ScoringModeKey {
+  if (mode === 'ffa') return 'ffa';
+  if (playerCount === 2) return 'team_1v1';
+  if (playerCount === 4) return 'team_2v2';
+  return 'team_3v3';
+}
+
+export function referenceMsForTier(tier: DifficultyTier, modeKey: ScoringModeKey = 'ffa'): number {
+  return modeKey === 'ffa'
+    ? SCORING_CONFIG.referenceMsByTier[tier]
+    : SCORING_CONFIG.teamReferenceMsByTier[tier];
 }
 
 export function buildRoundScoringConfig(
   roundCount: 1 | 3 | 5,
   roundIndex: number,
+  mode: GameMode = 'ffa',
+  playerCount = 2,
+  hardMode = false,
 ): RoundScoringConfig {
   const tier = tierForRound(roundCount, roundIndex);
+  const modeKey = scoringModeKey(mode, playerCount);
   return {
     tier,
-    referenceMs: referenceMsForTier(tier),
+    modeKey,
+    hardMode,
+    referenceMs: referenceMsForTier(tier, modeKey),
     referenceSource: 'tier_default',
     guessWeight: SCORING_CONFIG.guessWeight,
     timeWeight: SCORING_CONFIG.timeWeight,
@@ -110,17 +131,86 @@ export function buildRoundScoringConfig(
 }
 
 interface SolverEntry {
-  readonly playerId: PlayerId;
+  readonly subjectId: string;
+  readonly teamId?: TeamId;
+  readonly solvedBy?: PlayerId;
+  readonly memberStats?: Readonly<Record<PlayerId, TeamMemberContribution>>;
   readonly solveMs: number;
   readonly guessesUsed: number;
   readonly rttCreditMs: number;
   readonly breakdown: ScoreBreakdown;
 }
 
+function rankSolversAndDnfs(
+  solvers: SolverEntry[],
+  dnfs: Standing[],
+  tieEpsilon: number,
+): readonly Standing[] {
+  solvers.sort((a, b) => {
+    if (b.breakdown.finalScore !== a.breakdown.finalScore) {
+      return b.breakdown.finalScore - a.breakdown.finalScore;
+    }
+    if (a.guessesUsed !== b.guessesUsed) return a.guessesUsed - b.guessesUsed;
+    if (a.solveMs !== b.solveMs) return a.solveMs - b.solveMs;
+    return a.subjectId.localeCompare(b.subjectId);
+  });
+
+  const rankedSolvers: Standing[] = [];
+  let strictlyAhead = 0;
+  let i = 0;
+
+  while (i < solvers.length) {
+    const anchor = solvers[i];
+    if (anchor === undefined) break;
+
+    let j = i + 1;
+    while (j < solvers.length) {
+      const candidate = solvers[j];
+      if (candidate === undefined) break;
+      if (candidate.breakdown.finalScore >= anchor.breakdown.finalScore - tieEpsilon) {
+        j++;
+      } else {
+        break;
+      }
+    }
+
+    const group = solvers.slice(i, j);
+    group.sort((a, b) => {
+      if (a.guessesUsed !== b.guessesUsed) return a.guessesUsed - b.guessesUsed;
+      if (a.solveMs !== b.solveMs) return a.solveMs - b.solveMs;
+      return a.subjectId.localeCompare(b.subjectId);
+    });
+
+    const placement = strictlyAhead + 1;
+    for (const entry of group) {
+      rankedSolvers.push({
+        playerId: entry.subjectId,
+        ...(entry.teamId !== undefined ? { teamId: entry.teamId } : {}),
+        ...(entry.solvedBy !== undefined ? { solvedBy: entry.solvedBy } : {}),
+        ...(entry.memberStats !== undefined ? { memberStats: entry.memberStats } : {}),
+        status: 'solved',
+        placement,
+        points: entry.breakdown.finalScore,
+        guessScore: entry.breakdown.guessScore,
+        timeScore: entry.breakdown.timeScore,
+        finalScore: entry.breakdown.finalScore,
+        rttCreditMs: entry.rttCreditMs,
+        solveMs: entry.solveMs,
+        guessesUsed: entry.guessesUsed,
+      });
+    }
+
+    strictlyAhead += group.length;
+    i = j;
+  }
+
+  dnfs.sort((a, b) => a.playerId.localeCompare(b.playerId));
+  return [...rankedSolvers, ...dnfs];
+}
+
 function getSolveMs(pr: PlayerRound): number | undefined {
   if (pr.status !== 'solved') return undefined;
-  const lastRow = pr.rows[pr.rows.length - 1];
-  return lastRow?.solveMs;
+  return pr.rows[pr.rows.length - 1]?.solveMs;
 }
 
 function getFailureReason(
@@ -136,15 +226,6 @@ function getFailureReason(
   return 'cutoff';
 }
 
-/**
- * Round scoring (SCORING.MD v2 §7):
- * - Every solve scores 0–100 (guessWeight * guessScore + timeWeight * timeScore)
- *   against the round's frozen referenceMs.
- * - Sort solves by unrounded finalScore DESC (presentation tie order: guesses ASC, elapsed ASC).
- * - Group into shared placements iff finalScore >= groupAnchorScore - tieEpsilon (0.05).
- * - Competition ranking (1, 1, 3).
- * - All DNF players (exhausted / cutoff / abandoned) score 0 and share the bottom (no placement).
- */
 export function computeRoundStandings(
   players: Readonly<Record<PlayerId, PlayerRound>>,
   scoring?: RoundScoringConfig,
@@ -180,7 +261,7 @@ export function computeRoundStandings(
               timeWeight,
             );
       solvers.push({
-        playerId,
+        subjectId: playerId,
         solveMs,
         guessesUsed,
         rttCreditMs: lastRow?.rttCreditMs ?? pr.rttCreditMs ?? 0,
@@ -200,71 +281,145 @@ export function computeRoundStandings(
     }
   }
 
-  solvers.sort((a, b) => {
-    if (b.breakdown.finalScore !== a.breakdown.finalScore) {
-      return b.breakdown.finalScore - a.breakdown.finalScore;
+  return rankSolversAndDnfs(solvers, dnfs, tieEpsilon);
+}
+
+function buildMemberStats(team: TeamRound): Record<PlayerId, TeamMemberContribution> {
+  const stats: Record<PlayerId, TeamMemberContribution> = {};
+  for (const [pid, quota] of Object.entries(team.quotas)) {
+    stats[pid] = {
+      guessesContributed: quota.used,
+      turnsSkipped: quota.skipped,
+    };
+  }
+  return stats;
+}
+
+export function computeTeamRoundStandings(
+  teams: Readonly<Record<TeamId, TeamRound>>,
+  scoring?: RoundScoringConfig,
+): readonly Standing[] {
+  const referenceMs = scoring?.referenceMs ?? SCORING_CONFIG.teamReferenceMsByTier.medium;
+  const guessWeight = scoring?.guessWeight ?? SCORING_CONFIG.guessWeight;
+  const timeWeight = scoring?.timeWeight ?? SCORING_CONFIG.timeWeight;
+  const tieEpsilon = scoring?.tieEpsilon ?? SCORING_CONFIG.tieEpsilon;
+
+  const solvers: SolverEntry[] = [];
+  const dnfs: Standing[] = [];
+
+  for (const [teamId, team] of Object.entries(teams) as [TeamId, TeamRound][]) {
+    const lastRow = team.board[team.board.length - 1];
+    const solveMs = team.status === 'solved' ? lastRow?.solveMs : undefined;
+    const memberStats = buildMemberStats(team);
+
+    if (team.status === 'solved' && solveMs !== undefined) {
+      const guessesUsed = team.board.length;
+      const breakdown =
+        lastRow?.finalScore !== undefined &&
+        lastRow.guessScore !== undefined &&
+        lastRow.timeScore !== undefined
+          ? {
+              guessScore: lastRow.guessScore,
+              timeScore: lastRow.timeScore,
+              finalScore: lastRow.finalScore,
+            }
+          : calculateScore(
+              guessesUsed,
+              Math.max(SCORING_CONFIG.minElapsedMs, solveMs),
+              referenceMs,
+              guessWeight,
+              timeWeight,
+            );
+      solvers.push({
+        subjectId: teamId,
+        teamId,
+        ...(team.solvedBy !== undefined ? { solvedBy: team.solvedBy } : {}),
+        memberStats,
+        solveMs,
+        guessesUsed,
+        rttCreditMs: lastRow?.rttCreditMs ?? team.rttCreditMs ?? 0,
+        breakdown,
+      });
+    } else {
+      const failureReason: FailureReason =
+        team.status === 'exhausted' ? 'exhausted' : team.status === 'dnf' ? 'abandoned' : 'cutoff';
+      dnfs.push({
+        playerId: teamId,
+        teamId,
+        memberStats,
+        status: 'dnf',
+        failureReason,
+        points: DNF_POINTS,
+        guessScore: DNF_SCORE.guessScore,
+        timeScore: DNF_SCORE.timeScore,
+        finalScore: DNF_SCORE.finalScore,
+        guessesUsed: team.board.length,
+      });
     }
-    if (a.guessesUsed !== b.guessesUsed) return a.guessesUsed - b.guessesUsed;
-    if (a.solveMs !== b.solveMs) return a.solveMs - b.solveMs;
-    return a.playerId.localeCompare(b.playerId);
+  }
+
+  return rankSolversAndDnfs(solvers, dnfs, tieEpsilon);
+}
+
+function finalizeSeriesRanking(
+  entries: {
+    subjectId: string;
+    teamId?: TeamId;
+    totalPoints: number;
+    totalSolveMs: number;
+    totalGuesses: number;
+  }[],
+  tieEpsilon: number,
+): readonly SeriesStanding[] {
+  entries.sort((a, b) => {
+    if (b.totalPoints !== a.totalPoints) return b.totalPoints - a.totalPoints;
+    if (a.totalSolveMs !== b.totalSolveMs) return a.totalSolveMs - b.totalSolveMs;
+    if (a.totalGuesses !== b.totalGuesses) return a.totalGuesses - b.totalGuesses;
+    return a.subjectId.localeCompare(b.subjectId);
   });
 
-  const rankedSolvers: Standing[] = [];
-  let strictlyAhead = 0;
+  const standings: SeriesStanding[] = [];
   let i = 0;
-
-  while (i < solvers.length) {
-    const anchor = solvers[i];
-    if (anchor === undefined) break;
+  while (i < entries.length) {
+    const first = entries[i];
+    if (first === undefined) break;
 
     let j = i + 1;
-    while (j < solvers.length) {
-      const candidate = solvers[j];
+    while (j < entries.length) {
+      const candidate = entries[j];
       if (candidate === undefined) break;
-      if (candidate.breakdown.finalScore >= anchor.breakdown.finalScore - tieEpsilon) {
+      const withinEpsilon = Math.abs(first.totalPoints - candidate.totalPoints) <= tieEpsilon;
+      if (!withinEpsilon) break;
+      if (
+        candidate.totalSolveMs === first.totalSolveMs &&
+        candidate.totalGuesses === first.totalGuesses
+      ) {
         j++;
       } else {
         break;
       }
     }
 
-    const group = solvers.slice(i, j);
-    // Presentation order within a tie group: guesses ASC, elapsed ASC.
-    group.sort((a, b) => {
-      if (a.guessesUsed !== b.guessesUsed) return a.guessesUsed - b.guessesUsed;
-      if (a.solveMs !== b.solveMs) return a.solveMs - b.solveMs;
-      return a.playerId.localeCompare(b.playerId);
-    });
-
-    const placement = strictlyAhead + 1;
-    for (const entry of group) {
-      rankedSolvers.push({
-        playerId: entry.playerId,
-        status: 'solved',
-        placement,
-        points: entry.breakdown.finalScore,
-        guessScore: entry.breakdown.guessScore,
-        timeScore: entry.breakdown.timeScore,
-        finalScore: entry.breakdown.finalScore,
-        rttCreditMs: entry.rttCreditMs,
-        solveMs: entry.solveMs,
-        guessesUsed: entry.guessesUsed,
+    const rank = i + 1;
+    for (let k = i; k < j; k++) {
+      const e = entries[k];
+      if (e === undefined) continue;
+      standings.push({
+        playerId: e.subjectId,
+        ...(e.teamId !== undefined ? { teamId: e.teamId } : {}),
+        rank,
+        totalPoints: e.totalPoints,
+        totalSolveMs: e.totalSolveMs,
+        totalGuesses: e.totalGuesses,
       });
     }
 
-    strictlyAhead += group.length;
     i = j;
   }
 
-  dnfs.sort((a, b) => a.playerId.localeCompare(b.playerId));
-  return [...rankedSolvers, ...dnfs];
+  return standings;
 }
 
-/**
- * Series ranking (SCORING.MD v2 §8):
- * seriesScore DESC (epsilon 0.05) -> total elapsed ASC (DNF = 300,000ms) ->
- * total accepted guesses ASC -> shared victory.
- */
 export function computeSeriesStandings(
   rounds: readonly RoundState[],
   playerIds: readonly PlayerId[],
@@ -289,54 +444,39 @@ export function computeSeriesStandings(
       }
     }
 
-    return { playerId, totalPoints, totalSolveMs, totalGuesses };
+    return { subjectId: playerId, totalPoints, totalSolveMs, totalGuesses };
   });
 
-  entries.sort((a, b) => {
-    if (b.totalPoints !== a.totalPoints) return b.totalPoints - a.totalPoints;
-    if (a.totalSolveMs !== b.totalSolveMs) return a.totalSolveMs - b.totalSolveMs;
-    if (a.totalGuesses !== b.totalGuesses) return a.totalGuesses - b.totalGuesses;
-    return a.playerId.localeCompare(b.playerId);
-  });
+  return finalizeSeriesRanking(entries, tieEpsilon);
+}
 
-  const standings: SeriesStanding[] = [];
-  let i = 0;
-  while (i < entries.length) {
-    const first = entries[i];
-    if (first === undefined) break;
+export function computeTeamSeriesStandings(
+  rounds: readonly RoundState[],
+  teamIds: readonly TeamId[],
+  tieEpsilon: number = SCORING_CONFIG.tieEpsilon,
+): readonly SeriesStanding[] {
+  const entries = teamIds.map((teamId) => {
+    let totalPoints = 0;
+    let totalSolveMs = 0;
+    let totalGuesses = 0;
 
-    let j = i + 1;
-    while (j < entries.length) {
-      const candidate = entries[j];
-      if (candidate === undefined) break;
-      const withinEpsilon = Math.abs(first.totalPoints - candidate.totalPoints) <= tieEpsilon;
-      if (!withinEpsilon) break;
-      if (
-        candidate.totalSolveMs === first.totalSolveMs &&
-        candidate.totalGuesses === first.totalGuesses
-      ) {
-        j++;
+    for (const round of rounds) {
+      const team = round.teams?.[teamId];
+      if (team === undefined) continue;
+      totalPoints += team.finalScore ?? team.points;
+      totalGuesses += team.board.length;
+
+      const solveMs =
+        team.status === 'solved' ? team.board[team.board.length - 1]?.solveMs : undefined;
+      if (team.status === 'solved' && solveMs !== undefined) {
+        totalSolveMs += solveMs;
       } else {
-        // Different elapsed or guesses breaks the epsilon tie per §8.
-        break;
+        totalSolveMs += DNF_TIME_PENALTY_MS;
       }
     }
 
-    const rank = i + 1;
-    for (let k = i; k < j; k++) {
-      const e = entries[k];
-      if (e === undefined) continue;
-      standings.push({
-        playerId: e.playerId,
-        rank,
-        totalPoints: e.totalPoints,
-        totalSolveMs: e.totalSolveMs,
-        totalGuesses: e.totalGuesses,
-      });
-    }
+    return { subjectId: teamId, teamId, totalPoints, totalSolveMs, totalGuesses };
+  });
 
-    i = j;
-  }
-
-  return standings;
+  return finalizeSeriesRanking(entries, tieEpsilon);
 }

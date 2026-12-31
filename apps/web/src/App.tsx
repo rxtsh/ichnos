@@ -4,6 +4,7 @@ import { Header } from './components/Header.js';
 import { ReconnectBanner } from './components/ReconnectBanner.js';
 import { ToastPopup } from './components/ToastPopup.js';
 import { useRoute } from './lib/router.js';
+import { DevStatesPage } from './pages/DevStatesPage.js';
 import { HomePage } from './pages/HomePage.js';
 import { HowToPlayPage } from './pages/HowToPlayPage.js';
 import { ReplayPage } from './pages/ReplayPage.js';
@@ -36,6 +37,7 @@ export function App() {
         <div className="flex flex-1 flex-col">
           {route.name === 'home' && <HomePage />}
           {route.name === 'how-to-play' && <HowToPlayPage />}
+          {route.name === 'dev-states' && <DevStatesPage />}
           {route.name === 'room' && <RoomPage code={route.code} />}
           {route.name === 'replay' && <ReplayPage code={route.code} />}
         </div>

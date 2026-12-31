@@ -70,6 +70,10 @@ export const ErrorCodeSchema = z.enum([
   'round_mismatch',
   'rows_exhausted',
   'already_finished',
+  'not_your_turn',
+  'quota_exhausted',
+  'teams_locked',
+  'invalid_team_size',
   'not_host',
   'lobby_only',
   'rate_limited',
@@ -79,6 +83,15 @@ export const ErrorCodeSchema = z.enum([
   'protocol_version',
 ]);
 export type ErrorCode = z.infer<typeof ErrorCodeSchema>;
+
+export const GameModeSchema = z.enum(['ffa', 'team']);
+export type GameMode = z.infer<typeof GameModeSchema>;
+
+export const TurnTimeoutSSchema = z.union([z.literal(20), z.literal(30), z.literal(45)]);
+export type TurnTimeoutS = z.infer<typeof TurnTimeoutSSchema>;
+
+export const TeamIdSchema = z.enum(['team_a', 'team_b']);
+export const ScoringModeKeySchema = z.enum(['ffa', 'team_1v1', 'team_2v2', 'team_3v3']);
 
 export const TileSchema = z.enum(['C', 'P', 'A']);
 export const PatternSchema = z.tuple([TileSchema, TileSchema, TileSchema, TileSchema, TileSchema]);
@@ -94,8 +107,8 @@ export const RoleSchema = z.enum(['player', 'spectator']);
 export const RoundStatusSchema = z.enum(['racing', 'solved', 'exhausted', 'dnf']);
 
 export const SettingsSchema = z.object({
+  mode: GameModeSchema,
   rounds: z.union([z.literal(1), z.literal(3), z.literal(5)]),
-  revealDelayMs: z.union([z.literal(0), z.literal(2000), z.literal(4000), z.literal(8000)]),
   hardMode: z.boolean(),
   suddenDeathS: z.union([
     z.literal(30),
@@ -104,6 +117,7 @@ export const SettingsSchema = z.object({
     z.literal(120),
     z.literal('off'),
   ]),
+  turnTimeoutS: TurnTimeoutSSchema,
 });
 export const PartialSettingsSchema = SettingsSchema.partial();
 export type WireSettings = z.infer<typeof SettingsSchema>;

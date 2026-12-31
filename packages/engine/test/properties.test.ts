@@ -82,10 +82,11 @@ const eventArb: fc.Arbitrary<{ event: DomainEvent; dt: number; rttCreditMs: numb
       playerId: fc.constantFrom(...PLAYER_IDS),
       settings: fc.record(
         {
+          mode: fc.constant('ffa' as const),
           rounds: fc.constantFrom(1 as const, 3 as const, 5 as const),
-          revealDelayMs: fc.constantFrom(0 as const, 2000 as const, 4000 as const, 8000 as const),
           hardMode: fc.boolean(),
           suddenDeathS: fc.constantFrom(30 as const, 45 as const, 60 as const, 'off' as const),
+          turnTimeoutS: fc.constantFrom(20 as const, 30 as const, 45 as const),
         },
         { requiredKeys: [] },
       ),
@@ -109,11 +110,6 @@ const eventArb: fc.Arbitrary<{ event: DomainEvent; dt: number; rttCreditMs: numb
       playerId: fc.constantFrom(...PLAYER_IDS),
     }),
     fc.constant({ type: 'timer.ready_end' as const }),
-    fc.record({
-      type: fc.constant('timer.reveal_due' as const),
-      playerId: fc.constantFrom(...PLAYER_IDS),
-      row: fc.integer({ min: 0, max: 7 }),
-    }),
     fc.constant({ type: 'timer.sudden_death_end' as const }),
     fc.constant({ type: 'timer.hard_cap' as const }),
     fc.constant({ type: 'timer.settled_end' as const }),
@@ -211,7 +207,7 @@ function assertInvariants(state: RoomState): void {
         expect(s.placement).toBeUndefined();
         expect(s.points).toBe(0);
       }
-      expect(SCORING_CONFIG.scoringVersion).toBe(2);
+      expect(SCORING_CONFIG.scoringVersion).toBe(3);
     }
   }
 
@@ -308,14 +304,6 @@ describe('engine property tests (§15)', () => {
           }),
         },
         {
-          weight: 2,
-          arbitrary: fc.record({
-            type: fc.constant('timer.reveal_due' as const),
-            playerId: fc.constantFrom('p1', 'p2', 'p3', 'p4'),
-            row: fc.integer({ min: 0, max: 6 }),
-          }),
-        },
-        {
           weight: 1,
           arbitrary: fc.record({
             type: fc.constant('player.disconnected' as const),
@@ -354,17 +342,16 @@ describe('engine property tests (§15)', () => {
     fc.assert(
       fc.property(
         fc.constantFrom(1 as const, 3 as const),
-        fc.constantFrom(0 as const, 4000 as const),
         fc.boolean(),
         fc.array(liveEventArb, { minLength: 5, maxLength: 35 }),
-        (rounds, revealDelayMs, hardMode, steps) => {
+        (rounds, hardMode, steps) => {
           let state = createRoomState({
             roomId: 'live-prop',
             code: 'LIVE23',
             hostId: 'p1',
             hostName: 'P1',
             now: 0,
-            settings: { rounds, revealDelayMs, hardMode, suddenDeathS: 30 },
+            settings: { mode: 'ffa', rounds, hardMode, suddenDeathS: 30, turnTimeoutS: 30 },
           });
           for (const pid of ['p2', 'p3', 'p4']) {
             state = reduce(

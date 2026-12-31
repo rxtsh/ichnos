@@ -39,10 +39,11 @@ function makeCtx(now: number, overrides: Partial<Ctx> = {}): Ctx {
 }
 
 function setupLiveRoom(settings?: {
+  mode?: 'ffa' | 'team';
   rounds?: 1 | 3 | 5;
-  revealDelayMs?: 0 | 2000 | 4000 | 8000;
   hardMode?: boolean;
-  suddenDeathS?: 30 | 45 | 60 | 'off';
+  suddenDeathS?: 30 | 45 | 60 | 120 | 'off';
+  turnTimeoutS?: 20 | 30 | 45;
 }): RoomState {
   let state = createRoomState({
     roomId: 'room-1',
@@ -140,12 +141,14 @@ describe('engine lifecycle & edge cases', () => {
       hardEndsAt: 4_000 + ROUND_HARD_CAP_MS,
       scoring: {
         tier: 'medium',
+        modeKey: 'ffa',
+        hardMode: false,
         referenceMs: 90_000,
         referenceSource: 'tier_default',
         guessWeight: 0.5,
         timeWeight: 0.5,
         tieEpsilon: 0.05,
-        scoringVersion: 2,
+        scoringVersion: 3,
       },
     });
     expect(JSON.stringify(live.state)).not.toContain(SECRET_0.word);
@@ -286,8 +289,8 @@ describe('engine lifecycle & edge cases', () => {
     expect(sixth.events.some((e) => e.type === 'player.exhausted')).toBe(false);
   });
 
-  it('honors serial order at exact sudden-death expiry (E3) and cancels reveal timers on settle (E4)', () => {
-    let state = setupLiveRoom({ suddenDeathS: 30, revealDelayMs: 4000 });
+  it('honors serial order at exact sudden-death expiry (E3)', () => {
+    let state = setupLiveRoom({ suddenDeathS: 30 });
     const p1 = reduce(
       state,
       { type: 'guess.submit', playerId: 'p1', roundIndex: 0, guessId: 'g1', word: 'CRANE' },
@@ -297,16 +300,15 @@ describe('engine lifecycle & edge cases', () => {
     const sdEnd = state.series?.rounds[0]?.suddenDeathEndsAt ?? 0;
     expect(sdEnd).toBe(40_000);
 
-    // Unrevealed guess by p2 schedules a reveal timer
+    // Zero-delay model: pattern.revealed fires synchronously on guess.accepted.
     const p2Guess = reduce(
       state,
       { type: 'guess.submit', playerId: 'p2', roundIndex: 0, guessId: 'g2', word: 'SLATE' },
       makeCtx(39_000),
     );
     state = p2Guess.state;
-    expect(p2Guess.timers.some((t) => t.op === 'schedule' && t.key === 'round:0:reveal:p2:0')).toBe(
-      true,
-    );
+    expect(p2Guess.events.some((e) => e.type === 'pattern.revealed')).toBe(true);
+    expect(p2Guess.state.series?.rounds[0]?.players['p2']?.revealedRows).toBe(1);
 
     // Solve arriving at exact suddenDeathEndsAt processed BEFORE timer counts!
     const exactSolve = reduce(
@@ -316,10 +318,6 @@ describe('engine lifecycle & edge cases', () => {
     );
     expect(exactSolve.state.phase).toBe('ROUND_SETTLED');
     expect(exactSolve.state.series?.rounds[0]?.players['p2']?.status).toBe('solved');
-    // Pending reveal timer cancelled (E4)
-    expect(
-      exactSolve.timers.some((t) => t.op === 'cancel' && t.key === 'round:0:reveal:p2:0'),
-    ).toBe(true);
     expect(exactSolve.state.series?.rounds[0]?.players['p2']?.revealedRows).toBe(2);
   });
 
@@ -481,56 +479,31 @@ describe('engine lifecycle & edge cases', () => {
       {
         type: 'settings.update',
         playerId: 'p1',
-        settings: { rounds: 5, revealDelayMs: 0, hardMode: true, suddenDeathS: 'off' },
+        settings: { mode: 'ffa', rounds: 5, hardMode: true, suddenDeathS: 'off', turnTimeoutS: 20 },
       },
       makeCtx(300),
     );
     expect(ok.state.settings).toEqual({
+      mode: 'ffa',
       rounds: 5,
-      revealDelayMs: 0,
       hardMode: true,
       suddenDeathS: 'off',
+      turnTimeoutS: 20,
     });
   });
 
-  it('reveals pattern immediately when revealDelayMs is 0 and delays otherwise', () => {
-    const instant = setupLiveRoom({ revealDelayMs: 0 });
+  it('always emits pattern.revealed synchronously immediately after guess.accepted (zero delay)', () => {
+    const instant = setupLiveRoom();
     const res0 = reduce(
       instant,
       { type: 'guess.submit', playerId: 'p1', roundIndex: 0, guessId: 'g1', word: 'SLATE' },
       makeCtx(5_000),
     );
-    expect(res0.events.some((e) => e.type === 'pattern.revealed')).toBe(true);
+    expect(res0.events[0]?.type).toBe('guess.accepted');
+    expect(res0.events[1]?.type).toBe('pattern.revealed');
     expect(res0.state.series?.rounds[0]?.players['p1']?.revealedRows).toBe(1);
-
-    const delayed = setupLiveRoom({ revealDelayMs: 4000 });
-    const res1 = reduce(
-      delayed,
-      { type: 'guess.submit', playerId: 'p1', roundIndex: 0, guessId: 'g1', word: 'SLATE' },
-      makeCtx(5_000),
+    expect(res0.timers.some((t) => t.op === 'schedule' && t.kind === 'sudden_death_end')).toBe(
+      false,
     );
-    expect(res1.events.some((e) => e.type === 'pattern.revealed')).toBe(false);
-    expect(res1.state.series?.rounds[0]?.players['p1']?.revealedRows).toBe(0);
-
-    // Out-of-order reveal_due for row 1 while row 0 is unrevealed is ignored
-    const res2 = reduce(
-      res1.state,
-      { type: 'guess.submit', playerId: 'p1', roundIndex: 0, guessId: 'g2', word: 'AUDIO' },
-      makeCtx(6_000),
-    );
-    const ooo = reduce(
-      res2.state,
-      { type: 'timer.reveal_due', playerId: 'p1', row: 1 },
-      makeCtx(7_000),
-    );
-    expect(ooo.state.series?.rounds[0]?.players['p1']?.revealedRows).toBe(0);
-
-    const row0 = reduce(
-      ooo.state,
-      { type: 'timer.reveal_due', playerId: 'p1', row: 0 },
-      makeCtx(9_000),
-    );
-    expect(row0.state.series?.rounds[0]?.players['p1']?.revealedRows).toBe(1);
-    expect(row0.events.some((e) => e.type === 'pattern.revealed')).toBe(true);
   });
 });

@@ -87,9 +87,9 @@ export class RoomActor {
     this.createdAt = opts.createdAt;
     this.lastActivityAt = opts.createdAt;
     this.onEmpty = opts.onEmpty;
-    this.scheduler = new RoomScheduler((kind, payload, scheduledAt) => {
+    this.scheduler = new RoomScheduler((kind, payload) => {
       void this.enqueue(() => {
-        this.handleTimerFire(kind, payload, scheduledAt);
+        this.handleTimerFire(kind, payload);
       });
     });
     this.startPingLoop();
@@ -439,6 +439,17 @@ export class RoomActor {
         break;
       }
 
+      case 'teams.swap': {
+        const p = payload as { playerA: string; playerB: string };
+        const ownerFrames = this.applyEngineEvent(
+          { type: 'teams.swap', playerId, playerA: p.playerA, playerB: p.playerB },
+          { now },
+          playerId,
+        );
+        this.storeDedupeFrames(playerId, cmdId, ownerFrames);
+        break;
+      }
+
       case 'player.rename': {
         const p = payload as { name: string };
         const ownerFrames = this.applyEngineEvent(
@@ -587,7 +598,6 @@ export class RoomActor {
   private handleTimerFire(
     kind: TimerKind,
     payload: Readonly<Record<string, string | number>>,
-    scheduledAt: number,
   ): void {
     const now = Date.now();
     switch (kind) {
@@ -603,11 +613,17 @@ export class RoomActor {
         );
         break;
       }
-      case 'reveal_due': {
-        this.opts.metrics.revealJitterSeconds.observe(Math.max(0, (now - scheduledAt) / 1000));
-        const playerId = String(payload['playerId'] ?? '');
-        const row = Number(payload['row'] ?? -1);
-        this.applyEngineEvent({ type: 'timer.reveal_due', playerId, row }, { now });
+      case 'turn_timeout': {
+        const teamId = payload['teamId'] === 'team_b' ? 'team_b' : 'team_a';
+        const roundIndex = this.state.series?.current ?? 0;
+        const secret = this.buildSecretForRound(roundIndex);
+        this.applyEngineEvent(
+          { type: 'timer.turn_timeout', teamId },
+          {
+            now,
+            ...(secret !== undefined ? { secret: { word: secret.word, salt: secret.salt } } : {}),
+          },
+        );
         break;
       }
       case 'sudden_death_end': {
@@ -766,6 +782,34 @@ export class RoomActor {
     if (series === undefined) return;
     const roundCount = series.rounds.length;
     const standings: MatchHistoryStanding[] = event.finalStandings.map((s) => {
+      if (series.teams !== undefined && s.teamId !== undefined) {
+        const teamDef = series.teams.find((t) => t.teamId === s.teamId);
+        let wordsSolved = 0;
+        let solvedTimeSum = 0;
+        let totalGuesses = 0;
+        for (const r of series.rounds) {
+          const tr = r.teams?.[s.teamId];
+          if (tr === undefined) continue;
+          totalGuesses += tr.board.length;
+          if (tr.status === 'solved') {
+            wordsSolved += 1;
+            solvedTimeSum += tr.board[tr.board.length - 1]?.solveMs ?? 0;
+          }
+        }
+        return {
+          playerId: s.teamId,
+          name: teamDef?.label ?? (s.teamId === 'team_a' ? 'TEAM ■' : 'TEAM □'),
+          avatar: s.teamId === 'team_a' ? '■' : '□',
+          rank: s.rank,
+          totalPoints: s.totalPoints,
+          wordsSolved,
+          roundCount,
+          totalSolveMs: s.totalSolveMs,
+          avgSolveMs: wordsSolved > 0 ? solvedTimeSum / wordsSolved : null,
+          avgGuesses: roundCount > 0 ? totalGuesses / roundCount : 0,
+          totalGuesses,
+        };
+      }
       const info = this.state.players[s.playerId];
       let wordsSolved = 0;
       let solvedTimeSum = 0;

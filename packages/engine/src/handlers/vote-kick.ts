@@ -37,6 +37,7 @@ export function pruneKickVotes(state: RoomState): RoomState {
       hostId: state.hostId,
       settings: state.settings,
       players: state.players,
+      ...(state.lobbyTeams !== undefined ? { lobbyTeams: state.lobbyTeams } : {}),
       ...(state.series !== undefined ? { series: state.series } : {}),
       ...(state.readyEndsAt !== undefined ? { readyEndsAt: state.readyEndsAt } : {}),
       seq: state.seq,

@@ -8,15 +8,15 @@ import {
   handleSettingsUpdate,
   handleSkipSettled,
 } from './handlers/lobby.js';
-import { handleVoteKickCast } from './handlers/vote-kick.js';
 import { handleDisconnected, handleReconnected } from './handlers/presence.js';
+import { handleTeamsSwap, handleTurnTimeout } from './handlers/team.js';
 import {
   handleGraceExpired,
   handleReadyEnd,
-  handleRevealDue,
   handleRoundEndTimer,
   handleSettledEnd,
 } from './handlers/timers.js';
+import { handleVoteKickCast } from './handlers/vote-kick.js';
 import type { Ctx, DomainEvent, ReduceResult, RoomState } from './types.js';
 
 export function reduce(state: RoomState, event: DomainEvent, ctx: Ctx): ReduceResult {
@@ -33,6 +33,8 @@ export function reduce(state: RoomState, event: DomainEvent, ctx: Ctx): ReduceRe
       return handleRename(state, event);
     case 'settings.update':
       return handleSettingsUpdate(state, event);
+    case 'teams.swap':
+      return handleTeamsSwap(state, event);
     case 'series.start':
       return handleSeriesStart(state, event, ctx);
     case 'guess.submit':
@@ -45,8 +47,8 @@ export function reduce(state: RoomState, event: DomainEvent, ctx: Ctx): ReduceRe
       return handleVoteKickCast(state, event, ctx);
     case 'timer.ready_end':
       return handleReadyEnd(state, ctx);
-    case 'timer.reveal_due':
-      return handleRevealDue(state, event);
+    case 'timer.turn_timeout':
+      return handleTurnTimeout(state, event, ctx);
     case 'timer.sudden_death_end':
       return handleRoundEndTimer(state, ctx);
     case 'timer.hard_cap':

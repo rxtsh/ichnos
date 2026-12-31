@@ -1,18 +1,24 @@
 import {
-  ALLOWED_REVEAL_DELAYS,
+  ALLOWED_GAME_MODES,
   ALLOWED_ROUNDS,
   ALLOWED_SUDDEN_DEATH_S,
+  ALLOWED_TURN_TIMEOUT_S,
   MAX_PLAYERS,
   MIN_PLAYERS,
   READY_COUNTDOWN_MS,
+  TEAM_MAX_PLAYERS,
 } from '../constants.js';
 import {
   areAllPlayersFinished,
+  buildDefaultLobbyTeams,
   countConnectedPlayers,
   createInitialRoundPlayers,
   errorResult,
+  getActiveLobbyPlayerIds,
   getCurrentRound,
   getNextHostId,
+  isLobbyTeamsValid,
+  isValidTeamPlayerCount,
   noop,
   sanitizeAvatar,
   sanitizeName,
@@ -32,16 +38,14 @@ import type {
   TimerOp,
 } from '../types.js';
 import { advanceAfterSettled, restartToLobby, settleRound } from './series.js';
+import { assignTeamsFromSeed, handleTeamAbandonment } from './team.js';
 import { pruneKickVotes } from './vote-kick.js';
 
 function isValidPartialSettings(partial: Partial<Settings>): boolean {
-  if (partial.rounds !== undefined && !ALLOWED_ROUNDS.includes(partial.rounds)) {
+  if (partial.mode !== undefined && !ALLOWED_GAME_MODES.includes(partial.mode)) {
     return false;
   }
-  if (
-    partial.revealDelayMs !== undefined &&
-    !ALLOWED_REVEAL_DELAYS.includes(partial.revealDelayMs)
-  ) {
+  if (partial.rounds !== undefined && !ALLOWED_ROUNDS.includes(partial.rounds)) {
     return false;
   }
   if (
@@ -50,10 +54,46 @@ function isValidPartialSettings(partial: Partial<Settings>): boolean {
   ) {
     return false;
   }
+  if (
+    partial.turnTimeoutS !== undefined &&
+    !ALLOWED_TURN_TIMEOUT_S.includes(partial.turnTimeoutS)
+  ) {
+    return false;
+  }
   if (partial.hardMode !== undefined && typeof partial.hardMode !== 'boolean') {
     return false;
   }
   return true;
+}
+
+function withoutLobbyTeams(state: RoomState): RoomState {
+  return {
+    roomId: state.roomId,
+    code: state.code,
+    phase: state.phase,
+    hostId: state.hostId,
+    settings: state.settings,
+    players: state.players,
+    ...(state.series !== undefined ? { series: state.series } : {}),
+    ...(state.readyEndsAt !== undefined ? { readyEndsAt: state.readyEndsAt } : {}),
+    ...(state.kickVotes !== undefined ? { kickVotes: state.kickVotes } : {}),
+    seq: state.seq,
+  };
+}
+
+function syncLobbyTeams(state: RoomState): RoomState {
+  if (state.settings.mode !== 'team') {
+    if (state.lobbyTeams === undefined) return state;
+    return withoutLobbyTeams(state);
+  }
+  if (isLobbyTeamsValid(state.players, state.lobbyTeams)) {
+    return state;
+  }
+  const built = buildDefaultLobbyTeams(state.players);
+  if (built === undefined) {
+    return withoutLobbyTeams(state);
+  }
+  return { ...state, lobbyTeams: built };
 }
 
 export function handleJoin(
@@ -68,7 +108,20 @@ export function handleJoin(
     return errorResult(state, event.playerId, 'room_full', 'Room is full');
   }
 
-  const role = state.phase === 'LOBBY' && event.asSpectator !== true ? 'player' : 'spectator';
+  const wantsPlayer = state.phase === 'LOBBY' && event.asSpectator !== true;
+  if (wantsPlayer && state.settings.mode === 'team') {
+    const currentTeamPlayers = getActiveLobbyPlayerIds(state.players).length;
+    if (currentTeamPlayers >= TEAM_MAX_PLAYERS) {
+      return errorResult(
+        state,
+        event.playerId,
+        'invalid_team_size',
+        'team mode needs 2, 4, or 6 players',
+      );
+    }
+  }
+
+  const role = wantsPlayer ? 'player' : 'spectator';
   const name = sanitizeName(event.name) || 'Player';
   const avatar = sanitizeAvatar(event.avatar);
   const info: PlayerInfo = {
@@ -79,23 +132,29 @@ export function handleJoin(
     joinedAt: ctx.now,
   };
 
-  return {
-    state: {
-      ...state,
-      players: { ...state.players, [event.playerId]: info },
-    },
-    events: [
-      {
-        type: 'player.joined',
-        playerId: event.playerId,
-        name,
-        avatar,
-        role,
-        joinedAt: ctx.now,
-      },
-    ],
-    timers: [],
+  let nextState: RoomState = {
+    ...state,
+    players: { ...state.players, [event.playerId]: info },
   };
+  const events: EmittedEvent[] = [
+    {
+      type: 'player.joined',
+      playerId: event.playerId,
+      name,
+      avatar,
+      role,
+      joinedAt: ctx.now,
+    },
+  ];
+
+  if (nextState.phase === 'LOBBY' && nextState.settings.mode === 'team') {
+    nextState = syncLobbyTeams(nextState);
+    if (nextState.lobbyTeams !== undefined) {
+      events.push({ type: 'teams.updated', lobbyTeams: nextState.lobbyTeams });
+    }
+  }
+
+  return { state: nextState, events, timers: [] };
 }
 
 export function handleRename(
@@ -163,8 +222,24 @@ export function handleLeave(
 
   let nextState: RoomState = pruneKickVotes({ ...state, players: nextPlayers, hostId });
 
+  if (nextState.phase === 'LOBBY' && nextState.settings.mode === 'team') {
+    nextState = syncLobbyTeams(nextState);
+    if (nextState.lobbyTeams !== undefined) {
+      events.push({ type: 'teams.updated', lobbyTeams: nextState.lobbyTeams });
+    }
+  }
+
   if (nextState.phase === 'ROUND_LIVE' || nextState.phase === 'ROUND_READY') {
     const round = getCurrentRound(nextState);
+    if (round !== undefined && round.teams !== undefined && nextState.phase === 'ROUND_LIVE') {
+      const teamRes = handleTeamAbandonment(nextState, round, event.playerId, ctx);
+      return {
+        state: teamRes.state,
+        events: [...events, ...teamRes.events],
+        timers: [...timers, ...teamRes.timers],
+      };
+    }
+
     const pr = round?.players[event.playerId];
     if (round !== undefined && pr !== undefined && pr.status === 'racing') {
       const updatedRound: RoundState = {
@@ -204,11 +279,27 @@ export function handleSettingsUpdate(
   }
 
   const settings: Settings = { ...state.settings, ...event.settings };
-  return {
-    state: { ...state, settings },
-    events: [{ type: 'settings.updated', settings }],
-    timers: [],
-  };
+  if (event.settings.mode === 'team') {
+    const activeCount = getActiveLobbyPlayerIds(state.players).length;
+    if (!isValidTeamPlayerCount(activeCount)) {
+      return errorResult(
+        state,
+        event.playerId,
+        'invalid_team_size',
+        'team mode needs 2, 4, or 6 players',
+      );
+    }
+  }
+
+  let nextState = syncLobbyTeams({ ...state, settings });
+  const events: EmittedEvent[] = [{ type: 'settings.updated', settings }];
+  if (nextState.settings.mode === 'team' && nextState.lobbyTeams !== undefined) {
+    events.push({ type: 'teams.updated', lobbyTeams: nextState.lobbyTeams });
+  } else if (event.settings.mode === 'ffa') {
+    nextState = withoutLobbyTeams(nextState);
+  }
+
+  return { state: nextState, events, timers: [] };
 }
 
 export function handleSeriesStart(
@@ -242,12 +333,27 @@ export function handleSeriesStart(
     );
   }
 
+  const isTeamMode = state.settings.mode === 'team';
+  const activePlayerIds = getActiveLobbyPlayerIds(state.players);
+  if (isTeamMode && !isValidTeamPlayerCount(activePlayerIds.length)) {
+    return errorResult(
+      state,
+      event.playerId,
+      'invalid_team_size',
+      'team mode needs 2, 4, or 6 players',
+    );
+  }
+
+  const teams = isTeamMode
+    ? assignTeamsFromSeed(activePlayerIds, event.seed, state.lobbyTeams, state.players)
+    : undefined;
+
   const round0: RoundState = {
     index: 0,
     commitment: event.commitment,
     startedAt: 0,
     hardEndsAt: 0,
-    players: createInitialRoundPlayers(state.players),
+    players: isTeamMode ? {} : createInitialRoundPlayers(state.players),
   };
 
   const series: SeriesState = {
@@ -255,21 +361,27 @@ export function handleSeriesStart(
     dictVersion: event.dictVersion,
     roundCount: state.settings.rounds,
     current: 0,
+    ...(teams !== undefined ? { teams } : {}),
     rounds: [round0],
   };
 
   const readyEndsAt = ctx.now + READY_COUNTDOWN_MS;
+  const events: EmittedEvent[] = [
+    {
+      type: 'series.started',
+      dictVersion: event.dictVersion,
+      roundCount: series.roundCount,
+      roundIndex: 0,
+      readyEndsAt,
+    },
+  ];
+  if (teams !== undefined) {
+    events.push({ type: 'teams.assigned', teams });
+  }
+
   return {
     state: { ...state, phase: 'ROUND_READY', series, readyEndsAt },
-    events: [
-      {
-        type: 'series.started',
-        dictVersion: event.dictVersion,
-        roundCount: series.roundCount,
-        roundIndex: 0,
-        readyEndsAt,
-      },
-    ],
+    events,
     timers: [scheduleTimer(readyEndKey(0), 'ready_end', readyEndsAt, { roundIndex: 0 })],
   };
 }
