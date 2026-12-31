@@ -198,6 +198,34 @@ body {
   transform: translateY(1px);
 }
 
+@keyframes traceScrollLeft {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes traceScrollRight {
+  0% {
+    transform: translate3d(-50%, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-trace-left {
+  animation: traceScrollLeft 28s linear infinite;
+  will-change: transform;
+}
+
+.animate-trace-right {
+  animation: traceScrollRight 34s linear infinite;
+  will-change: transform;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -205,5 +233,10 @@ body {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+
+  .animate-trace-left,
+  .animate-trace-right {
+    animation: none !important;
   }
 }

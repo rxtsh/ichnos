@@ -33,7 +33,7 @@ export function App() {
           <ReconnectBanner />
           <ToastPopup />
         </div>
-        <div className="flex-1">
+        <div className="flex flex-1 flex-col">
           {route.name === 'home' && <HomePage />}
           {route.name === 'how-to-play' && <HowToPlayPage />}
           {route.name === 'room' && <RoomPage code={route.code} />}
