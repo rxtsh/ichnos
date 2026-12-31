@@ -19,6 +19,7 @@ export function HomePage() {
   const setAvatar = useGameStore((s) => s.setAvatar);
   const createRoom = useGameStore((s) => s.createRoom);
   const joinRoom = useGameStore((s) => s.joinRoom);
+  const leaveRoom = useGameStore((s) => s.leaveRoom);
 
   const prevRoomRef = useRef(room);
 
@@ -93,21 +94,36 @@ export function HomePage() {
           {/* Action card */}
           <div className="surface-card relative z-20 mt-6 w-full max-w-md rounded-2xl p-5">
             {room !== null && (
-              <button
-                type="button"
-                onClick={() => {
-                  navigate(`/r/${room.code}`);
-                }}
-                className="mb-3 flex w-full items-center justify-between rounded-xl border px-3.5 py-2 text-xs font-semibold transition hover:opacity-90"
-                style={{
-                  borderColor: 'var(--accent-border)',
-                  backgroundColor: 'var(--accent-soft)',
-                  color: 'var(--accent)',
-                }}
-              >
-                <span>Active room: {room.code}</span>
-                <span>Return →</span>
-              </button>
+              <div className="mb-3 flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigate(`/r/${room.code}`);
+                  }}
+                  className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition hover:opacity-90 focus-visible:outline-2"
+                  style={{
+                    borderColor: 'var(--accent-border)',
+                    backgroundColor: 'var(--accent-soft)',
+                    color: 'var(--accent)',
+                  }}
+                >
+                  <span className="truncate">Active room: {room.code}</span>
+                  <span className="shrink-0">Return →</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={leaveRoom}
+                  aria-label={`Leave room ${room.code}`}
+                  className="shrink-0 rounded-xl border px-3 py-2 text-xs font-semibold transition hover:opacity-90 focus-visible:outline-2"
+                  style={{
+                    borderColor: 'rgba(239, 68, 68, 0.45)',
+                    backgroundColor: 'rgba(239, 68, 68, 0.12)',
+                    color: '#f87171',
+                  }}
+                >
+                  Leave
+                </button>
+              </div>
             )}
 
             <form onSubmit={onCreate} className="flex flex-col gap-3">

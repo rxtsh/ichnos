@@ -216,6 +216,19 @@ body {
   }
 }
 
+@keyframes traceDashFlow {
+  0% {
+    stroke-dashoffset: 28;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.animate-trace-dash {
+  animation: traceDashFlow 2.2s linear infinite;
+}
+
 .animate-trace-left {
   animation: traceScrollLeft 28s linear infinite;
   will-change: transform;
@@ -236,7 +249,8 @@ body {
   }
 
   .animate-trace-left,
-  .animate-trace-right {
+  .animate-trace-right,
+  .animate-trace-dash {
     animation: none !important;
   }
 }
