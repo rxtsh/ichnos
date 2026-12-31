@@ -74,6 +74,7 @@ export class RoomActor {
   state: RoomState;
   private readonly secrets = new Map<number, RoundSecret>();
   private readonly sockets = new Map<PlayerId, ClientSocket>();
+  private readonly graceScheduledAt = new Map<PlayerId, number>();
   private readonly rttTrackers = new Map<PlayerId, RttTrackerState>();
   private readonly dedupe = new Map<PlayerId, DedupeEntry[]>();
   private readonly reactionBuckets = new Map<
@@ -97,9 +98,9 @@ export class RoomActor {
     this.createdAt = opts.createdAt;
     this.lastActivityAt = opts.createdAt;
     this.onEmpty = opts.onEmpty;
-    this.scheduler = new RoomScheduler((kind, payload) => {
+    this.scheduler = new RoomScheduler((kind, payload, scheduledAt) => {
       void this.enqueue(() => {
-        this.handleTimerFire(kind, payload);
+        this.handleTimerFire(kind, payload, scheduledAt);
       });
     });
     this.startPingLoop();
@@ -168,19 +169,23 @@ export class RoomActor {
     this.emptySince = undefined;
   }
 
-  detachSocket(playerId: PlayerId, socket: ClientSocket): void {
+  detachSocket(playerId: PlayerId, socket: ClientSocket): boolean {
     const current = this.sockets.get(playerId);
-    if (current !== socket) return;
+    if (current !== socket) return false;
     this.sockets.delete(playerId);
     if (this.sockets.size === 0) {
       this.emptySince = Date.now();
       this.onEmpty(this.roomId);
     }
+    return true;
   }
 
   handleDisconnect(playerId: PlayerId, socket: ClientSocket): void {
-    this.detachSocket(playerId, socket);
+    // Only mark player disconnected if this socket is still their active socket.
+    if (!this.detachSocket(playerId, socket)) return;
     void this.enqueue(() => {
+      // Re-check inside serial queue in case a replacement socket attached before this ran.
+      if (this.sockets.has(playerId)) return;
       this.applyEngineEvent({ type: 'player.disconnected', playerId }, { now: Date.now() });
     });
   }
@@ -610,14 +615,51 @@ export class RoomActor {
     }
   }
 
+  private trackGraceTimerOps(ops: readonly TimerOp[]): void {
+    for (const op of ops) {
+      if (op.op === 'schedule' && op.kind === 'grace_expired') {
+        this.graceScheduledAt.set(String(op.payload['playerId'] ?? ''), op.at);
+      } else if (
+        op.op === 'cancel' &&
+        op.key.startsWith('player:') &&
+        op.key.endsWith(':grace_expired')
+      ) {
+        const pid = op.key.slice('player:'.length, -':grace_expired'.length);
+        this.graceScheduledAt.delete(pid);
+      }
+    }
+  }
+
   private handleTimerFire(
     kind: TimerKind,
     payload: Readonly<Record<string, string | number>>,
+    scheduledAt: number,
   ): void {
     const now = Date.now();
+    const series = this.state.series;
+    const round = series !== undefined ? series.rounds[series.current] : undefined;
     switch (kind) {
       case 'ready_end': {
-        const roundIndex = this.state.series?.current ?? 0;
+        if (
+          this.state.phase !== 'ROUND_READY' ||
+          series === undefined ||
+          this.state.readyEndsAt === undefined ||
+          payload['roundIndex'] !== series.current ||
+          scheduledAt !== this.state.readyEndsAt
+        ) {
+          return;
+        }
+        if (now < this.state.readyEndsAt) {
+          this.scheduler.schedule(
+            readyEndKey(series.current),
+            'ready_end',
+            this.state.readyEndsAt,
+            payload,
+            now,
+          );
+          return;
+        }
+        const roundIndex = series.current;
         const secret = this.buildSecretForRound(roundIndex);
         this.applyEngineEvent(
           { type: 'timer.ready_end' },
@@ -630,8 +672,32 @@ export class RoomActor {
       }
       case 'turn_timeout': {
         const teamId = payload['teamId'] === 'team_b' ? 'team_b' : 'team_a';
-        const roundIndex = this.state.series?.current ?? 0;
-        const secret = this.buildSecretForRound(roundIndex);
+        const team = round?.teams?.[teamId];
+        if (
+          this.state.phase !== 'ROUND_LIVE' ||
+          round === undefined ||
+          team === undefined ||
+          team.status !== 'racing' ||
+          payload['roundIndex'] !== round.index ||
+          scheduledAt !== team.turnEndsAt
+        ) {
+          return;
+        }
+        if (now < team.turnEndsAt) {
+          this.scheduler.schedule(
+            turnTimeoutKey(round.index, teamId),
+            'turn_timeout',
+            team.turnEndsAt,
+            payload,
+            now,
+          );
+          return;
+        }
+        const secret = this.buildSecretForRound(round.index);
+        this.opts.logger.info(
+          { roomId: this.roomId, roundIndex: round.index, teamId },
+          'turn_timeout fired',
+        );
         this.applyEngineEvent(
           { type: 'timer.turn_timeout', teamId },
           {
@@ -642,8 +708,30 @@ export class RoomActor {
         break;
       }
       case 'sudden_death_end': {
-        const roundIndex = this.state.series?.current ?? 0;
-        const secret = this.buildSecretForRound(roundIndex);
+        if (
+          this.state.phase !== 'ROUND_LIVE' ||
+          round === undefined ||
+          round.suddenDeathEndsAt === undefined ||
+          payload['roundIndex'] !== round.index ||
+          scheduledAt !== round.suddenDeathEndsAt
+        ) {
+          return;
+        }
+        if (now < round.suddenDeathEndsAt) {
+          this.scheduler.schedule(
+            suddenDeathKey(round.index),
+            'sudden_death_end',
+            round.suddenDeathEndsAt,
+            payload,
+            now,
+          );
+          return;
+        }
+        const secret = this.buildSecretForRound(round.index);
+        this.opts.logger.info(
+          { roomId: this.roomId, roundIndex: round.index },
+          'sudden_death_end fired',
+        );
         this.applyEngineEvent(
           { type: 'timer.sudden_death_end' },
           {
@@ -654,8 +742,26 @@ export class RoomActor {
         break;
       }
       case 'hard_cap': {
-        const roundIndex = this.state.series?.current ?? 0;
-        const secret = this.buildSecretForRound(roundIndex);
+        if (
+          this.state.phase !== 'ROUND_LIVE' ||
+          round === undefined ||
+          payload['roundIndex'] !== round.index ||
+          scheduledAt !== round.hardEndsAt
+        ) {
+          return;
+        }
+        if (now < round.hardEndsAt) {
+          this.scheduler.schedule(
+            hardCapKey(round.index),
+            'hard_cap',
+            round.hardEndsAt,
+            payload,
+            now,
+          );
+          return;
+        }
+        const secret = this.buildSecretForRound(round.index);
+        this.opts.logger.info({ roomId: this.roomId, roundIndex: round.index }, 'hard_cap fired');
         this.applyEngineEvent(
           { type: 'timer.hard_cap' },
           {
@@ -679,8 +785,23 @@ export class RoomActor {
       }
       case 'grace_expired': {
         const playerId = String(payload['playerId'] ?? '');
+        if (
+          this.state.players[playerId]?.presence !== 'reconnecting' ||
+          this.graceScheduledAt.get(playerId) !== scheduledAt
+        ) {
+          return;
+        }
+        if (now < scheduledAt) {
+          this.scheduler.schedule(graceKey(playerId), 'grace_expired', scheduledAt, payload, now);
+          return;
+        }
+        this.graceScheduledAt.delete(playerId);
         const roundIndex = this.state.series?.current ?? 0;
         const secret = this.buildSecretForRound(roundIndex);
+        this.opts.logger.info(
+          { roomId: this.roomId, playerId, phase: this.state.phase },
+          'grace_expired fired',
+        );
         this.applyEngineEvent(
           { type: 'timer.grace_expired', playerId },
           {
@@ -745,6 +866,7 @@ export class RoomActor {
 
       if (emitted.type === 'series.restarted') {
         this.secrets.clear();
+        this.graceScheduledAt.clear();
         this.scheduler.cancelAll();
       }
 
@@ -800,6 +922,7 @@ export class RoomActor {
     }
 
     if (!options.replayOnly) {
+      this.trackGraceTimerOps(result.timers);
       this.scheduler.apply(result.timers, ctx.now);
       const finishedAt = this.state.phase === 'SERIES_COMPLETE' ? ctx.now : null;
       this.opts.eventLog.upsertRoom(this.state, this.createdAt, finishedAt);
@@ -988,6 +1111,7 @@ export class RoomActor {
     }
 
     if (ops.length > 0) {
+      this.trackGraceTimerOps(ops);
       this.scheduler.apply(ops, now);
     }
   }

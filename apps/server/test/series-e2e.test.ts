@@ -432,6 +432,43 @@ describe('end-to-end WS series, zero-delay, team mode T8-T11, reconnect & chat',
     }
   }, 15_000);
 
+  it('does not mark a player disconnected when a superseded old socket closes after reconnect', async () => {
+    srv = createIchnosServer({ dbPath: ':memory:', logLevel: 'silent', port: 0 });
+    await srv.app.listen({ port: 0, host: '127.0.0.1' });
+    const addr = srv.app.server.address();
+    if (addr === null || typeof addr === 'string') throw new Error('No address');
+    const wsUrl = `ws://127.0.0.1:${addr.port}/ws`;
+
+    const oldSock = await TestWsClient.connect(wsUrl);
+    oldSock.send('room.create', { name: 'Alice' });
+    const created = await oldSock.waitFor((f) => f.type === 'room.created');
+    const { roomId, code, playerId } = created.payload as {
+      roomId: string;
+      code: string;
+      playerId: string;
+    };
+    const room = srv.roomManager.getById(roomId);
+    if (room === undefined) throw new Error('Room missing');
+
+    // Replacement socket attaches with the same session cookie BEFORE old socket closes.
+    const newSock = await TestWsClient.connect(wsUrl, oldSock.sessionCookie);
+    try {
+      newSock.send('room.join', { code, name: 'Alice' });
+      await newSock.waitFor((f) => f.type === 'snapshot');
+
+      // Now close the superseded old socket -> player MUST remain connected (no grace timer).
+      await oldSock.close();
+      await new Promise((r) => setTimeout(r, 50));
+      await room.enqueue(() => {
+        // Flush queued tasks
+      });
+      expect(room.state.players[playerId]?.presence).toBe('connected');
+      expect(room.connectedSocketCount).toBe(1);
+    } finally {
+      await newSock.close();
+    }
+  });
+
   it('broadcasts server.draining on graceful shutdown (E15)', async () => {
     const localSrv = createIchnosServer({ dbPath: ':memory:', logLevel: 'silent', port: 0 });
     await localSrv.app.listen({ port: 0, host: '127.0.0.1' });

@@ -44,6 +44,7 @@ interface GameStore {
   useNativeKeyboard: boolean;
   muted: boolean;
   winCelebrationKey: number;
+  lastWinGuessId: string | null;
   chatOpen: boolean;
   unreadChat: number;
   lastChatPopup: { readonly id: string; readonly msg: ChatMessagePayload } | null;
@@ -358,9 +359,18 @@ export const useGameStore = create<GameStore>((set, get) => {
     const isFatalResumeError =
       prev.autoResuming && (errorCode === 'room_not_found' || errorCode === 'invalid_payload');
 
+    const shouldResetCelebration =
+      frame.type === 'room.created' ||
+      frame.type === 'room.closed' ||
+      frame.type === 'series.started' ||
+      frame.type === 'round.ready' ||
+      frame.type === 'round.started' ||
+      frame.type === 'series.restarted';
+
     set({
       ...next,
       lastSeq: nextLastSeq,
+      ...(shouldResetCelebration ? { winCelebrationKey: 0, lastWinGuessId: null } : {}),
       ...(frame.type === 'snapshot' || frame.type === 'room.created'
         ? { connState: 'connected', reconnectAttempts: 0, autoResuming: false }
         : {}),
@@ -379,9 +389,20 @@ export const useGameStore = create<GameStore>((set, get) => {
     }
 
     if (!isReplay && frame.type === 'guess.accepted') {
-      const payload = frame.payload as { row?: number; solveMs?: number; teamId?: string };
-      if (payload.solveMs !== undefined) {
-        set((state) => ({ winCelebrationKey: state.winCelebrationKey + 1 }));
+      const payload = frame.payload as {
+        guessId?: string;
+        row?: number;
+        solveMs?: number;
+        teamId?: string;
+      };
+      if (
+        payload.solveMs !== undefined &&
+        (payload.guessId === undefined || payload.guessId !== get().lastWinGuessId)
+      ) {
+        set((state) => ({
+          winCelebrationKey: state.winCelebrationKey + 1,
+          lastWinGuessId: payload.guessId ?? null,
+        }));
         if (!get().muted) playWinSound();
       } else if (payload.row === 5 && payload.teamId === undefined && !get().muted) {
         playLoseSound();
@@ -443,6 +464,7 @@ export const useGameStore = create<GameStore>((set, get) => {
     useNativeKeyboard: loadUseNativeKeyboard(),
     muted: loadMuted(),
     winCelebrationKey: 0,
+    lastWinGuessId: null,
     chatOpen: false,
     unreadChat: 0,
     lastChatPopup: null,
@@ -498,6 +520,8 @@ export const useGameStore = create<GameStore>((set, get) => {
         toast: null,
         unreadChat: 0,
         lastChatPopup: null,
+        winCelebrationKey: 0,
+        lastWinGuessId: null,
       });
       try {
         await get().connect();
@@ -519,6 +543,8 @@ export const useGameStore = create<GameStore>((set, get) => {
         reactions: [],
         toast: null,
         autoResuming: false,
+        winCelebrationKey: 0,
+        lastWinGuessId: null,
       });
       try {
         await get().connect();
@@ -582,6 +608,8 @@ export const useGameStore = create<GameStore>((set, get) => {
         currentInput: '',
         pendingGuess: null,
         lastSeq: 0,
+        winCelebrationKey: 0,
+        lastWinGuessId: null,
       });
     },
 

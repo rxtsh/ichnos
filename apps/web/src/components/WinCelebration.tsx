@@ -83,11 +83,19 @@ export function WinCelebration() {
   const paletteId = useGameStore((s) => s.paletteId);
   const reduceMotion = useReducedMotion() === true;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const lastSeenKeyRef = useRef(winKey);
   const [activeKey, setActiveKey] = useState<number | null>(null);
   const [showStamp, setShowStamp] = useState(false);
 
   useEffect(() => {
-    if (winKey === 0) return;
+    if (winKey === 0) {
+      lastSeenKeyRef.current = 0;
+      setActiveKey(null);
+      setShowStamp(false);
+      return;
+    }
+    if (winKey <= lastSeenKeyRef.current) return;
+    lastSeenKeyRef.current = winKey;
     setActiveKey(winKey);
     setShowStamp(true);
 
