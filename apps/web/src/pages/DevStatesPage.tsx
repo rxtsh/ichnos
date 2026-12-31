@@ -75,14 +75,14 @@ const MOCK_ROOM: ProjectedRoomState = {
     teams: [
       {
         teamId: 'team_a',
-        label: 'TEAM ■',
+        label: 'Slate Ravens',
         members: ['juno_f', 'mara'],
         caps: { juno_f: 3, mara: 3 },
         roundOneOrder: ['mara', 'juno_f'],
       },
       {
         teamId: 'team_b',
-        label: 'TEAM □',
+        label: 'Amber Foxes',
         members: ['kai', 'aria'],
         caps: { kai: 3, aria: 3 },
         roundOneOrder: ['kai', 'aria'],
@@ -98,7 +98,7 @@ const MOCK_ROOM: ProjectedRoomState = {
         teams: {
           team_a: {
             teamId: 'team_a',
-            label: 'TEAM ■',
+            label: 'Slate Ravens',
             members: ['mara', 'juno_f'],
             status: 'racing',
             revealedPatterns: MOCK_ROWS.map((r) => r.pattern),
@@ -116,7 +116,7 @@ const MOCK_ROOM: ProjectedRoomState = {
           },
           team_b: {
             teamId: 'team_b',
-            label: 'TEAM □',
+            label: 'Amber Foxes',
             members: ['kai', 'aria'],
             status: 'racing',
             revealedPatterns: [['A', 'P', 'A', 'A', 'A']],
@@ -176,7 +176,7 @@ export function DevStatesPage() {
               activeName="juno_f"
               remainingMs={24_300}
               status="racing"
-              teamLabel="TEAM ■"
+              teamLabel="Slate Ravens"
             />
           </div>
           <div className="space-y-2">
@@ -188,7 +188,7 @@ export function DevStatesPage() {
               activeName="mara"
               remainingMs={16_800}
               status="racing"
-              teamLabel="TEAM ■"
+              teamLabel="Slate Ravens"
             />
           </div>
           <div className="space-y-2">
@@ -200,7 +200,7 @@ export function DevStatesPage() {
               activeName="juno_f"
               remainingMs={0}
               status="solved"
-              teamLabel="TEAM ■"
+              teamLabel="Slate Ravens"
               solvedByName="juno_f"
             />
           </div>

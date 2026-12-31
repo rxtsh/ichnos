@@ -102,6 +102,7 @@ export function handleReadyEnd(state: RoomState, ctx: Ctx): ReduceResult {
     settings: updatedLive.settings,
     players: updatedLive.players,
     ...(updatedLive.lobbyTeams !== undefined ? { lobbyTeams: updatedLive.lobbyTeams } : {}),
+    ...(updatedLive.teamLabels !== undefined ? { teamLabels: updatedLive.teamLabels } : {}),
     ...(updatedLive.series !== undefined ? { series: updatedLive.series } : {}),
     ...(updatedLive.kickVotes !== undefined ? { kickVotes: updatedLive.kickVotes } : {}),
     seq: updatedLive.seq,
@@ -182,7 +183,11 @@ export function handleGraceExpired(
     const hadLobbyTeams = nextState.lobbyTeams !== undefined;
     nextState = syncLobbyTeams(nextState);
     if (nextState.lobbyTeams !== undefined) {
-      events.push({ type: 'teams.updated', lobbyTeams: nextState.lobbyTeams });
+      events.push({
+        type: 'teams.updated',
+        lobbyTeams: nextState.lobbyTeams,
+        ...(nextState.teamLabels !== undefined ? { teamLabels: nextState.teamLabels } : {}),
+      });
     } else if (hadLobbyTeams) {
       events.push({ type: 'teams.updated', lobbyTeams: {} });
     }

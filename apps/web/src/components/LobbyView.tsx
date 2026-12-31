@@ -262,19 +262,19 @@ export function LobbyView({ room }: { readonly room: ProjectedRoomState }) {
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <p
-                    className="font-mono text-[11px] font-bold"
+                    className="truncate font-mono text-[11px] font-bold"
                     style={{ color: 'var(--text-primary)' }}
                   >
-                    {TEAM_LABELS.team_a}
+                    {room.teamLabels?.team_a ?? TEAM_LABELS.team_a}
                   </p>
                   <ul className="space-y-1.5">{teamAPlayers.map(renderPlayerRow)}</ul>
                 </div>
                 <div className="space-y-1.5">
                   <p
-                    className="font-mono text-[11px] font-bold"
+                    className="truncate font-mono text-[11px] font-bold"
                     style={{ color: 'var(--text-primary)' }}
                   >
-                    {TEAM_LABELS.team_b}
+                    {room.teamLabels?.team_b ?? TEAM_LABELS.team_b}
                   </p>
                   <ul className="space-y-1.5">{teamBPlayers.map(renderPlayerRow)}</ul>
                 </div>

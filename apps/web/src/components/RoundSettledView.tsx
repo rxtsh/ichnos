@@ -24,7 +24,13 @@ export function RoundSettledView({ room, paletteId }: RoundSettledViewProps) {
   const isTeamMode = round.teams !== undefined;
 
   const subjectLabel = (id: string, teamId?: TeamId) => {
-    if (teamId !== undefined) return TEAM_LABELS[teamId];
+    if (teamId !== undefined) {
+      return (
+        series.teams?.find((t) => t.teamId === teamId)?.label ??
+        room.teamLabels?.[teamId] ??
+        TEAM_LABELS[teamId]
+      );
+    }
     return nameById.get(id) ?? id;
   };
 

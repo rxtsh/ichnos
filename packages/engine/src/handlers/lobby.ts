@@ -126,7 +126,11 @@ export function handleJoin(
     const hadLobbyTeams = nextState.lobbyTeams !== undefined;
     nextState = syncLobbyTeams(nextState);
     if (nextState.lobbyTeams !== undefined) {
-      events.push({ type: 'teams.updated', lobbyTeams: nextState.lobbyTeams });
+      events.push({
+        type: 'teams.updated',
+        lobbyTeams: nextState.lobbyTeams,
+        ...(nextState.teamLabels !== undefined ? { teamLabels: nextState.teamLabels } : {}),
+      });
     } else if (hadLobbyTeams) {
       events.push({ type: 'teams.updated', lobbyTeams: {} });
     }
@@ -204,7 +208,11 @@ export function handleLeave(
     const hadLobbyTeams = nextState.lobbyTeams !== undefined;
     nextState = syncLobbyTeams(nextState);
     if (nextState.lobbyTeams !== undefined) {
-      events.push({ type: 'teams.updated', lobbyTeams: nextState.lobbyTeams });
+      events.push({
+        type: 'teams.updated',
+        lobbyTeams: nextState.lobbyTeams,
+        ...(nextState.teamLabels !== undefined ? { teamLabels: nextState.teamLabels } : {}),
+      });
     } else if (hadLobbyTeams) {
       events.push({ type: 'teams.updated', lobbyTeams: {} });
     }
@@ -275,7 +283,11 @@ export function handleSettingsUpdate(
   let nextState = syncLobbyTeams({ ...state, settings });
   const events: EmittedEvent[] = [{ type: 'settings.updated', settings }];
   if (nextState.settings.mode === 'team' && nextState.lobbyTeams !== undefined) {
-    events.push({ type: 'teams.updated', lobbyTeams: nextState.lobbyTeams });
+    events.push({
+      type: 'teams.updated',
+      lobbyTeams: nextState.lobbyTeams,
+      ...(nextState.teamLabels !== undefined ? { teamLabels: nextState.teamLabels } : {}),
+    });
   } else if (event.settings.mode === 'ffa') {
     nextState = withoutLobbyTeams(nextState);
   }
@@ -326,7 +338,13 @@ export function handleSeriesStart(
   }
 
   const teams = isTeamMode
-    ? assignTeamsFromSeed(activePlayerIds, event.seed, state.lobbyTeams, state.players)
+    ? assignTeamsFromSeed(
+        activePlayerIds,
+        event.seed,
+        state.lobbyTeams,
+        state.players,
+        state.teamLabels,
+      )
     : undefined;
 
   const round0: RoundState = {

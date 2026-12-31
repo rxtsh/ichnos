@@ -198,6 +198,7 @@ export function restartToLobby(state: RoomState, hostId: string): ReduceResult {
     settings: state.settings,
     players: nextPlayers,
     ...(state.lobbyTeams !== undefined ? { lobbyTeams: state.lobbyTeams } : {}),
+    ...(state.teamLabels !== undefined ? { teamLabels: state.teamLabels } : {}),
     seq: state.seq,
   };
   const nextState = syncLobbyTeams(draftState);
@@ -210,6 +211,7 @@ export function restartToLobby(state: RoomState, hostId: string): ReduceResult {
         players: nextPlayers,
         settings: nextState.settings,
         ...(nextState.lobbyTeams !== undefined ? { lobbyTeams: nextState.lobbyTeams } : {}),
+        ...(nextState.teamLabels !== undefined ? { teamLabels: nextState.teamLabels } : {}),
       },
     ],
     timers: [],

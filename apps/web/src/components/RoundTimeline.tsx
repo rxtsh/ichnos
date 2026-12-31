@@ -28,6 +28,7 @@ interface ReplayEvent {
     readonly from?: string;
     readonly to?: readonly string[];
     readonly amount?: number;
+    readonly teams?: readonly { readonly teamId: TeamId; readonly label: string }[];
     readonly word?: string;
     readonly pattern?: Pattern;
     readonly row?: number;
@@ -111,6 +112,7 @@ export function RoundTimeline({
 
   const [events, setEvents] = useState<readonly ReplayEvent[]>([]);
   const [players, setPlayers] = useState<Readonly<Record<string, ReplayPlayerMeta>>>({});
+  const [teamLabels, setTeamLabels] = useState<Readonly<Record<string, string>>>({});
   const [selectedRound, setSelectedRound] = useState<number>(0);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -129,13 +131,23 @@ export function RoundTimeline({
         }
         return (await res.json()) as {
           players?: Record<string, ReplayPlayerMeta>;
+          teamLabels?: Record<string, string>;
           events: ReplayEvent[];
         };
       })
       .then((data) => {
         if (!active) return;
+        const derivedLabels: Record<string, string> = { ...(data.teamLabels ?? {}) };
+        for (const ev of data.events) {
+          if (ev.data.type === 'teams.assigned' && ev.data.teams !== undefined) {
+            for (const t of ev.data.teams) {
+              if (t.teamId.length > 0 && t.label.length > 0) derivedLabels[t.teamId] = t.label;
+            }
+          }
+        }
         setEvents(data.events);
         setPlayers(data.players ?? {});
+        setTeamLabels(derivedLabels);
         setError(null);
         setLoading(false);
       })
@@ -152,10 +164,12 @@ export function RoundTimeline({
   const rounds = useMemo(() => buildRounds(events), [events]);
   const activeRound = rounds.find((r) => r.roundIndex === selectedRound) ?? rounds[0];
 
+  const getTeamLabel = (tid: TeamId): string => teamLabels[tid] ?? TEAM_LABELS[tid];
+
   const getPlayer = (pid: string | undefined): ReplayPlayerMeta => {
     if (pid === undefined) return { name: 'Player', avatar: '🐺' };
     if (pid === 'team_a' || pid === 'team_b') {
-      return { name: TEAM_LABELS[pid], avatar: pid === 'team_a' ? '■' : '□' };
+      return { name: getTeamLabel(pid), avatar: '' };
     }
     return players[pid] ?? { name: pid.slice(0, 6), avatar: '🐺' };
   };
@@ -238,9 +252,11 @@ export function RoundTimeline({
                     <span className="font-mono font-bold" style={{ color: 'var(--accent)' }}>
                       {s.placement !== undefined ? `#${s.placement}` : 'DNF'}
                     </span>
-                    <span aria-hidden="true" className="text-base">
-                      {meta.avatar}
-                    </span>
+                    {meta.avatar.length > 0 && (
+                      <span aria-hidden="true" className="text-base">
+                        {meta.avatar}
+                      </span>
+                    )}
                     <span
                       className="truncate font-semibold"
                       style={{ color: 'var(--text-primary)' }}
@@ -330,7 +346,7 @@ export function RoundTimeline({
                             className="font-mono text-[10px] font-bold"
                             style={{ color: 'var(--text-secondary)' }}
                           >
-                            {TEAM_LABELS[ev.data.teamId]}
+                            {getTeamLabel(ev.data.teamId)}
                           </span>
                         )}
                         <span aria-hidden="true">{player.avatar}</span>
@@ -369,8 +385,8 @@ export function RoundTimeline({
 
                     {t === 'team.solved' && (
                       <span className="font-bold" style={{ color: 'var(--accent)' }}>
-                        {ev.data.teamId !== undefined ? TEAM_LABELS[ev.data.teamId] : 'TEAM'} solved
-                        by {getPlayer(ev.data.solvedBy).name} in{' '}
+                        {ev.data.teamId !== undefined ? getTeamLabel(ev.data.teamId) : 'TEAM'}{' '}
+                        solved by {getPlayer(ev.data.solvedBy).name} in{' '}
                         {formatPreciseMs(ev.data.solveMs ?? relMs)} ({(ev.data.row ?? 0) + 1}/6
                         guesses)
                       </span>
@@ -400,7 +416,7 @@ export function RoundTimeline({
 
                     {t === 'team.exhausted' && (
                       <span style={{ color: 'var(--text-secondary)' }}>
-                        {ev.data.teamId !== undefined ? TEAM_LABELS[ev.data.teamId] : 'TEAM'} ran
+                        {ev.data.teamId !== undefined ? getTeamLabel(ev.data.teamId) : 'TEAM'} ran
                         out of guesses (6/6)
                       </span>
                     )}

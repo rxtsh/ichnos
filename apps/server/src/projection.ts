@@ -1,6 +1,6 @@
 import {
-  TEAM_LABELS,
   getPlayerTeamId,
+  resolveTeamLabel,
   type EmittedEvent,
   type PlayerId,
   type RoomState,
@@ -83,7 +83,7 @@ function projectRoundFor(
 
       teams[teamId] = {
         teamId,
-        label: TEAM_LABELS[teamId],
+        label: resolveTeamLabel(state, teamId),
         members: team.turnOrder,
         status: team.status,
         revealedPatterns: team.board.map((r) => r.pattern),
@@ -174,6 +174,7 @@ export function projectStateFor(
     settings: state.settings,
     players,
     ...(state.lobbyTeams !== undefined ? { lobbyTeams: state.lobbyTeams } : {}),
+    ...(state.teamLabels !== undefined ? { teamLabels: state.teamLabels } : {}),
     you: {
       playerId: recipient.playerId,
       role: me?.role ?? recipient.role,

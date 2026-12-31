@@ -194,6 +194,7 @@ export interface RoomState {
   readonly settings: Settings;
   readonly players: Readonly<Record<PlayerId, PlayerInfo>>;
   readonly lobbyTeams?: Readonly<Record<PlayerId, TeamId>>;
+  readonly teamLabels?: Readonly<Record<TeamId, string>>;
   readonly series?: SeriesState;
   readonly readyEndsAt?: number;
   readonly kickVotes?: Readonly<Record<PlayerId, readonly PlayerId[]>>;
@@ -303,6 +304,7 @@ export type EmittedEvent =
   | {
       readonly type: 'teams.updated';
       readonly lobbyTeams: Readonly<Record<PlayerId, TeamId>>;
+      readonly teamLabels?: Readonly<Record<TeamId, string>>;
     }
   | {
       readonly type: 'teams.assigned';
@@ -326,6 +328,7 @@ export type EmittedEvent =
       readonly players: Readonly<Record<PlayerId, PlayerInfo>>;
       readonly settings: Settings;
       readonly lobbyTeams?: Readonly<Record<PlayerId, TeamId>>;
+      readonly teamLabels?: Readonly<Record<TeamId, string>>;
     }
   | {
       readonly type: 'vote_kick.updated';

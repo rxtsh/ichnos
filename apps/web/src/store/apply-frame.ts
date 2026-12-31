@@ -68,6 +68,7 @@ function buildJoinMessages(room: ProjectedRoomState): ChatMessagePayload[] {
 function applyTeamIdMap(
   room: ProjectedRoomState,
   teamMap: Readonly<Record<PlayerId, TeamId>>,
+  teamLabels?: Readonly<Record<TeamId, string>>,
 ): ProjectedRoomState {
   const hasTeams = Object.keys(teamMap).length > 0;
   const players = room.players.map((pl) => {
@@ -106,7 +107,14 @@ function applyTeamIdMap(
       seq: room.seq,
     };
   }
-  return { ...room, players, lobbyTeams: teamMap, you };
+  const nextLabels = teamLabels ?? room.teamLabels;
+  return {
+    ...room,
+    players,
+    lobbyTeams: teamMap,
+    ...(nextLabels !== undefined ? { teamLabels: nextLabels } : {}),
+    you,
+  };
 }
 
 function initTeamRoundsFromDefs(
@@ -411,19 +419,22 @@ export function applyServerFrame(prev: FrameStatePatch, frame: ServerEnvelope): 
 
     case 'teams.updated': {
       const lobbyTeams = p['lobbyTeams'] as Readonly<Record<PlayerId, TeamId>>;
+      const teamLabels = p['teamLabels'] as Readonly<Record<TeamId, string>> | undefined;
       return {
         ...prev,
-        room: { ...applyTeamIdMap(room, lobbyTeams), seq: frame.seq },
+        room: { ...applyTeamIdMap(room, lobbyTeams, teamLabels), seq: frame.seq },
       };
     }
 
     case 'teams.assigned': {
       const teams = p['teams'] as readonly TeamDefinition[];
       const teamMap: Record<PlayerId, TeamId> = {};
+      const teamLabels = {} as Record<TeamId, string>;
       for (const t of teams) {
+        teamLabels[t.teamId] = t.label;
         for (const pid of t.members) teamMap[pid] = t.teamId;
       }
-      const mapped = applyTeamIdMap(room, teamMap);
+      const mapped = applyTeamIdMap(room, teamMap, teamLabels);
       if (mapped.series === undefined) return { ...prev, room: { ...mapped, seq: frame.seq } };
       return {
         ...prev,
@@ -481,6 +492,8 @@ export function applyServerFrame(prev: FrameStatePatch, frame: ServerEnvelope): 
         rawLobbyTeams !== undefined && Object.keys(rawLobbyTeams).length > 0
           ? rawLobbyTeams
           : undefined;
+      const rawTeamLabels = p['teamLabels'] as Readonly<Record<TeamId, string>> | undefined;
+      const teamLabels = lobbyTeams !== undefined ? rawTeamLabels : undefined;
       const players = Object.entries(playersMap).map(([playerId, info]) => {
         const teamId = lobbyTeams?.[playerId];
         return {
@@ -511,6 +524,7 @@ export function applyServerFrame(prev: FrameStatePatch, frame: ServerEnvelope): 
           settings,
           players,
           ...(lobbyTeams !== undefined ? { lobbyTeams } : {}),
+          ...(teamLabels !== undefined ? { teamLabels } : {}),
           ...(room.inactivityExpiresAt !== undefined
             ? { inactivityExpiresAt: room.inactivityExpiresAt }
             : {}),

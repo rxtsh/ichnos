@@ -1,4 +1,4 @@
-import { MAX_GUESSES, TEAM_IDS, TEAM_LABELS } from '../constants.js';
+import { MAX_GUESSES, TEAM_IDS } from '../constants.js';
 import {
   checkHardMode,
   evaluateGuess,
@@ -12,9 +12,11 @@ import {
   clampRttCredit,
   deterministicShuffle,
   errorResult,
+  generateTeamLabels,
   getCurrentRound,
   getTeamDefinition,
   isLobbyTeamsValid,
+  isValidTeamLabels,
   isValidTeamPlayerCount,
   noop,
   withUpdatedRound,
@@ -93,6 +95,7 @@ export function assignTeamsFromSeed(
   seed: string,
   existingLobbyTeams?: Readonly<Record<PlayerId, TeamId>>,
   players?: Readonly<Record<PlayerId, PlayerInfo>>,
+  teamLabels?: Readonly<Record<TeamId, string>>,
 ): TeamDefinition[] {
   let teamAMembers: PlayerId[];
   let teamBMembers: PlayerId[];
@@ -116,6 +119,8 @@ export function assignTeamsFromSeed(
     }
   }
 
+  const labels = isValidTeamLabels(teamLabels) ? teamLabels : generateTeamLabels(seed);
+
   const buildDef = (teamId: TeamId, members: readonly PlayerId[]): TeamDefinition => {
     const cap = MAX_GUESSES / members.length;
     const caps: Record<PlayerId, number> = {};
@@ -125,7 +130,7 @@ export function assignTeamsFromSeed(
     const roundOneOrder = deterministicShuffle(members, `${seed}:order:${teamId}`);
     return {
       teamId,
-      label: TEAM_LABELS[teamId],
+      label: labels[teamId],
       members,
       caps,
       roundOneOrder,
@@ -783,9 +788,13 @@ export function handleTeamsSwap(
     [event.playerB]: teamA,
   };
 
+  const nextTeamLabels = isValidTeamLabels(state.teamLabels)
+    ? state.teamLabels
+    : generateTeamLabels(`${state.roomId}:${state.code}:${state.seq}`);
+
   return {
-    state: { ...state, lobbyTeams: nextLobbyTeams },
-    events: [{ type: 'teams.updated', lobbyTeams: nextLobbyTeams }],
+    state: { ...state, lobbyTeams: nextLobbyTeams, teamLabels: nextTeamLabels },
+    events: [{ type: 'teams.updated', lobbyTeams: nextLobbyTeams, teamLabels: nextTeamLabels }],
     timers: [],
   };
 }

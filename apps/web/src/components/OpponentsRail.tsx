@@ -59,7 +59,7 @@ function TeamRailSection({
       }}
     >
       <div className="mb-1.5 flex items-center justify-between gap-1 font-mono text-[11px]">
-        <span className="font-bold" style={{ color: 'var(--text-primary)' }}>
+        <span className="truncate font-bold" style={{ color: 'var(--text-primary)' }}>
           {team.label || TEAM_LABELS[teamId]}
           {isMyTeam ? ' · you' : ''}
         </span>

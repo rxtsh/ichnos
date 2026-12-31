@@ -11,8 +11,8 @@ export type FailureReason = 'exhausted' | 'cutoff' | 'abandoned';
 export type DifficultyTier = 'easy' | 'medium' | 'hard';
 
 export const TEAM_LABELS: Readonly<Record<TeamId, string>> = {
-  team_a: 'TEAM ■',
-  team_b: 'TEAM □',
+  team_a: 'Team Alpha',
+  team_b: 'Team Bravo',
 };
 
 export interface RoundScoringConfig {

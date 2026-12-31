@@ -131,7 +131,7 @@ export function RulesContent() {
         </h3>
         <ul className="list-disc space-y-1.5 pl-4 text-xs">
           <li>
-            Two teams (<strong>TEAM ■</strong> and <strong>TEAM □</strong>) race in parallel on
+            Two teams (with <strong>randomly generated team names</strong>) race in parallel on
             shared 6-guess boards: <strong>1v1</strong> (6 each), <strong>2v2</strong> (3 each), or{' '}
             <strong>3v3</strong> (2 each). <strong>4v4 is FFA-only</strong> (6 does not divide
             evenly).

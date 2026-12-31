@@ -467,9 +467,14 @@ describe('Team Mode engine, quotas, rotation & T1-T12 (§12)', () => {
     );
     expect(backInLobby.state.players['p2']?.role).toBe('player');
     expect(backInLobby.state.lobbyTeams).toEqual({ p1: 'team_a', p2: 'team_b' });
+    expect(backInLobby.state.teamLabels).toBeDefined();
+    expect(backInLobby.state.teamLabels?.team_a).not.toBe(backInLobby.state.teamLabels?.team_b);
+    expect(backInLobby.state.teamLabels?.team_a).not.toMatch(/[■□]/);
+    expect(backInLobby.state.teamLabels?.team_b).not.toMatch(/[■□]/);
     expect(backInLobby.events).toContainEqual({
       type: 'teams.updated',
       lobbyTeams: { p1: 'team_a', p2: 'team_b' },
+      teamLabels: backInLobby.state.teamLabels,
     });
 
     // 2. 3rd player joins team lobby -> lobbyTeams cleared cleanly; leaves -> restored.
@@ -486,6 +491,7 @@ describe('Team Mode engine, quotas, rotation & T1-T12 (§12)', () => {
     expect(leave3.events).toContainEqual({
       type: 'teams.updated',
       lobbyTeams: { p1: 'team_a', p2: 'team_b' },
+      teamLabels: leave3.state.teamLabels,
     });
 
     // 3. Start 2-player team series, 2 spectators join mid-series, finish, restart ->
@@ -528,6 +534,7 @@ describe('Team Mode engine, quotas, rotation & T1-T12 (§12)', () => {
     expect(restartEvent?.type).toBe('series.restarted');
     if (restartEvent?.type === 'series.restarted') {
       expect(restartEvent.lobbyTeams).toEqual(restarted.state.lobbyTeams);
+      expect(restartEvent.teamLabels).toEqual(restarted.state.teamLabels);
     }
 
     // Starting a 2nd team series with the restarted lobby succeeds cleanly.

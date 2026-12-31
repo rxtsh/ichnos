@@ -136,7 +136,7 @@ export function MatchHistoryCard({ code, refreshKey = 0 }: MatchHistoryCardProps
                               >
                                 #{s.rank}
                               </span>
-                              <span aria-hidden="true">{s.avatar}</span>
+                              {s.avatar.length > 0 && <span aria-hidden="true">{s.avatar}</span>}
                               <span
                                 className="font-medium"
                                 style={{ color: 'var(--text-primary)' }}

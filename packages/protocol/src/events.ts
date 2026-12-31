@@ -88,6 +88,7 @@ export interface ProjectedRoomState {
   readonly settings: WireSettings;
   readonly players: readonly ProjectedPlayerInfo[];
   readonly lobbyTeams?: Readonly<Record<PlayerId, TeamId>>;
+  readonly teamLabels?: Readonly<Record<TeamId, string>>;
   readonly you: {
     readonly playerId: PlayerId;
     readonly role: Role;

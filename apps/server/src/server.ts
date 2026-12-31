@@ -257,6 +257,24 @@ export function createIchnosServer(overrides: Partial<ServerConfig> = {}): Ichno
         }
       }
 
+      const extractTeamLabels = (
+        segment: readonly { readonly data: unknown }[],
+      ): Record<string, string> => {
+        const labels: Record<string, string> = {};
+        for (const ev of segment) {
+          const data = ev.data as {
+            type?: string;
+            teams?: readonly { teamId: string; label: string }[];
+          };
+          if (data.type === 'teams.assigned' && data.teams !== undefined) {
+            for (const t of data.teams) {
+              if (t.teamId.length > 0 && t.label.length > 0) labels[t.teamId] = t.label;
+            }
+          }
+        }
+        return labels;
+      };
+
       if (requestedMatchId !== undefined) {
         // match_history is returned newest-first; reverse to match chronological segment order.
         const historyAsc = [...eventLog.getMatchHistory(roomId)].reverse();
@@ -264,11 +282,26 @@ export function createIchnosServer(overrides: Partial<ServerConfig> = {}): Ichno
         if (segIdx < 0 || segIdx >= completedSegments.length) {
           return reply.code(404).send({ error: 'match_not_found' });
         }
-        return { roomId, code, players, events: completedSegments[segIdx] ?? [] };
+        const segment = completedSegments[segIdx] ?? [];
+        const teamLabels = extractTeamLabels(segment);
+        return {
+          roomId,
+          code,
+          players,
+          ...(Object.keys(teamLabels).length > 0 ? { teamLabels } : {}),
+          events: segment,
+        };
       }
 
       const latest = completedSegments[completedSegments.length - 1] ?? [];
-      return { roomId, code, players, events: latest };
+      const teamLabels = extractTeamLabels(latest);
+      return {
+        roomId,
+        code,
+        players,
+        ...(Object.keys(teamLabels).length > 0 ? { teamLabels } : {}),
+        events: latest,
+      };
     },
   );
 

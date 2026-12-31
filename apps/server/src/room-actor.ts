@@ -2,6 +2,7 @@ import type { Logger } from 'pino';
 import {
   PRESENCE_GRACE_MS,
   ROOM_INACTIVITY_TTL_MS,
+  TEAM_LABELS,
   graceKey,
   hardCapKey,
   readyEndKey,
@@ -826,8 +827,8 @@ export class RoomActor {
         }
         return {
           playerId: s.teamId,
-          name: teamDef?.label ?? (s.teamId === 'team_a' ? 'TEAM ■' : 'TEAM □'),
-          avatar: s.teamId === 'team_a' ? '■' : '□',
+          name: teamDef?.label ?? this.state.teamLabels?.[s.teamId] ?? TEAM_LABELS[s.teamId],
+          avatar: '',
           rank: s.rank,
           totalPoints: s.totalPoints,
           wordsSolved,

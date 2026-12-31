@@ -75,7 +75,11 @@ export function handleReconnected(
     const hadLobbyTeams = nextState.lobbyTeams !== undefined;
     nextState = syncLobbyTeams(nextState);
     if (nextState.lobbyTeams !== undefined) {
-      events.push({ type: 'teams.updated', lobbyTeams: nextState.lobbyTeams });
+      events.push({
+        type: 'teams.updated',
+        lobbyTeams: nextState.lobbyTeams,
+        ...(nextState.teamLabels !== undefined ? { teamLabels: nextState.teamLabels } : {}),
+      });
     } else if (hadLobbyTeams) {
       events.push({ type: 'teams.updated', lobbyTeams: {} });
     }

@@ -120,7 +120,9 @@ export function SeriesCompleteView({ room }: SeriesCompleteViewProps) {
                           style={{ color: 'var(--text-primary)' }}
                         >
                           {s.playerId === 'team_a' || s.playerId === 'team_b'
-                            ? TEAM_LABELS[s.playerId]
+                            ? (series?.teams?.find((t) => t.teamId === s.playerId)?.label ??
+                              room.teamLabels?.[s.playerId] ??
+                              TEAM_LABELS[s.playerId])
                             : (nameById.get(s.playerId) ?? s.playerId)}
                         </span>
                       </div>

@@ -6,6 +6,9 @@ import {
   MAX_NAME_LENGTH,
   RTT_CREDIT_CAP_MS,
   TEAM_IDS,
+  TEAM_LABELS,
+  TEAM_NAME_ADJECTIVES,
+  TEAM_NAME_NOUNS,
 } from './constants.js';
 import type {
   EngineErrorCode,
@@ -222,6 +225,38 @@ export function isLobbyTeamsValid(
   return a === b;
 }
 
+export function generateTeamLabels(seed: string): Readonly<Record<TeamId, string>> {
+  const adjs = deterministicShuffle(TEAM_NAME_ADJECTIVES, `${seed}:adj`);
+  const nouns = deterministicShuffle(TEAM_NAME_NOUNS, `${seed}:noun`);
+  const aAdj = adjs[0] ?? 'Slate';
+  const aNoun = nouns[0] ?? 'Ravens';
+  const bAdj = adjs[1] ?? 'Amber';
+  const bNoun = nouns[1] ?? 'Foxes';
+  return {
+    team_a: `${aAdj} ${aNoun}`,
+    team_b: `${bAdj} ${bNoun}`,
+  };
+}
+
+export function isValidTeamLabels(
+  labels: Readonly<Record<TeamId, string>> | undefined,
+): labels is Readonly<Record<TeamId, string>> {
+  return (
+    labels !== undefined &&
+    labels.team_a.trim().length > 0 &&
+    labels.team_b.trim().length > 0 &&
+    labels.team_a !== labels.team_b
+  );
+}
+
+export function resolveTeamLabel(state: RoomState, teamId: TeamId): string {
+  return (
+    getTeamDefinition(state.series?.teams, teamId)?.label ??
+    state.teamLabels?.[teamId] ??
+    TEAM_LABELS[teamId]
+  );
+}
+
 export function withoutLobbyTeams(state: RoomState): RoomState {
   return {
     roomId: state.roomId,
@@ -239,17 +274,20 @@ export function withoutLobbyTeams(state: RoomState): RoomState {
 
 export function syncLobbyTeams(state: RoomState): RoomState {
   if (state.settings.mode !== 'team') {
-    if (state.lobbyTeams === undefined) return state;
+    if (state.lobbyTeams === undefined && state.teamLabels === undefined) return state;
     return withoutLobbyTeams(state);
   }
+  const nextLabels = isValidTeamLabels(state.teamLabels)
+    ? state.teamLabels
+    : generateTeamLabels(`${state.roomId}:${state.code}:${state.seq}`);
   if (isLobbyTeamsValid(state.players, state.lobbyTeams)) {
-    return state;
+    return state.teamLabels === nextLabels ? state : { ...state, teamLabels: nextLabels };
   }
   const built = buildDefaultLobbyTeams(state.players);
   if (built === undefined) {
     return withoutLobbyTeams(state);
   }
-  return { ...state, lobbyTeams: built };
+  return { ...state, lobbyTeams: built, teamLabels: nextLabels };
 }
 
 export function getPlayerTeamId(state: RoomState, playerId: PlayerId): TeamId | undefined {

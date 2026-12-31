@@ -289,14 +289,26 @@ describe('end-to-end WS series, zero-delay, team mode T8-T11, reconnect & chat',
       p1.send('settings.update', { mode: 'team', rounds: 1, suddenDeathS: 30 });
       await p2.waitFor((f) => f.type === 'settings.updated');
       const initialTeams = await p1.waitFor((f) => f.type === 'teams.updated');
-      expect(
-        Object.keys((initialTeams.payload as { lobbyTeams: Record<string, string> }).lobbyTeams)
-          .length,
-      ).toBe(2);
+      const initialTeamsPayload = initialTeams.payload as {
+        lobbyTeams: Record<string, string>;
+        teamLabels: { team_a: string; team_b: string };
+      };
+      expect(Object.keys(initialTeamsPayload.lobbyTeams).length).toBe(2);
+      expect(initialTeamsPayload.teamLabels.team_a).not.toBe(initialTeamsPayload.teamLabels.team_b);
+      expect(initialTeamsPayload.teamLabels.team_a).not.toMatch(/[■□]/);
+      expect(initialTeamsPayload.teamLabels.team_b).not.toMatch(/[■□]/);
 
       // Play round 1 to completion
       p1.send('series.start', {});
-      await p1.waitFor((f) => f.type === 'teams.assigned');
+      const assigned = await p1.waitFor((f) => f.type === 'teams.assigned');
+      const assignedTeams = (assigned.payload as { teams: { teamId: string; label: string }[] })
+        .teams;
+      expect(assignedTeams.find((t) => t.teamId === 'team_a')?.label).toBe(
+        initialTeamsPayload.teamLabels.team_a,
+      );
+      expect(assignedTeams.find((t) => t.teamId === 'team_b')?.label).toBe(
+        initialTeamsPayload.teamLabels.team_b,
+      );
       const room = srv.roomManager.getById(roomId);
       if (room === undefined) throw new Error('Room missing');
       await room.enqueue(() => {
@@ -314,13 +326,33 @@ describe('end-to-end WS series, zero-delay, team mode T8-T11, reconnect & chat',
       p1.send('round.skip_settled', {});
       await p2.waitFor((f) => f.type === 'series.completed');
 
+      // Match history and replay expose the exact generated team names (no box symbols)
+      const histRes = await srv.app.inject({ method: 'GET', url: `/api/rooms/${code}/history` });
+      const histBody = histRes.json<{
+        matches: { id: number; standings: { name: string; avatar: string }[] }[];
+      }>();
+      const histNames = histBody.matches[0]?.standings.map((s) => s.name) ?? [];
+      expect(histNames).toContain(initialTeamsPayload.teamLabels.team_a);
+      expect(histNames).toContain(initialTeamsPayload.teamLabels.team_b);
+      expect(histBody.matches[0]?.standings.every((s) => s.avatar === '')).toBe(true);
+
+      const replayRes = await srv.app.inject({
+        method: 'GET',
+        url: `/api/rooms/${code}/replay?matchId=${histBody.matches[0]?.id}`,
+      });
+      const replayBody = replayRes.json<{ teamLabels?: { team_a: string; team_b: string } }>();
+      expect(replayBody.teamLabels).toEqual(initialTeamsPayload.teamLabels);
+
       // Restart back into same lobby
       p1.send('series.restart', {});
       const restarted = await p2.waitFor((f) => f.type === 'series.restarted');
-      const restartedTeams = (restarted.payload as { lobbyTeams?: Record<string, string> })
-        .lobbyTeams;
-      expect(restartedTeams).toBeDefined();
-      expect(Object.keys(restartedTeams ?? {}).sort()).toEqual([p1Id, p2Id].sort());
+      const restartedPayload = restarted.payload as {
+        lobbyTeams?: Record<string, string>;
+        teamLabels?: { team_a: string; team_b: string };
+      };
+      expect(restartedPayload.lobbyTeams).toBeDefined();
+      expect(Object.keys(restartedPayload.lobbyTeams ?? {}).sort()).toEqual([p1Id, p2Id].sort());
+      expect(restartedPayload.teamLabels).toEqual(initialTeamsPayload.teamLabels);
 
       // Host swaps teams, toggles ffa -> team cleanly
       const teamsBeforeSwap = p1.received.length;
