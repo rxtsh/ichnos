@@ -89,8 +89,12 @@ export function Keyboard({
                             color: 'var(--text-primary)',
                           }
                   }
-                  className={`kb-key touch-key flex h-11 items-center justify-center rounded-[4px] border font-mono text-xs font-semibold focus-visible:outline-2 focus-visible:outline-offset-1 disabled:opacity-40 sm:h-12 sm:text-sm ${
-                    isAction ? 'min-w-[46px] px-1.5 sm:min-w-[54px] sm:px-2.5' : 'min-w-0 flex-1'
+                  className={`kb-key touch-key flex h-11 items-center justify-center rounded-[4px] border font-mono leading-none font-bold focus-visible:outline-2 focus-visible:outline-offset-1 disabled:opacity-40 sm:h-12 ${
+                    key === 'ENTER'
+                      ? 'min-w-[52px] px-1.5 text-[11px] tracking-tight sm:min-w-[66px] sm:px-2.5 sm:text-xs'
+                      : key === 'BACK'
+                        ? 'min-w-[44px] px-1 text-[18px] sm:min-w-[56px] sm:px-2.5 sm:text-xl'
+                        : 'min-w-0 flex-1 text-[17px] sm:text-lg'
                   }`}
                 >
                   {key === 'BACK' ? '⌫' : key}
