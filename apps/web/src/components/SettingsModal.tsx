@@ -93,7 +93,7 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
           >
             Palette
           </p>
-          <div className="flex flex-col gap-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {PALETTE_LIST.map((pal) => {
               const selected = paletteId === pal.id;
               return (
@@ -105,21 +105,32 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
                   onClick={() => {
                     setPalette(pal.id);
                   }}
-                  className="btn-secondary flex h-11 items-center justify-between px-3 text-left focus-visible:outline-2"
+                  className="btn-secondary flex h-11 items-center justify-between gap-2 px-3 text-left focus-visible:outline-2"
                 >
-                  <span
-                    className="font-mono text-xs font-bold"
-                    style={{ color: 'var(--text-primary)' }}
-                  >
-                    {pal.name}
-                    {selected ? ' · active' : ''}
+                  <span className="min-w-0">
+                    <span
+                      className="block truncate font-mono text-xs font-bold"
+                      style={{ color: 'var(--text-primary)' }}
+                    >
+                      {pal.name}
+                      {selected ? ' · on' : ''}
+                    </span>
+                    <span
+                      className="block truncate text-[10px]"
+                      style={{ color: 'var(--text-muted)' }}
+                    >
+                      {pal.description}
+                    </span>
                   </span>
-                  <span className="flex gap-1" aria-hidden="true">
+                  <span className="flex shrink-0 gap-1" aria-hidden="true">
                     {(['C', 'P', 'A'] as const).map((tile) => (
                       <span
                         key={tile}
-                        className="h-4 w-4 rounded-[2px]"
-                        style={{ backgroundColor: pal[tile].hex }}
+                        className="h-4 w-4 rounded-[2px] border"
+                        style={{
+                          backgroundColor: pal[tile].hex,
+                          borderColor: 'var(--border-subtle)',
+                        }}
                       />
                     ))}
                   </span>

@@ -479,13 +479,21 @@ describe('engine lifecycle & edge cases', () => {
       {
         type: 'settings.update',
         playerId: 'p1',
-        settings: { mode: 'ffa', rounds: 5, hardMode: true, suddenDeathS: 'off', turnTimeoutS: 20 },
+        settings: {
+          mode: 'ffa',
+          rounds: 5,
+          difficulty: 'standard',
+          hardMode: true,
+          suddenDeathS: 'off',
+          turnTimeoutS: 20,
+        },
       },
       makeCtx(300),
     );
     expect(ok.state.settings).toEqual({
       mode: 'ffa',
       rounds: 5,
+      difficulty: 'standard',
       hardMode: true,
       suddenDeathS: 'off',
       turnTimeoutS: 20,

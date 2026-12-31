@@ -14,6 +14,7 @@ export type Role = 'player' | 'spectator';
 export type RoundStatus = 'racing' | 'solved' | 'exhausted' | 'dnf';
 export type FailureReason = 'exhausted' | 'cutoff' | 'abandoned';
 export type DifficultyTier = 'easy' | 'medium' | 'hard';
+export type WordDifficulty = 'standard' | DifficultyTier;
 
 export interface RoundScoringConfig {
   readonly tier: DifficultyTier;
@@ -48,6 +49,7 @@ export type EngineErrorCode =
 export interface Settings {
   readonly mode: GameMode;
   readonly rounds: 1 | 3 | 5;
+  readonly difficulty: WordDifficulty;
   readonly hardMode: boolean;
   readonly suddenDeathS: 30 | 45 | 60 | 120 | 'off';
   readonly turnTimeoutS: TurnTimeoutS;

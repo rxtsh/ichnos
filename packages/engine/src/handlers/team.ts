@@ -418,6 +418,7 @@ export function handleTeamGuessSubmit(
         'team',
         totalPlayers,
         state.settings.hardMode,
+        state.settings.difficulty,
       );
     scoreBreakdown = calculateScore(
       rowIndex + 1,

@@ -246,7 +246,7 @@ export function RoomPage({ code }: { readonly code: string }) {
           <div className="hidden lg:order-1 lg:block" aria-hidden="true" />
 
           <div className="order-1 w-full lg:order-3 lg:w-[236px] lg:justify-self-end">
-            <OpponentsRail room={room} paletteId={paletteId} />
+            <OpponentsRail room={room} />
           </div>
 
           <div className="order-2 flex w-full flex-col items-center gap-3">
@@ -384,7 +384,6 @@ export function RoomPage({ code }: { readonly code: string }) {
             <div className={`w-full ${useNativeKeyboard ? 'hidden sm:block' : ''}`}>
               <Keyboard
                 rows={ownRows}
-                paletteId={paletteId}
                 disabled={inputLocked}
                 {...(turnLockedLabel !== undefined ? { lockedLabel: turnLockedLabel } : {})}
                 onChar={setInputChar}
@@ -396,7 +395,7 @@ export function RoomPage({ code }: { readonly code: string }) {
         </div>
       )}
 
-      {room.phase === 'ROUND_SETTLED' && <RoundSettledView room={room} paletteId={paletteId} />}
+      {room.phase === 'ROUND_SETTLED' && <RoundSettledView room={room} />}
 
       {room.phase === 'SERIES_COMPLETE' && <SeriesCompleteView room={room} />}
 

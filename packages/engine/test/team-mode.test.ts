@@ -64,6 +64,7 @@ function setupTeamLive(
     settings: {
       mode: 'ffa',
       rounds: options.rounds ?? 3,
+      difficulty: 'standard',
       hardMode: options.hardMode ?? false,
       suddenDeathS: 30,
       turnTimeoutS: options.turnTimeoutS ?? 30,

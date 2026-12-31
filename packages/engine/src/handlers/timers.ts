@@ -52,8 +52,16 @@ export function handleReadyEnd(state: RoomState, ctx: Ctx): ReduceResult {
           isTeamMode ? 'team' : 'ffa',
           participantCount,
           state.settings.hardMode,
+          state.settings.difficulty,
         )
-      : buildRoundScoringConfig(3, round.index, 'ffa', 2, state.settings.hardMode);
+      : buildRoundScoringConfig(
+          3,
+          round.index,
+          'ffa',
+          2,
+          state.settings.hardMode,
+          state.settings.difficulty,
+        );
 
   let liveRound: RoundState = {
     ...round,

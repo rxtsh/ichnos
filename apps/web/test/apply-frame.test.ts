@@ -11,6 +11,7 @@ function makePatch(overrides: Partial<FrameStatePatch> = {}): FrameStatePatch {
     settings: {
       mode: 'ffa',
       rounds: 1,
+      difficulty: 'standard',
       hardMode: false,
       suddenDeathS: 120,
       turnTimeoutS: 30,

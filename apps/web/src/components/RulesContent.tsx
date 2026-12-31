@@ -1,10 +1,4 @@
-import { getPalette } from '../lib/colors.js';
-import { useGameStore } from '../store/game-store.js';
-
 export function RulesContent() {
-  const paletteId = useGameStore((s) => s.paletteId);
-  const palette = getPalette(paletteId);
-
   return (
     <div className="flex flex-col gap-5 text-sm" style={{ color: 'var(--text-secondary)' }}>
       <p>
@@ -53,8 +47,8 @@ export function RulesContent() {
         <ul className="space-y-2 text-xs">
           <li className="flex items-center gap-2">
             <span
-              className="inline-flex h-6 w-6 items-center justify-center rounded-[4px] font-bold text-white"
-              style={{ backgroundColor: palette.C.hex }}
+              className="inline-flex h-6 w-6 items-center justify-center rounded-[4px] font-bold"
+              style={{ backgroundColor: 'var(--tile-c)', color: 'var(--tile-c-fg)' }}
             >
               C
             </span>
@@ -62,8 +56,8 @@ export function RulesContent() {
           </li>
           <li className="flex items-center gap-2">
             <span
-              className="inline-flex h-6 w-6 items-center justify-center rounded-[4px] font-bold text-white"
-              style={{ backgroundColor: palette.P.hex }}
+              className="inline-flex h-6 w-6 items-center justify-center rounded-[4px] font-bold"
+              style={{ backgroundColor: 'var(--tile-p)', color: 'var(--tile-p-fg)' }}
             >
               P
             </span>
@@ -71,8 +65,8 @@ export function RulesContent() {
           </li>
           <li className="flex items-center gap-2">
             <span
-              className="inline-flex h-6 w-6 items-center justify-center rounded-[4px] font-bold text-white"
-              style={{ backgroundColor: palette.A.hex }}
+              className="inline-flex h-6 w-6 items-center justify-center rounded-[4px] font-bold"
+              style={{ backgroundColor: 'var(--tile-a)', color: 'var(--tile-a-fg)' }}
             >
               A
             </span>
@@ -81,8 +75,8 @@ export function RulesContent() {
         </ul>
         <p className="mt-3 text-xs" style={{ color: 'var(--text-muted)' }}>
           Opponents and spectators see your <strong>colors instantly</strong> after each accepted
-          guess — never your letters until the round settles. Match timelines also show color stamps
-          and guess timing only, never other players&apos; guessed words.
+          guess — never your letters, even after the round settles. Match timelines also show color
+          stamps and guess timing only, never other players&apos; guessed words.
         </p>
       </section>
 
@@ -95,12 +89,14 @@ export function RulesContent() {
         </h3>
         <ul className="list-disc space-y-1.5 pl-4 text-xs">
           <li>
-            <strong>6 guesses max</strong> per round. Invalid, duplicate, or hard-mode-violating
+            <strong>6 guesses max</strong> per round. Invalid, duplicate, or pro-mode-violating
             guesses burn nothing.
           </li>
           <li>
-            Host configures <strong>Rounds</strong> (1, 3, or 5), <strong>Sudden Death</strong>{' '}
-            (default 2m / 120s, or 60s, 45s, 30s, off), and <strong>Hard Mode</strong> in the lobby.
+            Host configures <strong>Rounds</strong> (1, 3, or 5), <strong>Difficulty</strong>{' '}
+            (Standard mix, or all Easy, Medium, or Hard words), <strong>Sudden Death</strong>{' '}
+            (default 2m / 120s, or 60s, 45s, 30s, off), and <strong>Pro Mode</strong> (must reuse
+            revealed hints) in the lobby.
           </li>
           <li>
             Each game starts with a quick <strong>3-second countdown</strong>. After a round ends,
@@ -137,8 +133,8 @@ export function RulesContent() {
             evenly).
           </li>
           <li>
-            All teammates see the full shared board with letters immediately. Duplicate and
-            hard-mode checks apply to the whole team board.
+            All teammates see the full shared board with letters immediately. Duplicate and pro-mode
+            checks apply to the whole team board.
           </li>
           <li>
             Turns rotate within each team and shift by one each round.{' '}

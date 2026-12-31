@@ -3,6 +3,7 @@ import {
   DEFAULT_ROUNDS,
   DEFAULT_SUDDEN_DEATH_S,
   DEFAULT_TURN_TIMEOUT_S,
+  DEFAULT_WORD_DIFFICULTY,
   MAX_NAME_LENGTH,
   RTT_CREDIT_CAP_MS,
   TEAM_IDS,
@@ -28,6 +29,7 @@ import type {
 export const DEFAULT_SETTINGS: Settings = {
   mode: DEFAULT_GAME_MODE,
   rounds: DEFAULT_ROUNDS,
+  difficulty: DEFAULT_WORD_DIFFICULTY,
   hardMode: false,
   suddenDeathS: DEFAULT_SUDDEN_DEATH_S,
   turnTimeoutS: DEFAULT_TURN_TIMEOUT_S,

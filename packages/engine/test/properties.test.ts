@@ -84,6 +84,12 @@ const eventArb: fc.Arbitrary<{ event: DomainEvent; dt: number; rttCreditMs: numb
         {
           mode: fc.constant('ffa' as const),
           rounds: fc.constantFrom(1 as const, 3 as const, 5 as const),
+          difficulty: fc.constantFrom(
+            'standard' as const,
+            'easy' as const,
+            'medium' as const,
+            'hard' as const,
+          ),
           hardMode: fc.boolean(),
           suddenDeathS: fc.constantFrom(30 as const, 45 as const, 60 as const, 'off' as const),
           turnTimeoutS: fc.constantFrom(20 as const, 30 as const, 45 as const),
@@ -351,7 +357,14 @@ describe('engine property tests (§15)', () => {
             hostId: 'p1',
             hostName: 'P1',
             now: 0,
-            settings: { mode: 'ffa', rounds, hardMode, suddenDeathS: 30, turnTimeoutS: 30 },
+            settings: {
+              mode: 'ffa',
+              rounds,
+              difficulty: 'standard',
+              hardMode,
+              suddenDeathS: 30,
+              turnTimeoutS: 30,
+            },
           });
           for (const pid of ['p2', 'p3', 'p4']) {
             state = reduce(

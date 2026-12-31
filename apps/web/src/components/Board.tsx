@@ -1,5 +1,5 @@
 import type { GuessRow } from '@ichnos/protocol';
-import { getPalette, type PaletteId } from '../lib/colors.js';
+import { getPalette, tileCssVars, type PaletteId } from '../lib/colors.js';
 
 interface BoardProps {
   readonly rows: readonly GuessRow[];
@@ -67,12 +67,13 @@ export function Board({
                 const flipDelayMs = cIdx * 95;
                 const bounceDelayMs = 5 * 95 + 220 + cIdx * 75;
 
+                const tileStyle = tile !== undefined ? tileCssVars(tile) : undefined;
                 const inlineStyle =
-                  tile !== undefined
+                  tileStyle !== undefined
                     ? {
-                        backgroundColor: palette[tile].hex,
-                        borderColor: palette[tile].hex,
-                        color: '#ffffff',
+                        backgroundColor: tileStyle.bg,
+                        borderColor: tileStyle.bg,
+                        color: tileStyle.fg,
                         animationDelay: isWinningRow
                           ? `${flipDelayMs}ms, ${bounceDelayMs}ms`
                           : `${flipDelayMs}ms`,

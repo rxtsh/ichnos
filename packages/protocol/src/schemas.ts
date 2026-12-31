@@ -87,6 +87,9 @@ export type ErrorCode = z.infer<typeof ErrorCodeSchema>;
 export const GameModeSchema = z.enum(['ffa', 'team']);
 export type GameMode = z.infer<typeof GameModeSchema>;
 
+export const WordDifficultySchema = z.enum(['standard', 'easy', 'medium', 'hard']);
+export type WordDifficulty = z.infer<typeof WordDifficultySchema>;
+
 export const TurnTimeoutSSchema = z.union([z.literal(20), z.literal(30), z.literal(45)]);
 export type TurnTimeoutS = z.infer<typeof TurnTimeoutSSchema>;
 
@@ -109,6 +112,7 @@ export const RoundStatusSchema = z.enum(['racing', 'solved', 'exhausted', 'dnf']
 export const SettingsSchema = z.object({
   mode: GameModeSchema,
   rounds: z.union([z.literal(1), z.literal(3), z.literal(5)]),
+  difficulty: WordDifficultySchema,
   hardMode: z.boolean(),
   suddenDeathS: z.union([
     z.literal(30),

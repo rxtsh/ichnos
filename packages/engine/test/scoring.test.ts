@@ -129,6 +129,9 @@ describe('SCORING.MD v2 reference formula & acceptance tests (§13)', () => {
   });
 
   it('maps round tiers consistently with words selection schedule', () => {
+    expect(tierForRound(5, 4, 'easy')).toBe('easy');
+    expect(tierForRound(5, 0, 'medium')).toBe('medium');
+    expect(tierForRound(3, 0, 'hard')).toBe('hard');
     expect(tierForRound(1, 0)).toBe('medium');
     expect([0, 1, 2].map((i) => tierForRound(3, i))).toEqual(['easy', 'medium', 'medium']);
     expect([0, 1, 2, 3, 4].map((i) => tierForRound(5, i))).toEqual([

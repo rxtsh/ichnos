@@ -14,6 +14,7 @@ import type {
   TeamId,
   TeamMemberContribution,
   TeamRound,
+  WordDifficulty,
 } from './types.js';
 
 export interface ScoreBreakdown {
@@ -85,7 +86,12 @@ export function formatScore(score: number): string {
   return score.toFixed(2);
 }
 
-export function tierForRound(roundCount: 1 | 3 | 5, roundIndex: number): DifficultyTier {
+export function tierForRound(
+  roundCount: 1 | 3 | 5,
+  roundIndex: number,
+  difficulty: WordDifficulty = 'standard',
+): DifficultyTier {
+  if (difficulty !== 'standard') return difficulty;
   if (roundCount === 1) return 'medium';
   if (roundCount === 3) {
     return roundIndex === 0 ? 'easy' : 'medium';
@@ -114,8 +120,9 @@ export function buildRoundScoringConfig(
   mode: GameMode = 'ffa',
   playerCount = 2,
   hardMode = false,
+  difficulty: WordDifficulty = 'standard',
 ): RoundScoringConfig {
-  const tier = tierForRound(roundCount, roundIndex);
+  const tier = tierForRound(roundCount, roundIndex, difficulty);
   const modeKey = scoringModeKey(mode, playerCount);
   return {
     tier,

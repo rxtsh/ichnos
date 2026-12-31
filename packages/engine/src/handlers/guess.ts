@@ -123,6 +123,7 @@ export function handleGuessSubmit(
         'ffa',
         Object.keys(round.players).length,
         state.settings.hardMode,
+        state.settings.difficulty,
       );
     scoreBreakdown = calculateScore(
       rowIndex + 1,

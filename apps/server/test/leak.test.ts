@@ -136,6 +136,8 @@ describe('leak test (§15 / TEAM_MODE.md §6 binding security gate)', () => {
           expect(raw).not.toContain(secret.salt);
         }
 
+        const aliceSettledBefore = alice.received.length;
+        const bobSettledBefore = bob.received.length;
         await room.enqueue(() => {
           room.applyEngineEvent(
             { type: 'timer.sudden_death_end' },
@@ -147,8 +149,27 @@ describe('leak test (§15 / TEAM_MODE.md §6 binding security gate)', () => {
             f.type === 'round.settled' &&
             (f.payload as { roundIndex: number }).roundIndex === roundIndex,
         );
+        const aliceSettled = await alice.waitFor(
+          (f) =>
+            f.type === 'round.settled' &&
+            (f.payload as { roundIndex: number }).roundIndex === roundIndex,
+          5_000,
+          aliceSettledBefore,
+        );
+        const bobSettled = await bob.waitFor(
+          (f) =>
+            f.type === 'round.settled' &&
+            (f.payload as { roundIndex: number }).roundIndex === roundIndex,
+          5_000,
+          bobSettledBefore,
+        );
         expect((settled.payload as { word: string }).word).toBe(secret.word);
         expect((settled.payload as { salt: string }).salt).toBe(secret.salt);
+
+        // Even AFTER round.settled, others' guess letters stay hidden (colors only)!
+        expect(JSON.stringify(settled)).not.toContain(probe);
+        expect(JSON.stringify(aliceSettled)).not.toContain(probe);
+        expect(JSON.stringify(bobSettled)).toContain(probe);
 
         if (roundIndex < 2) {
           alice.send('round.skip_settled', {});
@@ -284,6 +305,37 @@ describe('leak test (§15 / TEAM_MODE.md §6 binding security gate)', () => {
         expect(raw).not.toContain(secret.word);
         expect(raw).not.toContain(secret.salt);
       }
+
+      // Settle round: Team A sees its own probe word, Team B & spectator see colors only!
+      const b1SettleIdx = b1.received.length;
+      const aMateSettleIdx = aMate.received.length;
+      const specSettleIdx = spec.received.length;
+      await room.enqueue(() => {
+        room.applyEngineEvent(
+          { type: 'timer.sudden_death_end' },
+          { now: Date.now(), secret: { word: secret.word, salt: secret.salt } },
+        );
+      });
+      const b1Settled = await b1.waitFor((f) => f.type === 'round.settled', 5_000, b1SettleIdx);
+      const aMateSettled = await aMate.waitFor(
+        (f) => f.type === 'round.settled',
+        5_000,
+        aMateSettleIdx,
+      );
+      const specSettled = await spec.waitFor(
+        (f) => f.type === 'round.settled',
+        5_000,
+        specSettleIdx,
+      );
+      expect(JSON.stringify(aMateSettled)).toContain(probe);
+      expect(JSON.stringify(b1Settled)).not.toContain(probe);
+      expect(JSON.stringify(specSettled)).not.toContain(probe);
+
+      // Post-settlement snapshots also keep opposing team's guess letters hidden.
+      const b1PostSnapIdx = b1.received.length;
+      b1.send('request_snapshot', {});
+      const b1PostSnap = await b1.waitFor((f) => f.type === 'snapshot', 5_000, b1PostSnapIdx);
+      expect(JSON.stringify(b1PostSnap)).not.toContain(probe);
     } finally {
       await Promise.all(clients.map((c) => c.close()));
     }

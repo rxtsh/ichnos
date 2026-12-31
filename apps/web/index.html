@@ -17,7 +17,14 @@
           document.documentElement.classList.toggle('dark', t === 'dark');
         }
         var p = localStorage.getItem('ichnos:palette');
-        if (p === 'trace' || p === 'cobalt' || p === 'synth') {
+        if (
+          p === 'trace' ||
+          p === 'cobalt' ||
+          p === 'synth' ||
+          p === 'forest' ||
+          p === 'crimson' ||
+          p === 'mono'
+        ) {
           document.documentElement.dataset.palette = p;
         }
       } catch (e) {}

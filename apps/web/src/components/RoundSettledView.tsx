@@ -1,15 +1,13 @@
 import { TEAM_LABELS, type ProjectedRoomState, type TeamId } from '@ichnos/protocol';
-import { getPalette, type PaletteId } from '../lib/colors.js';
+import { tileCssVars } from '../lib/colors.js';
 import { useGameStore } from '../store/game-store.js';
 
 interface RoundSettledViewProps {
   readonly room: ProjectedRoomState;
-  readonly paletteId: PaletteId;
 }
 
-export function RoundSettledView({ room, paletteId }: RoundSettledViewProps) {
+export function RoundSettledView({ room }: RoundSettledViewProps) {
   const skipSettled = useGameStore((s) => s.skipSettled);
-  const palette = getPalette(paletteId);
   const series = room.series;
   const round = series?.rounds.find((r) => r.index === series.current);
   const settled = round?.settled;
@@ -153,13 +151,13 @@ export function RoundSettledView({ room, paletteId }: RoundSettledViewProps) {
                       <div
                         style={{
                           width: `${Math.min(100, guessContrib)}%`,
-                          backgroundColor: palette.C.hex,
+                          backgroundColor: 'var(--tile-c)',
                         }}
                       />
                       <div
                         style={{
                           width: `${Math.min(100, timeContrib)}%`,
-                          backgroundColor: palette.P.hex,
+                          backgroundColor: 'var(--tile-p)',
                         }}
                       />
                     </div>
@@ -200,6 +198,9 @@ export function RoundSettledView({ room, paletteId }: RoundSettledViewProps) {
         >
           {settled.standings.map((s) => {
             const rows = settled.boards[s.playerId] ?? [];
+            const showLetters = isTeamMode
+              ? s.teamId !== undefined && room.you.teamId === s.teamId
+              : s.playerId === room.you.playerId;
             return (
               <div key={s.playerId} className="surface-inset p-3 text-center">
                 <p
@@ -227,13 +228,14 @@ export function RoundSettledView({ room, paletteId }: RoundSettledViewProps) {
                         </span>
                       )}
                       <div className="flex gap-0.5">
-                        {Array.from(row.word).map((ch, cIdx) => {
-                          const tile = row.pattern[cIdx] ?? 'A';
+                        {row.pattern.map((tile, cIdx) => {
+                          const ts = tileCssVars(tile);
+                          const ch = showLetters ? (row.word[cIdx] ?? '') : '';
                           return (
                             <span
                               key={cIdx}
-                              style={{ backgroundColor: palette[tile].hex }}
-                              className="flex h-6 w-6 items-center justify-center rounded-[2px] font-mono text-[11px] font-bold text-white"
+                              style={{ backgroundColor: ts.bg, color: ts.fg }}
+                              className="flex h-6 w-6 items-center justify-center rounded-[2px] font-mono text-[11px] font-bold"
                             >
                               {ch}
                             </span>

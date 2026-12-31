@@ -238,6 +238,23 @@ export function createIchnosServer(overrides: Partial<ServerConfig> = {}): Ichno
             );
             return { seq: e.seq, kind: e.env.kind, data: rest, createdAt: e.createdAt };
           }
+          if (data.type === 'round.settled') {
+            const settledData = e.env.data as Record<string, unknown>;
+            const rawBoards = settledData['boards'] as
+              Readonly<Record<string, readonly Record<string, unknown>[]>> | undefined;
+            if (rawBoards !== undefined) {
+              const maskedBoards: Record<string, readonly Record<string, unknown>[]> = {};
+              for (const [ownerId, rows] of Object.entries(rawBoards)) {
+                maskedBoards[ownerId] = rows.map((row) => ({ ...row, word: '' }));
+              }
+              return {
+                seq: e.seq,
+                kind: e.env.kind,
+                data: { ...settledData, boards: maskedBoards },
+                createdAt: e.createdAt,
+              };
+            }
+          }
           return { seq: e.seq, kind: e.env.kind, data: e.env.data, createdAt: e.createdAt };
         })
         .filter((e) => e !== null);

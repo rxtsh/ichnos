@@ -33,7 +33,7 @@ describe('end-to-end WS series, zero-delay, team mode T8-T11, reconnect & chat',
       p3.send('room.join', { code, name: 'Carol' });
       await p3.waitFor((f) => f.type === 'snapshot');
 
-      p1.send('settings.update', { rounds: 1, suddenDeathS: 30 });
+      p1.send('settings.update', { rounds: 1, difficulty: 'hard', suddenDeathS: 30 });
       await p3.waitFor((f) => f.type === 'settings.updated');
 
       p1.send('series.start', {});
@@ -44,7 +44,10 @@ describe('end-to-end WS series, zero-delay, team mode T8-T11, reconnect & chat',
       await room.enqueue(() => {
         room.applyEngineEvent({ type: 'timer.ready_end' }, { now: Date.now() });
       });
-      await p2.waitFor((f) => f.type === 'round.started');
+      const started = await p2.waitFor((f) => f.type === 'round.started');
+      expect(
+        (started.payload as { scoring?: { tier: string; referenceMs: number } }).scoring,
+      ).toMatchObject({ tier: 'hard', referenceMs: 120_000 });
 
       const secret = room.getSecretForTest(0);
       if (secret === undefined) throw new Error('Secret missing');

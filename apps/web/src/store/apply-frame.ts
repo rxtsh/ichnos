@@ -817,7 +817,7 @@ export function applyServerFrame(prev: FrameStatePatch, frame: ServerEnvelope): 
         bad_length: 'Enter a 5-letter word',
         not_in_dict: 'Not in dictionary',
         duplicate_guess: 'Already guessed that word',
-        hard_mode_violation: 'Must use revealed hints (hard mode)',
+        hard_mode_violation: 'Must use revealed hints (pro mode)',
         round_not_live: 'Round is not live',
         round_mismatch: 'Stale round submission',
         rows_exhausted: 'No guesses remaining',

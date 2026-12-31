@@ -32,6 +32,27 @@ function isSameTeam(state: RoomState, recipientId: PlayerId, teamId: TeamId): bo
   return recipientTeam !== undefined && recipientTeam === teamId;
 }
 
+function maskGuessRows(
+  rows: readonly RoundState['players'][string]['rows'][number][],
+): readonly RoundState['players'][string]['rows'][number][] {
+  return rows.map((row) => ({ ...row, word: '' }));
+}
+
+function canViewBoardLetters(
+  state: RoomState,
+  recipientId: PlayerId,
+  boardOwnerId: string,
+  isTeamMode: boolean,
+): boolean {
+  if (isTeamMode) {
+    return (
+      (boardOwnerId === 'team_a' || boardOwnerId === 'team_b') &&
+      isSameTeam(state, recipientId, boardOwnerId)
+    );
+  }
+  return boardOwnerId === recipientId;
+}
+
 function projectRoundFor(
   round: RoundState,
   recipient: ProjectionRecipient,
@@ -55,7 +76,7 @@ function projectRoundFor(
       status: pr.status,
       revealedPatterns,
       totalRows: pr.rows.length,
-      ...(isOwner || isSettled ? { ownRows: pr.rows } : {}),
+      ...(isOwner ? { ownRows: pr.rows } : {}),
       ...(lastSolveMs !== undefined ? { solveMs: lastSolveMs } : {}),
       ...(isOwner && rttCredit !== undefined ? { rttCreditMs: rttCredit } : {}),
       ...(isSettled && guessScore !== undefined ? { guessScore } : {}),
@@ -88,7 +109,7 @@ function projectRoundFor(
         status: team.status,
         revealedPatterns: team.board.map((r) => r.pattern),
         totalRows: team.board.length,
-        ...(sameTeam || isSettled ? { board: team.board } : {}),
+        ...(sameTeam ? { board: team.board } : {}),
         quotas: team.quotas,
         turnOrder: team.turnOrder,
         activeTurnIndex: team.activeTurnIndex,
@@ -111,11 +132,14 @@ function projectRoundFor(
   if (isSettled) {
     if (round.teams !== undefined) {
       for (const [teamId, team] of Object.entries(round.teams)) {
-        settledBoards[teamId] = team.board;
+        settledBoards[teamId] = isSameTeam(state, recipient.playerId, teamId as TeamId)
+          ? team.board
+          : maskGuessRows(team.board);
       }
     } else {
       for (const [playerId, pr] of Object.entries(round.players)) {
-        settledBoards[playerId] = pr.rows;
+        settledBoards[playerId] =
+          playerId === recipient.playerId ? pr.rows : maskGuessRows(pr.rows);
       }
     }
   }
@@ -314,15 +338,31 @@ export function projectFor(
         ...(event.scoring !== undefined ? { scoring: event.scoring } : {}),
       });
 
-    case 'round.settled':
+    case 'round.settled': {
+      const isTeamMode = state.series?.teams !== undefined;
+      const projectedBoards: Record<
+        string,
+        readonly RoundState['players'][string]['rows'][number][]
+      > = {};
+      for (const [boardOwnerId, rows] of Object.entries(event.boards)) {
+        projectedBoards[boardOwnerId] = canViewBoardLetters(
+          state,
+          recipient.playerId,
+          boardOwnerId,
+          isTeamMode,
+        )
+          ? rows
+          : maskGuessRows(rows);
+      }
       return wrap('round.settled', {
         roundIndex: event.roundIndex,
         word: event.word,
         salt: event.salt,
         standings: event.standings,
-        boards: event.boards,
+        boards: projectedBoards,
         settledEndsAt: event.settledEndsAt,
       });
+    }
 
     case 'player.joined':
     case 'player.left':

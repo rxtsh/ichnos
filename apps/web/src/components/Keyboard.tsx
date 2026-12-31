@@ -1,5 +1,5 @@
 import type { GuessRow, Tile } from '@ichnos/protocol';
-import { getPalette, type PaletteId } from '../lib/colors.js';
+import { tileCssVars } from '../lib/colors.js';
 
 const ROWS = [
   ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'],
@@ -11,7 +11,6 @@ const RANK: Readonly<Record<Tile, number>> = { A: 1, P: 2, C: 3 };
 
 interface KeyboardProps {
   readonly rows: readonly GuessRow[];
-  readonly paletteId: PaletteId;
   readonly disabled: boolean;
   readonly lockedLabel?: string;
   readonly onChar: (ch: string) => void;
@@ -21,14 +20,12 @@ interface KeyboardProps {
 
 export function Keyboard({
   rows,
-  paletteId,
   disabled,
   lockedLabel,
   onChar,
   onBackspace,
   onEnter,
 }: KeyboardProps) {
-  const palette = getPalette(paletteId);
   const keyStates = new Map<string, Tile>();
 
   for (const row of rows) {
@@ -72,11 +69,14 @@ export function Keyboard({
                   aria-label={key === 'BACK' ? 'Backspace' : key === 'ENTER' ? 'Submit guess' : key}
                   style={
                     state === 'C' || state === 'P'
-                      ? {
-                          backgroundColor: palette[state].hex,
-                          borderColor: palette[state].hex,
-                          color: '#ffffff',
-                        }
+                      ? (() => {
+                          const ts = tileCssVars(state);
+                          return {
+                            backgroundColor: ts.bg,
+                            borderColor: ts.bg,
+                            color: ts.fg,
+                          };
+                        })()
                       : state === 'A'
                         ? {
                             backgroundColor: 'var(--bg-key-absent)',

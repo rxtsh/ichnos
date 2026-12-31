@@ -192,6 +192,7 @@ export class EventLog {
     const out: {
       mode?: Settings['mode'];
       rounds?: Settings['rounds'];
+      difficulty?: Settings['difficulty'];
       hardMode?: boolean;
       suddenDeathS?: Settings['suddenDeathS'];
       turnTimeoutS?: Settings['turnTimeoutS'];
@@ -199,6 +200,14 @@ export class EventLog {
     if (raw['mode'] === 'ffa' || raw['mode'] === 'team') out.mode = raw['mode'];
     if (raw['rounds'] === 1 || raw['rounds'] === 3 || raw['rounds'] === 5) {
       out.rounds = raw['rounds'];
+    }
+    if (
+      raw['difficulty'] === 'standard' ||
+      raw['difficulty'] === 'easy' ||
+      raw['difficulty'] === 'medium' ||
+      raw['difficulty'] === 'hard'
+    ) {
+      out.difficulty = raw['difficulty'];
     }
     if (typeof raw['hardMode'] === 'boolean') out.hardMode = raw['hardMode'];
     if (

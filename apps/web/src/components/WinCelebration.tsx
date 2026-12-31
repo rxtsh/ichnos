@@ -112,7 +112,10 @@ export function WinCelebration() {
     if (ctx === null) return;
 
     const palette = getPalette(paletteId);
-    const colors = [palette.C.hex, palette.P.hex, '#f4f4f5', '#fde047', '#38bdf8', '#fb7185'];
+    const colors =
+      paletteId === 'mono'
+        ? ['#f4f4f5', '#d4d4d8', '#a1a1aa', '#71717a', '#3f3f46', '#18181b']
+        : [palette.C.hex, palette.P.hex, '#f4f4f5', '#fde047', '#38bdf8', '#fb7185'];
 
     const resize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -213,8 +216,6 @@ export function WinCelebration() {
 
   if (activeKey === null) return null;
 
-  const palette = getPalette(paletteId);
-
   return (
     <div
       aria-hidden="true"
@@ -263,7 +264,7 @@ export function WinCelebration() {
             animate={{ scale: 4.5, opacity: 0 }}
             transition={{ duration: 1.1, ease: 'easeOut' }}
             className="fixed top-[42%] left-1/2 h-28 w-28 -translate-x-1/2 -translate-y-1/2 rounded-full border-4"
-            style={{ borderColor: palette.C.hex }}
+            style={{ borderColor: 'var(--tile-c)' }}
           />
         </>
       )}
@@ -281,10 +282,11 @@ export function WinCelebration() {
                 ? { duration: 0.15 }
                 : { type: 'spring', stiffness: 420, damping: 18, mass: 0.8 }
             }
-            className="fixed top-[20%] left-1/2 -translate-x-1/2 rounded-[8px] border-2 px-6 py-2.5 font-mono text-2xl font-bold tracking-[0.22em] text-white uppercase sm:text-3xl"
+            className="fixed top-[20%] left-1/2 -translate-x-1/2 rounded-[8px] border-2 px-6 py-2.5 font-mono text-2xl font-bold tracking-[0.22em] uppercase sm:text-3xl"
             style={{
-              backgroundColor: palette.C.hex,
-              borderColor: palette.P.hex,
+              backgroundColor: 'var(--tile-c)',
+              color: 'var(--tile-c-fg)',
+              borderColor: 'var(--tile-p)',
             }}
           >
             Solved!

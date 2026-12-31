@@ -11,6 +11,13 @@ const ROUND_OPTIONS = [
   { value: 5 as const, label: '5 rounds' },
 ];
 
+const DIFFICULTY_OPTIONS = [
+  { value: 'standard' as const, label: 'Standard' },
+  { value: 'easy' as const, label: 'Easy' },
+  { value: 'medium' as const, label: 'Medium' },
+  { value: 'hard' as const, label: 'Hard' },
+];
+
 const SUDDEN_DEATH_OPTIONS = [
   { value: 120 as const, label: '2m (120s)' },
   { value: 60 as const, label: '60s' },
@@ -350,7 +357,7 @@ export function LobbyView({ room }: { readonly room: ProjectedRoomState }) {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
             <div className="flex flex-col gap-1">
               <span style={{ color: 'var(--text-secondary)' }}>Rounds</span>
               <ThemedSelect
@@ -360,6 +367,19 @@ export function LobbyView({ room }: { readonly room: ProjectedRoomState }) {
                 options={ROUND_OPTIONS}
                 onChange={(rounds) => {
                   updateSettings({ rounds });
+                }}
+              />
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <span style={{ color: 'var(--text-secondary)' }}>Difficulty</span>
+              <ThemedSelect
+                ariaLabel="Difficulty"
+                disabled={!isHost}
+                value={room.settings.difficulty}
+                options={DIFFICULTY_OPTIONS}
+                onChange={(difficulty) => {
+                  updateSettings({ difficulty });
                 }}
               />
             </div>
@@ -378,7 +398,7 @@ export function LobbyView({ room }: { readonly room: ProjectedRoomState }) {
             </div>
 
             <div className="flex flex-col gap-1">
-              <span style={{ color: 'var(--text-secondary)' }}>Hard Mode</span>
+              <span style={{ color: 'var(--text-secondary)' }}>Pro Mode</span>
               <button
                 type="button"
                 disabled={!isHost}

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { getPalette } from '../lib/colors.js';
+import { getPalette, tileCssVars } from '../lib/colors.js';
 import { useGameStore } from '../store/game-store.js';
 
 const DEMO_WORD = [
@@ -82,8 +82,11 @@ export function HeroPreview() {
                 ? { duration: 0 }
                 : { duration: 0.45, delay: idx * 0.08, y: { duration: 0.14 } }
             }
-            className="relative flex h-12 w-12 items-center justify-center rounded-[4px] font-mono text-xl font-bold text-white sm:h-[52px] sm:w-[52px]"
-            style={{ backgroundColor: palette[item.tile].hex }}
+            className="relative flex h-12 w-12 items-center justify-center rounded-[4px] font-mono text-xl font-bold sm:h-[52px] sm:w-[52px]"
+            style={{
+              backgroundColor: tileCssVars(item.tile).bg,
+              color: tileCssVars(item.tile).fg,
+            }}
           >
             {item.ch}
           </motion.div>

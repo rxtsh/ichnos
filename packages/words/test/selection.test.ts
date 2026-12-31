@@ -66,4 +66,21 @@ describe('seeded word selection (§6.1)', () => {
     expect(() => selectRoundWord('a'.repeat(64), 3, 3)).toThrow();
     expect(() => selectRoundWord('a'.repeat(64), 3, -1)).toThrow();
   });
+
+  it('selects all words from the requested fixed difficulty tier with zero repeats', () => {
+    const seed = 'b'.repeat(64);
+    for (const difficulty of ['easy', 'medium', 'hard'] as const) {
+      const pool = new Set(getAnswersByTier(difficulty));
+      const picked = selectSeriesWords(seed, 5, difficulty);
+      expect(picked).toHaveLength(5);
+      const seen = new Set<string>();
+      for (const entry of picked) {
+        expect(entry.tier).toBe(difficulty);
+        expect(pool.has(entry.word)).toBe(true);
+        expect(seen.has(entry.word)).toBe(false);
+        seen.add(entry.word);
+      }
+      expect(selectRoundWord(seed, 5, 3, difficulty)).toEqual(picked[3]);
+    }
+  });
 });

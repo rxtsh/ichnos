@@ -32,7 +32,14 @@ const MOCK_ROOM: ProjectedRoomState = {
   code: '12345',
   phase: 'ROUND_LIVE',
   hostId: 'juno_f',
-  settings: { mode: 'team', rounds: 3, hardMode: false, suddenDeathS: 120, turnTimeoutS: 30 },
+  settings: {
+    mode: 'team',
+    rounds: 3,
+    difficulty: 'standard',
+    hardMode: false,
+    suddenDeathS: 120,
+    turnTimeoutS: 30,
+  },
   players: [
     {
       playerId: 'juno_f',
@@ -219,7 +226,7 @@ export function DevStatesPage() {
       </section>
 
       <section className="grid gap-6 lg:grid-cols-[240px_1fr]">
-        <OpponentsRail room={MOCK_ROOM} paletteId={paletteId} />
+        <OpponentsRail room={MOCK_ROOM} />
         <div className="flex flex-col items-center gap-4">
           <Board
             rows={MOCK_ROWS}
@@ -231,7 +238,6 @@ export function DevStatesPage() {
           />
           <Keyboard
             rows={MOCK_ROWS}
-            paletteId={paletteId}
             disabled
             lockedLabel="waiting for mara"
             onChar={noop}

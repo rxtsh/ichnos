@@ -1,25 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
 import { TEAM_LABELS, type ProjectedRoomState, type TeamId } from '@ichnos/protocol';
-import { getPalette, type PaletteId } from '../lib/colors.js';
+import { tileCssVars } from '../lib/colors.js';
 import { formatElapsedMs } from '../lib/format-time.js';
 import { useGameStore } from '../store/game-store.js';
 import { QuotaPips } from './TeamTurnBanner.js';
 
 interface OpponentsRailProps {
   readonly room: ProjectedRoomState;
-  readonly paletteId: PaletteId;
 }
 
 function TeamRailSection({
   room,
   teamId,
-  paletteId,
 }: {
   readonly room: ProjectedRoomState;
   readonly teamId: TeamId;
-  readonly paletteId: PaletteId;
 }) {
-  const palette = getPalette(paletteId);
   const series = room.series;
   const round = series?.rounds.find((r) => r.index === series.current);
   const team = round?.teams?.[teamId];
@@ -65,8 +61,8 @@ function TeamRailSection({
         </span>
         {isSolved && (
           <span
-            className="shrink-0 rounded-[4px] px-1 font-mono text-[10px] font-bold text-white"
-            style={{ backgroundColor: palette.C.hex }}
+            className="shrink-0 rounded-[4px] px-1 font-mono text-[10px] font-bold"
+            style={{ backgroundColor: 'var(--tile-c)', color: 'var(--tile-c-fg)' }}
           >
             ✓ {team.solveMs !== undefined ? formatElapsedMs(team.solveMs) : ''}
           </span>
@@ -80,13 +76,15 @@ function TeamRailSection({
           return Array.from({ length: 5 }).map((__, cIdx) => {
             const tile = rowWithLetters?.pattern[cIdx] ?? rowPattern?.[cIdx];
             const ch = showLetters ? (rowWithLetters?.word[cIdx] ?? '') : '';
+            const ts = tile !== undefined ? tileCssVars(tile) : undefined;
             return (
               <div
                 key={`${rIdx}-${cIdx}`}
                 style={{
-                  backgroundColor: tile !== undefined ? palette[tile].hex : 'var(--bg-input)',
+                  backgroundColor: ts !== undefined ? ts.bg : 'var(--bg-input)',
+                  color: ts !== undefined ? ts.fg : 'var(--text-primary)',
                 }}
-                className={`flex items-center justify-center rounded-[2px] font-mono text-[9px] font-bold text-white ${
+                className={`flex items-center justify-center rounded-[2px] font-mono text-[9px] font-bold ${
                   showLetters ? 'h-4 w-4' : 'h-3 w-3'
                 }`}
               >
@@ -125,9 +123,8 @@ function TeamRailSection({
   );
 }
 
-export function OpponentsRail({ room, paletteId }: OpponentsRailProps) {
+export function OpponentsRail({ room }: OpponentsRailProps) {
   const voteKick = useGameStore((s) => s.voteKick);
-  const palette = getPalette(paletteId);
   const series = room.series;
   const round = series?.rounds.find((r) => r.index === series.current);
 
@@ -135,13 +132,13 @@ export function OpponentsRail({ room, paletteId }: OpponentsRailProps) {
     return (
       <section aria-label="Teams" className="w-full">
         <div className="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:overflow-x-visible">
-          <TeamRailSection room={room} teamId="team_a" paletteId={paletteId} />
+          <TeamRailSection room={room} teamId="team_a" />
           <div
             aria-hidden="true"
             className="hidden h-px w-full lg:block"
             style={{ backgroundColor: 'var(--border-subtle)' }}
           />
-          <TeamRailSection room={room} teamId="team_b" paletteId={paletteId} />
+          <TeamRailSection room={room} teamId="team_b" />
         </div>
       </section>
     );
@@ -204,8 +201,8 @@ export function OpponentsRail({ room, paletteId }: OpponentsRailProps) {
                 </span>
                 {isSolved && (
                   <span
-                    className="shrink-0 rounded-[4px] px-1 font-mono text-[10px] font-bold text-white"
-                    style={{ backgroundColor: palette.C.hex }}
+                    className="shrink-0 rounded-[4px] px-1 font-mono text-[10px] font-bold"
+                    style={{ backgroundColor: 'var(--tile-c)', color: 'var(--tile-c-fg)' }}
                   >
                     ✓ {pr.solveMs !== undefined ? formatElapsedMs(pr.solveMs) : ''}
                   </span>
@@ -226,7 +223,7 @@ export function OpponentsRail({ room, paletteId }: OpponentsRailProps) {
                         key={`${rIdx}-${cIdx}`}
                         style={{
                           backgroundColor:
-                            tile !== undefined ? palette[tile].hex : 'var(--bg-input)',
+                            tile !== undefined ? tileCssVars(tile).bg : 'var(--bg-input)',
                         }}
                         className="rounded-[2px]"
                       />

@@ -3,6 +3,7 @@ import {
   ALLOWED_ROUNDS,
   ALLOWED_SUDDEN_DEATH_S,
   ALLOWED_TURN_TIMEOUT_S,
+  ALLOWED_WORD_DIFFICULTIES,
   MAX_PLAYERS,
   MIN_PLAYERS,
   READY_COUNTDOWN_MS,
@@ -46,6 +47,9 @@ function isValidPartialSettings(partial: Partial<Settings>): boolean {
     return false;
   }
   if (partial.rounds !== undefined && !ALLOWED_ROUNDS.includes(partial.rounds)) {
+    return false;
+  }
+  if (partial.difficulty !== undefined && !ALLOWED_WORD_DIFFICULTIES.includes(partial.difficulty)) {
     return false;
   }
   if (

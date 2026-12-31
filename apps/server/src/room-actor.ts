@@ -253,7 +253,12 @@ export class RoomActor {
     if (existing !== undefined) return existing;
     const series = this.state.series;
     if (series === undefined) return undefined;
-    const picked = selectRoundWord(series.seed, series.roundCount, roundIndex);
+    const picked = selectRoundWord(
+      series.seed,
+      series.roundCount,
+      roundIndex,
+      this.state.settings.difficulty,
+    );
     const secret = createRoundSecret(picked.word);
     this.secrets.set(roundIndex, secret);
     return secret;
@@ -419,7 +424,7 @@ export class RoomActor {
       case 'series.start': {
         const seed = generateSeriesSeed();
         const roundCount = this.state.settings.rounds;
-        const picked = selectRoundWord(seed, roundCount, 0);
+        const picked = selectRoundWord(seed, roundCount, 0, this.state.settings.difficulty);
         const secret = createRoundSecret(picked.word);
         const ownerFrames = this.applyEngineEvent(
           {

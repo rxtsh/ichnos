@@ -62,29 +62,163 @@
   --accent-2: #f59e0b;
   --accent-soft: #121215;
   --accent-border: #26262c;
+  --tile-c: #0d9488;
+  --tile-c-fg: #ffffff;
+  --tile-p: #f59e0b;
+  --tile-p-fg: #ffffff;
+  --tile-a: #3f3f46;
+  --tile-a-fg: #ffffff;
+  --btn-primary-bg: #2dd4bf;
+  --btn-primary-bg-press: #14b8a6;
+  --btn-primary-fg: #06211c;
 }
 
 [data-palette='cobalt'] {
-  --accent: #2563eb;
-  --accent-hover: #3b82f6;
+  --accent: #3b82f6;
+  --accent-hover: #60a5fa;
   --accent-2: #ea580c;
   --accent-soft: #121215;
   --accent-border: #26262c;
+  --tile-c: #2563eb;
+  --tile-c-fg: #ffffff;
+  --tile-p: #ea580c;
+  --tile-p-fg: #ffffff;
+  --tile-a: #3f3f46;
+  --tile-a-fg: #ffffff;
+  --btn-primary-bg: #3b82f6;
+  --btn-primary-bg-press: #2563eb;
+  --btn-primary-fg: #ffffff;
 }
 
 [data-palette='synth'] {
-  --accent: #8b5cf6;
-  --accent-hover: #a78bfa;
+  --accent: #a78bfa;
+  --accent-hover: #c4b5fd;
   --accent-2: #f43f5e;
   --accent-soft: #121215;
   --accent-border: #26262c;
+  --tile-c: #8b5cf6;
+  --tile-c-fg: #ffffff;
+  --tile-p: #f43f5e;
+  --tile-p-fg: #ffffff;
+  --tile-a: #3f3f46;
+  --tile-a-fg: #ffffff;
+  --btn-primary-bg: #8b5cf6;
+  --btn-primary-bg-press: #7c3aed;
+  --btn-primary-fg: #ffffff;
+}
+
+[data-palette='forest'] {
+  --accent: #22c55e;
+  --accent-hover: #4ade80;
+  --accent-2: #eab308;
+  --accent-soft: #121215;
+  --accent-border: #26262c;
+  --tile-c: #16a34a;
+  --tile-c-fg: #ffffff;
+  --tile-p: #ca8a04;
+  --tile-p-fg: #ffffff;
+  --tile-a: #3f3f46;
+  --tile-a-fg: #ffffff;
+  --btn-primary-bg: #22c55e;
+  --btn-primary-bg-press: #16a34a;
+  --btn-primary-fg: #052e16;
+}
+
+[data-palette='crimson'] {
+  --accent: #fb7185;
+  --accent-hover: #fda4af;
+  --accent-2: #0ea5e9;
+  --accent-soft: #121215;
+  --accent-border: #26262c;
+  --tile-c: #e11d48;
+  --tile-c-fg: #ffffff;
+  --tile-p: #0ea5e9;
+  --tile-p-fg: #ffffff;
+  --tile-a: #3f3f46;
+  --tile-a-fg: #ffffff;
+  --btn-primary-bg: #f43f5e;
+  --btn-primary-bg-press: #e11d48;
+  --btn-primary-fg: #ffffff;
+}
+
+[data-palette='mono'] {
+  --accent: #f4f4f5;
+  --accent-hover: #ffffff;
+  --accent-2: #a1a1aa;
+  --accent-soft: #121215;
+  --accent-border: #26262c;
+  --tile-c: #f4f4f5;
+  --tile-c-fg: #09090b;
+  --tile-p: #71717a;
+  --tile-p-fg: #fafafa;
+  --tile-a: #27272a;
+  --tile-a-fg: #a1a1aa;
+  --btn-primary-bg: #f4f4f5;
+  --btn-primary-bg-press: #d4d4d8;
+  --btn-primary-fg: #09090b;
 }
 
 [data-theme='light'][data-palette='trace'],
 [data-theme='light'][data-palette='cobalt'],
-[data-theme='light'][data-palette='synth'] {
+[data-theme='light'][data-palette='synth'],
+[data-theme='light'][data-palette='forest'],
+[data-theme='light'][data-palette='crimson'],
+[data-theme='light'][data-palette='mono'] {
   --accent-soft: #ebebef;
   --accent-border: #d4d4d8;
+}
+
+[data-theme='light'][data-palette='trace'] {
+  --btn-primary-bg: #0d9488;
+  --btn-primary-bg-press: #0f766e;
+  --btn-primary-fg: #ffffff;
+}
+
+[data-theme='light'][data-palette='cobalt'] {
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --btn-primary-bg: #2563eb;
+  --btn-primary-bg-press: #1d4ed8;
+  --btn-primary-fg: #ffffff;
+}
+
+[data-theme='light'][data-palette='synth'] {
+  --accent: #7c3aed;
+  --accent-hover: #6d28d9;
+  --btn-primary-bg: #7c3aed;
+  --btn-primary-bg-press: #6d28d9;
+  --btn-primary-fg: #ffffff;
+}
+
+[data-theme='light'][data-palette='forest'] {
+  --accent: #16a34a;
+  --accent-hover: #15803d;
+  --btn-primary-bg: #16a34a;
+  --btn-primary-bg-press: #15803d;
+  --btn-primary-fg: #ffffff;
+}
+
+[data-theme='light'][data-palette='crimson'] {
+  --accent: #e11d48;
+  --accent-hover: #be123c;
+  --btn-primary-bg: #e11d48;
+  --btn-primary-bg-press: #be123c;
+  --btn-primary-fg: #ffffff;
+}
+
+[data-theme='light'][data-palette='mono'] {
+  --accent: #18181b;
+  --accent-hover: #27272a;
+  --accent-2: #52525b;
+  --tile-c: #18181b;
+  --tile-c-fg: #fafafa;
+  --tile-p: #71717a;
+  --tile-p-fg: #fafafa;
+  --tile-a: #d4d4d8;
+  --tile-a-fg: #3f3f46;
+  --btn-primary-bg: #18181b;
+  --btn-primary-bg-press: #27272a;
+  --btn-primary-fg: #fafafa;
 }
 
 body {
