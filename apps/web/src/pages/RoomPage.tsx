@@ -52,6 +52,7 @@ export function RoomPage({ code }: { readonly code: string }) {
   const isTeamMode = room?.settings.mode === 'team';
   useEffect(() => {
     if (room?.phase !== 'ROUND_LIVE') return;
+    setNow(Date.now());
     const id = window.setInterval(
       () => {
         setNow(Date.now());
@@ -322,7 +323,7 @@ export function RoomPage({ code }: { readonly code: string }) {
             >
               <Board
                 rows={ownRows}
-                currentInput={currentInput}
+                currentInput={inputLocked ? '' : currentInput}
                 pendingWord={pendingGuess?.word ?? null}
                 paletteId={paletteId}
                 showSubmitter={isTeamRound && !isSpectator}

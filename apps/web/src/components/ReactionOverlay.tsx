@@ -17,8 +17,26 @@ export function ReactionOverlay() {
   const reduceMotion = useReducedMotion() === true;
   const [items, setItems] = useState<readonly FloatingReaction[]>([]);
   const seenIds = useRef<Set<string>>(new Set());
+  const timersRef = useRef<Set<number>>(new Set());
 
   useEffect(() => {
+    const timers = timersRef.current;
+    return () => {
+      for (const id of timers) {
+        clearTimeout(id);
+      }
+      timers.clear();
+    };
+  }, []);
+
+  useEffect(() => {
+    const currentIds = new Set(reactions.map((r) => r.id));
+    for (const id of seenIds.current) {
+      if (!currentIds.has(id)) {
+        seenIds.current.delete(id);
+      }
+    }
+
     const fresh: FloatingReaction[] = [];
 
     for (const r of reactions) {
@@ -50,14 +68,12 @@ export function ReactionOverlay() {
 
     setItems((prev) => [...prev.slice(-36), ...fresh]);
 
+    const ids = new Set(fresh.map((f) => f.id));
     const timer = window.setTimeout(() => {
-      const ids = new Set(fresh.map((f) => f.id));
+      timersRef.current.delete(timer);
       setItems((prev) => prev.filter((item) => !ids.has(item.id)));
     }, 2_100);
-
-    return () => {
-      clearTimeout(timer);
-    };
+    timersRef.current.add(timer);
   }, [reactions]);
 
   if (reduceMotion) return null;

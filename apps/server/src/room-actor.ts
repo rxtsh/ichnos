@@ -325,6 +325,12 @@ export class RoomActor {
     const role = this.state.players[playerId]?.role ?? 'spectator';
     const projected: ServerEnvelope[] = [];
     for (const entry of entries) {
+      // Never replay across a series restart: projecting old-series team events against
+      // current lobbyTeams could leak or desync state. Send a fresh snapshot instead.
+      if (entry.type === 'series.restarted') {
+        this.sendSnapshot(playerId, socket);
+        return;
+      }
       const env = this.opts.eventLog.parseLogEnvelope(entry);
       if (env.kind === 'emitted' && env.data !== undefined) {
         const frame = projectFor(

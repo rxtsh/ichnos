@@ -654,6 +654,7 @@ export function applyServerFrame(prev: FrameStatePatch, frame: ServerEnvelope): 
       return {
         ...prev,
         ...(isMyTeam ? { toast: `${skippedName}'s turn timed out` } : {}),
+        ...(playerId === room.you.playerId ? { currentInput: '' } : {}),
         room: { ...room, seq: frame.seq, series: { ...room.series, rounds } },
       };
     }
@@ -776,7 +777,12 @@ export function applyServerFrame(prev: FrameStatePatch, frame: ServerEnvelope): 
         if (r.index !== roundIndex) return r;
         const pr = r.players[me];
         if (pr === undefined) return r;
-        const ownRows = [...(pr.ownRows ?? []), newRow];
+        const prevRows = pr.ownRows ?? [];
+        // Deduplicate on idempotent retry/replay so a repeated ack never burns a second row.
+        const ownRows =
+          rowNum < prevRows.length
+            ? prevRows.map((row, idx) => (idx === rowNum ? newRow : row))
+            : [...prevRows, newRow];
         const status =
           solveMs !== undefined
             ? ('solved' as const)
@@ -1048,6 +1054,7 @@ export function applyServerFrame(prev: FrameStatePatch, frame: ServerEnvelope): 
       return {
         ...prev,
         pendingGuess: null,
+        currentInput: '',
         announcement: `Round settled. The word was ${word}.`,
         room: {
           ...room,

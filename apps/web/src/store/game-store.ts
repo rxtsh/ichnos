@@ -223,6 +223,30 @@ let reconnectTimer: number | undefined;
 let resyncBannerTimer: number | undefined;
 let connectPromise: Promise<void> | undefined;
 
+function canAcceptBoardInput(state: {
+  readonly room: ProjectedRoomState | null;
+  readonly pendingGuess: { readonly guessId: string; readonly word: string } | null;
+}): boolean {
+  const room = state.room;
+  const series = room?.series;
+  if (
+    room === null ||
+    series === undefined ||
+    room.phase !== 'ROUND_LIVE' ||
+    room.you.role === 'spectator' ||
+    state.pendingGuess !== null
+  ) {
+    return false;
+  }
+  const round = series.rounds.find((r) => r.index === series.current);
+  if (round === undefined) return false;
+  if (round.teams !== undefined) {
+    const myTeam = room.you.teamId !== undefined ? round.teams[room.you.teamId] : undefined;
+    return myTeam?.status === 'racing' && myTeam.activePlayerId === room.you.playerId;
+  }
+  return round.players[room.you.playerId]?.status === 'racing';
+}
+
 export const useGameStore = create<GameStore>((set, get) => {
   const sendRaw = (type: string, payload: unknown, cmdId: string = newCmdId()): void => {
     const ws = get().ws;
@@ -287,6 +311,7 @@ export const useGameStore = create<GameStore>((set, get) => {
         resyncCount: events.length,
         reconnectAttempts: 0,
         autoResuming: false,
+        pendingGuess: null,
       });
       if (resyncBannerTimer !== undefined) clearTimeout(resyncBannerTimer);
       resyncBannerTimer = window.setTimeout(() => {
@@ -422,6 +447,10 @@ export const useGameStore = create<GameStore>((set, get) => {
     }
 
     if ((frame.type === 'player.kicked' || frame.type === 'room.closed') && next.room === null) {
+      if (reconnectTimer !== undefined) {
+        clearTimeout(reconnectTimer);
+        reconnectTimer = undefined;
+      }
       const oldCode = prev.room?.code ?? prev.desiredRoomCode;
       if (oldCode !== null) clearSession(oldCode);
       set({ desiredRoomCode: null, lastSeq: 0, chat: [], reactions: [], autoResuming: false });
@@ -518,6 +547,7 @@ export const useGameStore = create<GameStore>((set, get) => {
         chat: [],
         reactions: [],
         toast: null,
+        autoResuming: false,
         unreadChat: 0,
         lastChatPopup: null,
         winCelebrationKey: 0,
@@ -604,6 +634,9 @@ export const useGameStore = create<GameStore>((set, get) => {
         desiredRoomCode: null,
         autoResuming: false,
         chat: [],
+        chatOpen: false,
+        unreadChat: 0,
+        lastChatPopup: null,
         reactions: [],
         currentInput: '',
         pendingGuess: null,
@@ -639,7 +672,7 @@ export const useGameStore = create<GameStore>((set, get) => {
 
     setInputChar: (ch) => {
       const s = get();
-      if (s.room?.phase !== 'ROUND_LIVE' || s.pendingGuess !== null) return;
+      if (!canAcceptBoardInput(s)) return;
       if (s.currentInput.length >= 5) return;
       if (!/^[a-zA-Z]$/.test(ch)) return;
       set({ currentInput: s.currentInput + ch.toUpperCase() });
@@ -647,7 +680,7 @@ export const useGameStore = create<GameStore>((set, get) => {
 
     setInput: (raw) => {
       const s = get();
-      if (s.room?.phase !== 'ROUND_LIVE' || s.pendingGuess !== null) return;
+      if (!canAcceptBoardInput(s)) return;
       const cleaned = raw
         .replace(/[^a-zA-Z]/g, '')
         .toUpperCase()
@@ -657,7 +690,7 @@ export const useGameStore = create<GameStore>((set, get) => {
 
     backspace: () => {
       const s = get();
-      if (s.pendingGuess !== null) return;
+      if (!canAcceptBoardInput(s)) return;
       set({ currentInput: s.currentInput.slice(0, -1) });
     },
 
@@ -808,7 +841,12 @@ export const useGameStore = create<GameStore>((set, get) => {
       if (document.visibilityState !== 'visible') return;
       const s = get();
       if (s.ws === null || s.ws.readyState !== WebSocket.OPEN) {
-        scheduleReconnect(50);
+        if ((s.room !== null || s.desiredRoomCode !== null) && reconnectTimer === undefined) {
+          if (s.connState === 'failed') {
+            set({ reconnectAttempts: 0 });
+          }
+          scheduleReconnect(50);
+        }
       } else if (s.room !== null) {
         sendRaw('request_snapshot', {});
       }

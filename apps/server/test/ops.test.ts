@@ -243,4 +243,55 @@ describe('Phase 9 ops endpoints (/metrics, /og, /r/:code meta, /replay)', () => 
       s2.dbHandle.close();
     }
   });
+
+  it('sends a fresh snapshot instead of replaying across a series.restarted boundary', () => {
+    const srv = createIchnosServer({ dbPath: ':memory:', logLevel: 'silent' });
+    try {
+      const room = srv.roomManager.createRoom('p1', 'Host', undefined, Date.now());
+      if (room === undefined) throw new Error('Expected room');
+      const now = Date.now();
+      room.applyEngineEvent(
+        { type: 'settings.update', playerId: 'p1', settings: { rounds: 1 } },
+        { now },
+      );
+      room.applyEngineEvent(
+        {
+          type: 'series.start',
+          playerId: 'p1',
+          seed: 'b'.repeat(64),
+          dictVersion: 'd1',
+          commitment: 'c0',
+        },
+        { now },
+      );
+      const seqBeforeRestart = room.state.seq;
+      room.applyEngineEvent(
+        { type: 'timer.ready_end' },
+        { now: now + 3_000, secret: { word: 'SLATE', salt: 's0' } },
+      );
+      room.applyEngineEvent(
+        { type: 'timer.hard_cap' },
+        { now: now + 243_000, secret: { word: 'SLATE', salt: 's0' } },
+      );
+      room.applyEngineEvent({ type: 'round.skip_settled', playerId: 'p1' }, { now: now + 244_000 });
+      room.applyEngineEvent({ type: 'series.restart', playerId: 'p1' }, { now: now + 245_000 });
+
+      const sent: string[] = [];
+      const fakeSocket = {
+        bufferedAmount: 0,
+        readyState: 1,
+        send: (data: string) => {
+          sent.push((JSON.parse(data) as { type: string }).type);
+        },
+        close: () => {
+          // noop
+        },
+      };
+      room.sendReplayOrSnapshot('p1', seqBeforeRestart, fakeSocket);
+      expect(sent).toEqual(['snapshot']);
+    } finally {
+      srv.roomManager.shutdown();
+      srv.dbHandle.close();
+    }
+  });
 });

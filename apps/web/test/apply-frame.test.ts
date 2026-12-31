@@ -98,4 +98,226 @@ describe('applyServerFrame pendingGuess unlock guards', () => {
     const next = applyServerFrame(base, frame);
     expect(next.pendingGuess).toBeNull();
   });
+
+  it('deduplicates FFA guess.accepted rows by row index on retried/replayed acks', () => {
+    const base = makePatch({
+      room: {
+        roomId: 'r1',
+        code: '12345',
+        phase: 'ROUND_LIVE',
+        hostId: 'p1',
+        settings: {
+          mode: 'ffa',
+          rounds: 1,
+          difficulty: 'standard',
+          hardMode: false,
+          suddenDeathS: 120,
+          turnTimeoutS: 30,
+        },
+        players: [
+          { playerId: 'p1', name: 'Alice', presence: 'connected', role: 'player', joinedAt: 1 },
+        ],
+        you: { playerId: 'p1', role: 'player', rttCreditMs: 0 },
+        series: {
+          dictVersion: 'v1',
+          roundCount: 1,
+          current: 0,
+          rounds: [
+            {
+              index: 0,
+              commitment: 'abc',
+              startedAt: 100,
+              hardEndsAt: 240_100,
+              players: {
+                p1: {
+                  status: 'racing',
+                  revealedPatterns: [],
+                  totalRows: 0,
+                  ownRows: [],
+                  points: 0,
+                },
+              },
+            },
+          ],
+        },
+        seq: 1,
+      },
+    });
+    const ack: ServerEnvelope = {
+      v: 1,
+      seq: 2,
+      roomId: 'r1',
+      type: 'guess.accepted',
+      payload: {
+        roundIndex: 0,
+        guessId: 'g1',
+        row: 0,
+        word: 'SLATE',
+        pattern: ['A', 'A', 'P', 'A', 'A'],
+      },
+    };
+    const afterFirst = applyServerFrame(base, ack);
+    const afterRetry = applyServerFrame(afterFirst, { ...ack, seq: 3 });
+    const round = afterRetry.room?.series?.rounds[0];
+    expect(round?.players['p1']?.ownRows).toHaveLength(1);
+    expect(round?.players['p1']?.totalRows).toBe(1);
+    expect(round?.players['p1']?.status).toBe('racing');
+  });
+
+  it('clears currentInput when the local player is skipped on turn timeout', () => {
+    const base = makePatch({
+      currentInput: 'CRA',
+      pendingGuess: null,
+      room: {
+        roomId: 'r1',
+        code: '12345',
+        phase: 'ROUND_LIVE',
+        hostId: 'p1',
+        settings: {
+          mode: 'team',
+          rounds: 1,
+          difficulty: 'standard',
+          hardMode: false,
+          suddenDeathS: 120,
+          turnTimeoutS: 30,
+        },
+        players: [
+          {
+            playerId: 'p1',
+            name: 'Alice',
+            presence: 'connected',
+            role: 'player',
+            joinedAt: 1,
+            teamId: 'team_a',
+          },
+        ],
+        you: { playerId: 'p1', role: 'player', rttCreditMs: 0, teamId: 'team_a' },
+        series: {
+          dictVersion: 'v1',
+          roundCount: 1,
+          current: 0,
+          rounds: [
+            {
+              index: 0,
+              commitment: 'abc',
+              startedAt: 100,
+              hardEndsAt: 240_100,
+              players: {},
+              teams: {
+                team_a: {
+                  teamId: 'team_a',
+                  label: 'Slate Ravens',
+                  members: ['p1'],
+                  status: 'racing',
+                  revealedPatterns: [],
+                  totalRows: 0,
+                  board: [],
+                  quotas: { p1: { cap: 6, used: 0, skipped: 0 } },
+                  turnOrder: ['p1'],
+                  activeTurnIndex: 0,
+                  activePlayerId: 'p1',
+                  turnEndsAt: 30_100,
+                  points: 0,
+                },
+                team_b: {
+                  teamId: 'team_b',
+                  label: 'Amber Foxes',
+                  members: ['p2'],
+                  status: 'racing',
+                  revealedPatterns: [],
+                  totalRows: 0,
+                  quotas: { p2: { cap: 6, used: 0, skipped: 0 } },
+                  turnOrder: ['p2'],
+                  activeTurnIndex: 0,
+                  activePlayerId: 'p2',
+                  turnEndsAt: 30_100,
+                  points: 0,
+                },
+              },
+            },
+          ],
+        },
+        seq: 1,
+      },
+    });
+    const skippedSelf: ServerEnvelope = {
+      v: 1,
+      seq: 2,
+      roomId: 'r1',
+      type: 'turn.skipped',
+      payload: { roundIndex: 0, teamId: 'team_a', playerId: 'p1', reason: 'timeout' },
+    };
+    expect(applyServerFrame(base, skippedSelf).currentInput).toBe('');
+
+    const skippedOther: ServerEnvelope = {
+      v: 1,
+      seq: 2,
+      roomId: 'r1',
+      type: 'turn.skipped',
+      payload: { roundIndex: 0, teamId: 'team_b', playerId: 'p2', reason: 'timeout' },
+    };
+    expect(applyServerFrame(base, skippedOther).currentInput).toBe('CRA');
+  });
+
+  it('clears pendingGuess and currentInput on round.settled', () => {
+    const base = makePatch({
+      room: {
+        roomId: 'r1',
+        code: '12345',
+        phase: 'ROUND_LIVE',
+        hostId: 'p1',
+        settings: {
+          mode: 'ffa',
+          rounds: 1,
+          difficulty: 'standard',
+          hardMode: false,
+          suddenDeathS: 120,
+          turnTimeoutS: 30,
+        },
+        players: [
+          { playerId: 'p1', name: 'Alice', presence: 'connected', role: 'player', joinedAt: 1 },
+        ],
+        you: { playerId: 'p1', role: 'player', rttCreditMs: 0 },
+        series: {
+          dictVersion: 'v1',
+          roundCount: 1,
+          current: 0,
+          rounds: [
+            {
+              index: 0,
+              commitment: 'abc',
+              startedAt: 100,
+              hardEndsAt: 240_100,
+              players: {
+                p1: {
+                  status: 'racing',
+                  revealedPatterns: [],
+                  totalRows: 0,
+                  ownRows: [],
+                  points: 0,
+                },
+              },
+            },
+          ],
+        },
+        seq: 1,
+      },
+    });
+    const settled: ServerEnvelope = {
+      v: 1,
+      seq: 2,
+      roomId: 'r1',
+      type: 'round.settled',
+      payload: {
+        roundIndex: 0,
+        word: 'SLATE',
+        salt: 'salt',
+        standings: [],
+        boards: {},
+      },
+    };
+    const next = applyServerFrame(base, settled);
+    expect(next.pendingGuess).toBeNull();
+    expect(next.currentInput).toBe('');
+  });
 });

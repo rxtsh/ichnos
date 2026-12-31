@@ -11,6 +11,7 @@ export function CountdownOverlay({ readyEndsAt, roundIndex }: CountdownOverlayPr
   const reduceMotion = useReducedMotion() === true;
 
   useEffect(() => {
+    setNow(Date.now());
     const id = window.setInterval(() => {
       setNow(Date.now());
     }, 80);
