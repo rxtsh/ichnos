@@ -43,6 +43,7 @@ interface GameStore {
   customEmojis: readonly string[];
   useNativeKeyboard: boolean;
   muted: boolean;
+  winCelebrationKey: number;
   chatOpen: boolean;
   unreadChat: number;
   lastChatPopup: { readonly id: string; readonly msg: ChatMessagePayload } | null;
@@ -377,20 +378,21 @@ export const useGameStore = create<GameStore>((set, get) => {
       clearSession(prev.desiredRoomCode);
     }
 
-    if (!isReplay && !get().muted) {
-      if (frame.type === 'guess.accepted') {
-        const payload = frame.payload as { row?: number; solveMs?: number; teamId?: string };
-        if (payload.solveMs !== undefined) {
-          playWinSound();
-        } else if (payload.row === 5 && payload.teamId === undefined) {
-          playLoseSound();
-        }
-      } else if (
-        frame.type === 'team.exhausted' &&
-        (frame.payload as { teamId?: string }).teamId === next.room?.you.teamId
-      ) {
+    if (!isReplay && frame.type === 'guess.accepted') {
+      const payload = frame.payload as { row?: number; solveMs?: number; teamId?: string };
+      if (payload.solveMs !== undefined) {
+        set((state) => ({ winCelebrationKey: state.winCelebrationKey + 1 }));
+        if (!get().muted) playWinSound();
+      } else if (payload.row === 5 && payload.teamId === undefined && !get().muted) {
         playLoseSound();
       }
+    } else if (
+      !isReplay &&
+      !get().muted &&
+      frame.type === 'team.exhausted' &&
+      (frame.payload as { teamId?: string }).teamId === next.room?.you.teamId
+    ) {
+      playLoseSound();
     }
 
     if (frame.type === 'server.draining') {
@@ -440,6 +442,7 @@ export const useGameStore = create<GameStore>((set, get) => {
     customEmojis: loadCustomEmojis(),
     useNativeKeyboard: loadUseNativeKeyboard(),
     muted: loadMuted(),
+    winCelebrationKey: 0,
     chatOpen: false,
     unreadChat: 0,
     lastChatPopup: null,

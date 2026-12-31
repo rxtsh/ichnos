@@ -12,6 +12,7 @@ import { RoundSettledView } from '../components/RoundSettledView.js';
 import { SeriesCompleteView } from '../components/SeriesCompleteView.js';
 import { SuddenDeathPopup } from '../components/SuddenDeathPopup.js';
 import { TeamTurnBanner } from '../components/TeamTurnBanner.js';
+import { WinCelebration } from '../components/WinCelebration.js';
 import { formatElapsedMs } from '../lib/format-time.js';
 import { useGameStore, loadSavedPlayerName } from '../store/game-store.js';
 
@@ -404,6 +405,7 @@ export function RoomPage({ code }: { readonly code: string }) {
       </div>
 
       <ReactionOverlay />
+      <WinCelebration />
       <ChatWidget />
     </main>
   );
