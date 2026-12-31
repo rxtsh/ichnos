@@ -91,7 +91,7 @@ export function SeriesCompleteView({ room }: SeriesCompleteViewProps) {
                   className="font-mono text-[10px] tracking-wider uppercase"
                   style={{ color: 'var(--text-muted)' }}
                 >
-                  <th className="px-3 pb-1">Player</th>
+                  <th className="px-3 pb-1">{isTeamMode ? 'Team' : 'Player'}</th>
                   <th className="px-2 pb-1 text-center">Solved</th>
                   <th className="px-2 pb-1 text-right">Avg Time</th>
                   <th className="px-2 pb-1 text-right">Total Time</th>
@@ -120,9 +120,15 @@ export function SeriesCompleteView({ room }: SeriesCompleteViewProps) {
                           style={{ color: 'var(--text-primary)' }}
                         >
                           {s.playerId === 'team_a' || s.playerId === 'team_b'
-                            ? (series?.teams?.find((t) => t.teamId === s.playerId)?.label ??
-                              room.teamLabels?.[s.playerId] ??
-                              TEAM_LABELS[s.playerId])
+                            ? (() => {
+                                const raw =
+                                  series?.teams?.find((t) => t.teamId === s.playerId)?.label ??
+                                  room.teamLabels?.[s.playerId] ??
+                                  TEAM_LABELS[s.playerId];
+                                if (raw === 'TEAM ■') return TEAM_LABELS.team_a;
+                                if (raw === 'TEAM □') return TEAM_LABELS.team_b;
+                                return raw;
+                              })()
                             : (nameById.get(s.playerId) ?? s.playerId)}
                         </span>
                       </div>

@@ -268,7 +268,14 @@ export function createIchnosServer(overrides: Partial<ServerConfig> = {}): Ichno
           };
           if (data.type === 'teams.assigned' && data.teams !== undefined) {
             for (const t of data.teams) {
-              if (t.teamId.length > 0 && t.label.length > 0) labels[t.teamId] = t.label;
+              if (t.teamId.length > 0 && t.label.length > 0) {
+                labels[t.teamId] =
+                  t.label === 'TEAM ■'
+                    ? 'Team Alpha'
+                    : t.label === 'TEAM □'
+                      ? 'Team Bravo'
+                      : t.label;
+              }
             }
           }
         }

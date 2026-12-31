@@ -141,7 +141,14 @@ export function RoundTimeline({
         for (const ev of data.events) {
           if (ev.data.type === 'teams.assigned' && ev.data.teams !== undefined) {
             for (const t of ev.data.teams) {
-              if (t.teamId.length > 0 && t.label.length > 0) derivedLabels[t.teamId] = t.label;
+              if (t.teamId.length > 0 && t.label.length > 0) {
+                derivedLabels[t.teamId] =
+                  t.label === 'TEAM ■'
+                    ? TEAM_LABELS.team_a
+                    : t.label === 'TEAM □'
+                      ? TEAM_LABELS.team_b
+                      : t.label;
+              }
             }
           }
         }

@@ -38,6 +38,27 @@ export interface LogEnvelope {
   readonly data?: unknown;
 }
 
+const LEGACY_TEAM_NAMES: Readonly<Record<string, string>> = {
+  'TEAM ■': 'Team Alpha',
+  'TEAM □': 'Team Bravo',
+};
+
+function sanitizeLegacyStandings(
+  standings: readonly MatchHistoryStanding[],
+): MatchHistoryStanding[] {
+  return standings.map((s) => {
+    const mappedName = LEGACY_TEAM_NAMES[s.name];
+    if (mappedName !== undefined || s.avatar === '■' || s.avatar === '□') {
+      return {
+        ...s,
+        name: mappedName ?? s.name,
+        avatar: s.avatar === '■' || s.avatar === '□' ? '' : s.avatar,
+      };
+    }
+    return s;
+  });
+}
+
 export class EventLog {
   constructor(private readonly handle: DatabaseHandle) {}
 
@@ -162,7 +183,7 @@ export class EventLog {
       completedAt: row.completedAt,
       roundCount: row.roundCount,
       words: JSON.parse(row.wordsJson) as string[],
-      standings: JSON.parse(row.standingsJson) as MatchHistoryStanding[],
+      standings: sanitizeLegacyStandings(JSON.parse(row.standingsJson) as MatchHistoryStanding[]),
     }));
   }
 

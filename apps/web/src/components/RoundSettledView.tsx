@@ -24,12 +24,16 @@ export function RoundSettledView({ room, paletteId }: RoundSettledViewProps) {
   const isTeamMode = round.teams !== undefined;
 
   const subjectLabel = (id: string, teamId?: TeamId) => {
-    if (teamId !== undefined) {
-      return (
-        series.teams?.find((t) => t.teamId === teamId)?.label ??
-        room.teamLabels?.[teamId] ??
-        TEAM_LABELS[teamId]
-      );
+    const resolvedTeamId: TeamId | undefined =
+      teamId ?? (id === 'team_a' || id === 'team_b' ? id : undefined);
+    if (resolvedTeamId !== undefined) {
+      const raw =
+        series.teams?.find((t) => t.teamId === resolvedTeamId)?.label ??
+        room.teamLabels?.[resolvedTeamId] ??
+        TEAM_LABELS[resolvedTeamId];
+      if (raw === 'TEAM ■') return TEAM_LABELS.team_a;
+      if (raw === 'TEAM □') return TEAM_LABELS.team_b;
+      return raw;
     }
     return nameById.get(id) ?? id;
   };
