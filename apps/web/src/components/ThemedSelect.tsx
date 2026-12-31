@@ -52,16 +52,11 @@ export function ThemedSelect<T extends string | number>({
         aria-label={ariaLabel}
         aria-haspopup="listbox"
         aria-expanded={open}
+        data-active={open}
         onClick={() => {
           setOpen((prev) => !prev);
         }}
-        className="flex w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-left text-xs font-medium transition focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-55"
-        style={{
-          borderColor: open ? 'var(--accent-border)' : 'var(--border-strong)',
-          backgroundColor: 'var(--bg-input)',
-          color: 'var(--text-primary)',
-          boxShadow: open ? '0 0 0 2px var(--accent-soft)' : undefined,
-        }}
+        className="btn-secondary flex h-8 w-full items-center justify-between gap-2 px-2.5 text-left text-xs focus-visible:outline-2"
       >
         <span className="truncate">{selected?.label ?? String(value)}</span>
         <svg
@@ -87,11 +82,7 @@ export function ThemedSelect<T extends string | number>({
         <ul
           role="listbox"
           aria-label={ariaLabel}
-          className="absolute right-0 left-0 z-40 mt-1.5 overflow-hidden rounded-xl border p-1 shadow-2xl backdrop-blur-xl"
-          style={{
-            borderColor: 'var(--border-strong)',
-            backgroundColor: 'var(--bg-elevated)',
-          }}
+          className="surface-panel absolute right-0 left-0 z-40 mt-1.5 overflow-hidden p-1"
         >
           {options.map((opt) => {
             const active = opt.value === value;
@@ -103,9 +94,9 @@ export function ThemedSelect<T extends string | number>({
                     onChange(opt.value);
                     setOpen(false);
                   }}
-                  className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs font-medium transition"
+                  className="btn-quiet flex h-8 w-full items-center justify-between px-2.5 text-left text-xs"
                   style={{
-                    backgroundColor: active ? 'var(--accent-soft)' : 'transparent',
+                    backgroundColor: active ? 'var(--bg-input)' : 'transparent',
                     color: active ? 'var(--accent)' : 'var(--text-primary)',
                   }}
                 >

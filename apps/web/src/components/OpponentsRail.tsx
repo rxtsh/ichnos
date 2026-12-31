@@ -52,14 +52,10 @@ function TeamRailSection({
   return (
     <div
       data-team-id={teamId}
-      className={`min-w-[160px] shrink-0 rounded-xl border p-2.5 transition-all lg:min-w-0 ${
-        pulse ? 'ring-2 ring-[var(--accent)]' : ''
-      }`}
+      className="min-w-[160px] shrink-0 rounded-[8px] border p-3 transition-colors lg:min-w-0"
       style={{
-        borderColor: isSolved ? 'var(--accent-border)' : 'var(--border-subtle)',
-        backgroundColor: isSolved
-          ? 'color-mix(in srgb, var(--accent) 12%, var(--bg-surface))'
-          : 'var(--bg-surface)',
+        borderColor: pulse || isSolved ? 'var(--border-hover)' : 'var(--border-subtle)',
+        backgroundColor: 'var(--bg-surface)',
       }}
     >
       <div className="mb-1.5 flex items-center justify-between gap-1 font-mono text-[11px]">
@@ -69,7 +65,7 @@ function TeamRailSection({
         </span>
         {isSolved && (
           <span
-            className="shrink-0 rounded px-1 font-mono text-[10px] font-bold text-white"
+            className="shrink-0 rounded-[4px] px-1 font-mono text-[10px] font-bold text-white"
             style={{ backgroundColor: palette.C.hex }}
           >
             ✓ {team.solveMs !== undefined ? formatElapsedMs(team.solveMs) : ''}
@@ -77,7 +73,6 @@ function TeamRailSection({
         )}
       </div>
 
-      {/* Teammates see full letters; opponents & spectators see color patterns only */}
       <div className="mx-auto grid w-fit grid-cols-5 gap-[3px]" aria-label={`${team.label} board`}>
         {Array.from({ length: 6 }).map((_, rIdx) => {
           const rowWithLetters = showLetters ? team.board[rIdx] : undefined;
@@ -89,7 +84,7 @@ function TeamRailSection({
               <div
                 key={`${rIdx}-${cIdx}`}
                 style={{
-                  backgroundColor: tile !== undefined ? palette[tile].hex : 'var(--bg-key)',
+                  backgroundColor: tile !== undefined ? palette[tile].hex : 'var(--bg-input)',
                 }}
                 className={`flex items-center justify-center rounded-[2px] font-mono text-[9px] font-bold text-white ${
                   showLetters ? 'h-4 w-4' : 'h-3 w-3'
@@ -144,7 +139,7 @@ export function OpponentsRail({ room, paletteId }: OpponentsRailProps) {
           <div
             aria-hidden="true"
             className="hidden h-px w-full lg:block"
-            style={{ backgroundColor: 'var(--border-strong)' }}
+            style={{ backgroundColor: 'var(--border-subtle)' }}
           />
           <TeamRailSection room={room} teamId="team_b" paletteId={paletteId} />
         </div>
@@ -158,9 +153,9 @@ export function OpponentsRail({ room, paletteId }: OpponentsRailProps) {
 
   if (opponents.length === 0) {
     return (
-      <div className="surface-card rounded-xl p-3 text-xs" style={{ color: 'var(--text-muted)' }}>
+      <p className="font-mono text-xs" style={{ color: 'var(--text-muted)' }}>
         No opponents racing yet.
-      </div>
+      </p>
     );
   }
 
@@ -190,12 +185,10 @@ export function OpponentsRail({ room, paletteId }: OpponentsRailProps) {
               key={opp.playerId}
               data-player-id={opp.playerId}
               style={{
-                borderColor: isSolved ? 'var(--accent-border)' : 'var(--border-subtle)',
-                backgroundColor: isSolved
-                  ? 'color-mix(in srgb, var(--accent) 12%, var(--bg-surface))'
-                  : 'var(--bg-surface)',
+                borderColor: isSolved ? 'var(--border-hover)' : 'var(--border-subtle)',
+                backgroundColor: 'var(--bg-surface)',
               }}
-              className={`min-w-[96px] shrink-0 rounded-xl border p-2 transition-colors sm:min-w-[104px] sm:p-2.5 sm:backdrop-blur-md lg:min-w-0 ${
+              className={`min-w-[104px] shrink-0 rounded-[8px] border p-3 transition-colors lg:min-w-0 ${
                 isAbandoned ? 'opacity-45' : ''
               }`}
             >
@@ -211,7 +204,7 @@ export function OpponentsRail({ room, paletteId }: OpponentsRailProps) {
                 </span>
                 {isSolved && (
                   <span
-                    className="shrink-0 rounded px-1 font-mono text-[10px] font-bold text-white"
+                    className="shrink-0 rounded-[4px] px-1 font-mono text-[10px] font-bold text-white"
                     style={{ backgroundColor: palette.C.hex }}
                   >
                     ✓ {pr.solveMs !== undefined ? formatElapsedMs(pr.solveMs) : ''}
@@ -232,7 +225,8 @@ export function OpponentsRail({ room, paletteId }: OpponentsRailProps) {
                       <div
                         key={`${rIdx}-${cIdx}`}
                         style={{
-                          backgroundColor: tile !== undefined ? palette[tile].hex : 'var(--bg-key)',
+                          backgroundColor:
+                            tile !== undefined ? palette[tile].hex : 'var(--bg-input)',
                         }}
                         className="rounded-[2px]"
                       />
@@ -261,12 +255,8 @@ export function OpponentsRail({ room, paletteId }: OpponentsRailProps) {
                   onClick={() => {
                     voteKick(opp.playerId);
                   }}
-                  className="mt-1.5 w-full rounded-md border py-0.5 font-mono text-[9px] font-semibold transition hover:opacity-90"
-                  style={{
-                    borderColor: hasVoted ? '#ef4444' : 'var(--border-subtle)',
-                    backgroundColor: hasVoted ? 'rgba(239, 68, 68, 0.16)' : 'var(--bg-input)',
-                    color: hasVoted ? '#f87171' : 'var(--text-muted)',
-                  }}
+                  className="btn-quiet mt-1 h-8 w-full text-center font-mono text-[10px]"
+                  style={{ color: hasVoted ? '#f87171' : 'var(--text-muted)' }}
                   title="Vote to kick this player (requires all other players)"
                 >
                   {hasVoted

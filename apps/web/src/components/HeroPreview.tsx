@@ -61,54 +61,41 @@ export function HeroPreview() {
         setHovered(null);
       }}
     >
-      {/* Live-flipping 5-letter hero word strip */}
+      {/* Flat value-stepped strip (zero shadow, zero glow) */}
       <motion.div
         onMouseEnter={() => {
           setHovered('strip');
         }}
-        whileHover={reduceMotion ? undefined : { y: -3, scale: 1.02 }}
+        whileHover={reduceMotion ? undefined : { y: -3 }}
         transition={spring}
-        className="surface-card relative z-10 flex cursor-pointer items-center gap-2 rounded-2xl p-3 transition-colors"
-        style={{
-          borderColor: hovered !== null ? 'var(--accent-border)' : 'var(--border-subtle)',
-          boxShadow:
-            hovered !== null ? '0 18px 42px -18px var(--accent-glow)' : 'var(--shadow-card)',
-        }}
+        className="relative z-10 flex cursor-pointer items-center gap-2 rounded-[8px] p-3"
+        style={{ backgroundColor: 'var(--bg-surface)' }}
       >
         {DEMO_WORD.map((item, idx) => (
           <motion.div
             key={`${paletteId}-${item.ch}`}
             initial={reduceMotion ? false : { rotateX: 90, opacity: 0.4 }}
             animate={{ rotateX: 0, opacity: 1 }}
-            whileHover={reduceMotion ? undefined : { y: -6, scale: 1.08 }}
+            whileHover={reduceMotion ? undefined : { y: -4 }}
             transition={
               reduceMotion
                 ? { duration: 0 }
-                : { duration: 0.45, delay: idx * 0.08, y: { duration: 0.18 } }
+                : { duration: 0.45, delay: idx * 0.08, y: { duration: 0.14 } }
             }
-            className="relative flex h-12 w-12 items-center justify-center rounded-lg font-mono text-xl font-bold text-white shadow-lg sm:h-[52px] sm:w-[52px]"
-            style={{
-              backgroundColor: palette[item.tile].hex,
-              boxShadow:
-                item.tile === 'C'
-                  ? '0 8px 24px -8px var(--accent-glow)'
-                  : item.tile === 'P'
-                    ? '0 8px 24px -8px var(--accent-2-glow)'
-                    : 'none',
-            }}
+            className="relative flex h-12 w-12 items-center justify-center rounded-[4px] font-mono text-xl font-bold text-white sm:h-[52px] sm:w-[52px]"
+            style={{ backgroundColor: palette[item.tile].hex }}
           >
             {item.ch}
           </motion.div>
         ))}
       </motion.div>
 
-      {/* Connected SVG trace paths bridging the word strip and opponent cards */}
+      {/* Connected flat SVG trace paths (no glow/drop-shadow) */}
       <svg
         viewBox="0 0 328 56"
         className="pointer-events-none -my-px h-14 w-[328px] overflow-visible"
         fill="none"
       >
-        {/* Static base rails */}
         {OPPONENT_SNIPS.map((opp) => {
           const active = branchActive(opp.id);
           const strokeHex = opp.solved ? palette.C.hex : palette.P.hex;
@@ -116,10 +103,10 @@ export function HeroPreview() {
             <g key={opp.id}>
               <path
                 d={opp.pathD}
-                stroke="var(--border-strong)"
+                stroke="var(--border-subtle)"
                 strokeWidth={active ? 2 : 1.5}
                 strokeLinecap="round"
-                style={{ opacity: active ? 0.3 : 0.65, transition: 'opacity 180ms ease' }}
+                style={{ opacity: active ? 0.4 : 0.9, transition: 'opacity 180ms ease' }}
               />
               <path
                 d={opp.pathD}
@@ -130,67 +117,50 @@ export function HeroPreview() {
                 className={reduceMotion ? '' : 'animate-trace-dash'}
                 style={{
                   opacity: active ? 1 : 0.45,
-                  filter: active ? `drop-shadow(0 0 6px ${strokeHex})` : 'none',
                   animationDuration: active ? '0.9s' : '2.2s',
                   transition: 'opacity 180ms ease, stroke-width 180ms ease',
                 }}
               />
-              {/* Bottom card anchor node */}
               <circle
                 cx={opp.nodeX}
                 cy={56}
                 r={active ? 4.5 : 3.5}
-                fill={active ? strokeHex : 'var(--bg-elevated)'}
+                fill={active ? strokeHex : 'var(--bg-surface)'}
                 stroke={strokeHex}
                 strokeWidth="1.75"
-                style={{
-                  transition: 'r 180ms ease, fill 180ms ease',
-                  filter: active ? `drop-shadow(0 0 6px ${strokeHex})` : 'none',
-                }}
+                style={{ transition: 'r 180ms ease, fill 180ms ease' }}
               />
             </g>
           );
         })}
 
-        {/* Shared top junction node on the TRACE strip */}
         <circle
           cx={164}
           cy={0}
           r={hovered !== null ? 5 : 4}
-          fill={hovered !== null ? palette.C.hex : 'var(--bg-elevated)'}
+          fill={hovered !== null ? palette.C.hex : 'var(--bg-surface)'}
           stroke={palette.C.hex}
           strokeWidth="2"
-          style={{
-            transition: 'r 180ms ease, fill 180ms ease',
-            filter: hovered !== null ? `drop-shadow(0 0 8px ${palette.C.hex})` : 'none',
-          }}
+          style={{ transition: 'r 180ms ease, fill 180ms ease' }}
         />
       </svg>
 
-      {/* Connected side-by-side mini opponent trace cards */}
+      {/* Borderless value-ramp opponent trace cards (keeps HomePage within 3 bordered surfaces) */}
       <div className="relative z-10 flex w-[328px] items-start justify-center gap-6">
         {OPPONENT_SNIPS.map((opp) => {
           const active = branchActive(opp.id);
           const isDirect = hovered === opp.id;
-          const accentHex = opp.solved ? palette.C.hex : palette.P.hex;
           return (
             <motion.div
               key={opp.id}
               onMouseEnter={() => {
                 setHovered(opp.id);
               }}
-              whileHover={reduceMotion ? undefined : { y: -5, scale: 1.03 }}
+              whileHover={reduceMotion ? undefined : { y: -3 }}
               transition={spring}
-              className="surface-card w-[152px] cursor-pointer rounded-xl p-2.5 transition-colors"
+              className="w-[152px] cursor-pointer rounded-[8px] p-3"
               style={{
-                borderColor: active
-                  ? accentHex
-                  : opp.solved
-                    ? 'var(--accent-border)'
-                    : 'var(--border-subtle)',
-                boxShadow: active
-                  ? `0 16px 34px -16px color-mix(in srgb, ${accentHex} 55%, transparent)`
-                  : 'var(--shadow-card)',
+                backgroundColor: active ? 'var(--bg-surface-hover)' : 'var(--bg-surface)',
               }}
             >
               <div className="mb-1.5 flex items-center justify-between font-mono text-[10px]">
@@ -215,18 +185,12 @@ export function HeroPreview() {
                     {row.map((tile, cIdx) => (
                       <motion.span
                         key={cIdx}
-                        animate={
-                          !reduceMotion && isDirect
-                            ? {
-                                scale: [1, 1.12, 1],
-                              }
-                            : { scale: 1 }
-                        }
+                        animate={!reduceMotion && isDirect ? { y: [0, -2, 0] } : { y: 0 }}
                         transition={{
-                          duration: 0.32,
-                          delay: isDirect ? rIdx * 0.06 + cIdx * 0.025 : 0,
+                          duration: 0.28,
+                          delay: isDirect ? rIdx * 0.05 + cIdx * 0.02 : 0,
                         }}
-                        className="h-4 rounded-[3px]"
+                        className="h-4 rounded-[2px]"
                         style={{
                           backgroundColor: palette[tile].hex,
                           opacity: tile === 'A' && !active ? 0.65 : 1,

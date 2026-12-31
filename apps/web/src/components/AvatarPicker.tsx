@@ -58,13 +58,9 @@ export function AvatarPicker({ value, onChange }: AvatarPickerProps) {
         aria-label={`Selected avatar ${value}. Change avatar`}
         aria-haspopup="dialog"
         aria-expanded={open}
+        data-active={open}
         title="Choose avatar emoji"
-        className="flex h-[42px] items-center gap-1.5 rounded-lg border px-2.5 text-lg transition hover:opacity-90 focus-visible:outline-2"
-        style={{
-          borderColor: open ? 'var(--accent-border)' : 'var(--border-strong)',
-          backgroundColor: open ? 'var(--accent-soft)' : 'var(--bg-input)',
-          boxShadow: open ? '0 0 0 2px var(--accent-soft)' : undefined,
-        }}
+        className="btn-secondary flex h-11 items-center gap-1.5 px-2.5 text-lg focus-visible:outline-2"
       >
         <span>{value}</span>
         <svg
@@ -90,15 +86,11 @@ export function AvatarPicker({ value, onChange }: AvatarPickerProps) {
         <div
           role="dialog"
           aria-label="Choose avatar emoji"
-          className="absolute left-0 z-40 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-2xl border p-3 shadow-2xl backdrop-blur-xl"
-          style={{
-            borderColor: 'var(--border-strong)',
-            backgroundColor: 'var(--bg-elevated)',
-          }}
+          className="surface-panel absolute left-0 z-40 mt-2 w-64 max-w-[calc(100vw-2rem)] p-4"
         >
           <div className="mb-2 flex items-center justify-between">
             <span
-              className="font-mono text-[10px] font-semibold tracking-wider uppercase"
+              className="font-mono text-[11px] font-semibold tracking-wider uppercase"
               style={{ color: 'var(--text-muted)' }}
             >
               Pick an avatar
@@ -123,11 +115,8 @@ export function AvatarPicker({ value, onChange }: AvatarPickerProps) {
                   }}
                   aria-label={`Choose avatar ${emoji}`}
                   aria-pressed={active}
-                  className="flex h-9 items-center justify-center rounded-lg border text-lg transition hover:scale-105 focus-visible:outline-2"
-                  style={{
-                    borderColor: active ? 'var(--accent)' : 'var(--border-subtle)',
-                    backgroundColor: active ? 'var(--accent-soft)' : 'var(--bg-input)',
-                  }}
+                  data-active={active}
+                  className="btn-secondary flex h-8 items-center justify-center text-base focus-visible:outline-2"
                 >
                   {emoji}
                 </button>
@@ -152,7 +141,7 @@ export function AvatarPicker({ value, onChange }: AvatarPickerProps) {
               placeholder="Or paste any emoji..."
               aria-label="Custom emoji avatar"
               aria-invalid={error !== null}
-              className="w-full rounded-lg border px-2.5 py-1.5 text-xs focus:outline-none"
+              className="h-8 w-full rounded-[4px] border px-2.5 text-xs focus:outline-none"
               style={{
                 borderColor: error !== null ? '#ef4444' : 'var(--border-subtle)',
                 backgroundColor: 'var(--bg-input)',

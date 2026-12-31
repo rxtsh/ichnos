@@ -52,10 +52,9 @@ export function TeamTurnBanner({
   return (
     <div
       role="status"
-      className="flex min-h-[34px] w-full max-w-[420px] items-center justify-center rounded-xl border px-3.5 py-1.5 font-mono text-xs font-semibold tabular-nums"
+      className="flex min-h-[34px] w-full max-w-[420px] items-center justify-center rounded-[4px] px-3.5 py-1.5 font-mono text-xs font-semibold tabular-nums"
       style={{
-        borderColor: highlight ? 'var(--accent-border)' : 'var(--border-subtle)',
-        backgroundColor: highlight ? 'var(--accent-soft)' : 'var(--bg-surface)',
+        backgroundColor: 'var(--bg-input)',
         color: highlight ? 'var(--accent)' : 'var(--text-secondary)',
       }}
     >

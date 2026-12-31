@@ -37,9 +37,8 @@ export function ReactionBar() {
   return (
     <div
       aria-label="Quick emoji reactions"
-      className="surface-card mx-auto flex w-fit max-w-full flex-wrap items-center justify-center gap-1 rounded-2xl px-2 py-1.5 sm:gap-1.5 sm:px-2.5 sm:py-2"
+      className="mx-auto flex w-fit max-w-full flex-wrap items-center justify-center gap-1.5"
     >
-      {/* 6 default quick emojis */}
       {REACTION_EMOJIS.map((emoji) => (
         <button
           key={emoji}
@@ -48,17 +47,12 @@ export function ReactionBar() {
             sendReaction(emoji);
           }}
           aria-label={`React with ${emoji}`}
-          className="touch-key flex h-9 w-9 items-center justify-center rounded-xl border text-base transition active:scale-95 focus-visible:outline-2 sm:h-10 sm:w-10 sm:text-lg sm:hover:-translate-y-0.5 sm:hover:scale-110"
-          style={{
-            borderColor: 'var(--border-subtle)',
-            backgroundColor: 'var(--bg-input)',
-          }}
+          className="btn-secondary flex h-11 w-11 items-center justify-center text-base focus-visible:outline-2"
         >
           {emoji}
         </button>
       ))}
 
-      {/* User-added custom quick emojis */}
       {customEmojis.map((emoji) => (
         <div key={emoji} className="group relative">
           <button
@@ -67,11 +61,8 @@ export function ReactionBar() {
               sendReaction(emoji);
             }}
             aria-label={`React with ${emoji}`}
-            className="touch-key flex h-9 w-9 items-center justify-center rounded-xl border text-base transition active:scale-95 focus-visible:outline-2 sm:h-10 sm:w-10 sm:text-lg sm:hover:-translate-y-0.5 sm:hover:scale-110"
-            style={{
-              borderColor: 'var(--accent-border)',
-              backgroundColor: 'var(--accent-soft)',
-            }}
+            className="btn-secondary flex h-11 w-11 items-center justify-center text-base focus-visible:outline-2"
+            data-active="true"
           >
             {emoji}
           </button>
@@ -81,17 +72,17 @@ export function ReactionBar() {
               removeCustomEmoji(emoji);
             }}
             aria-label={`Remove custom emoji ${emoji}`}
-            className="absolute -top-1.5 -right-1.5 hidden h-4 w-4 items-center justify-center rounded-full bg-zinc-800 text-[9px] text-white group-hover:flex hover:bg-red-600"
+            className="btn-quiet absolute -top-2 -right-2 hidden h-5 w-5 items-center justify-center text-[11px] group-hover:flex"
+            style={{ color: '#f87171', backgroundColor: 'var(--bg-surface)' }}
           >
             ×
           </button>
         </div>
       ))}
 
-      {/* + button to add custom quick emojis */}
       {adding ? (
         <form onSubmit={onAdd} className="flex flex-col items-center gap-1">
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1.5">
             <input
               type="text"
               autoFocus
@@ -103,9 +94,9 @@ export function ReactionBar() {
               placeholder="Emoji"
               aria-label="Add custom quick emoji"
               aria-invalid={error !== null}
-              className="h-10 w-16 rounded-xl border px-2 text-center text-base focus:outline-none"
+              className="h-11 w-16 rounded-[4px] border px-2 text-center text-base focus:outline-none"
               style={{
-                borderColor: error !== null ? '#ef4444' : 'var(--accent)',
+                borderColor: error !== null ? '#ef4444' : 'var(--border-subtle)',
                 backgroundColor: 'var(--bg-input)',
                 color: 'var(--text-primary)',
               }}
@@ -113,7 +104,7 @@ export function ReactionBar() {
             <button
               type="submit"
               disabled={!isSingleEmoji(draft)}
-              className="accent-btn h-10 rounded-xl px-2.5 text-xs font-semibold disabled:opacity-40"
+              className="btn-secondary h-11 px-3 text-xs"
             >
               Add
             </button>
@@ -124,14 +115,10 @@ export function ReactionBar() {
                 setDraft('');
                 setError(null);
               }}
-              className="h-10 rounded-xl border px-2 text-xs"
-              style={{
-                borderColor: 'var(--border-subtle)',
-                color: 'var(--text-muted)',
-              }}
+              className="btn-quiet h-11 px-2 text-xs"
               aria-label="Cancel adding emoji"
             >
-              ✕
+              Cancel
             </button>
           </div>
           {error !== null && (
@@ -148,12 +135,7 @@ export function ReactionBar() {
           }}
           aria-label="Add custom emoji reaction"
           title="Add your own quick emoji"
-          className="touch-key flex h-9 w-9 items-center justify-center rounded-xl border border-dashed text-base font-bold transition focus-visible:outline-2 sm:h-10 sm:w-10 sm:text-lg"
-          style={{
-            borderColor: 'var(--border-strong)',
-            backgroundColor: 'var(--bg-input)',
-            color: 'var(--text-secondary)',
-          }}
+          className="btn-secondary flex h-11 w-11 items-center justify-center text-base focus-visible:outline-2"
         >
           +
         </button>

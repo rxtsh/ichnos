@@ -24,8 +24,8 @@ export function CountdownOverlay({ readyEndsAt, roundIndex }: CountdownOverlayPr
 
   return (
     <div
-      className="fixed inset-0 z-40 flex flex-col items-center justify-center backdrop-blur-md"
-      style={{ backgroundColor: 'color-mix(in srgb, var(--bg-base) 82%, transparent)' }}
+      className="fixed inset-0 z-40 flex flex-col items-center justify-center"
+      style={{ backgroundColor: 'color-mix(in srgb, var(--bg-base) 92%, transparent)' }}
       role="status"
       aria-live="assertive"
       aria-label={`Starting round ${roundIndex + 1} in ${digit}`}
@@ -45,10 +45,7 @@ export function CountdownOverlay({ readyEndsAt, roundIndex }: CountdownOverlayPr
           exit={reduceMotion ? undefined : { scale: 0.72, opacity: 0 }}
           transition={reduceMotion ? { duration: 0 } : { duration: 0.35, ease: 'easeOut' }}
           className="font-mono-wordmark text-[10rem] leading-none font-bold select-none sm:text-[13rem]"
-          style={{
-            color: 'var(--accent)',
-            textShadow: '0 0 60px var(--accent-glow)',
-          }}
+          style={{ color: 'var(--accent)' }}
         >
           {digit}
         </motion.div>

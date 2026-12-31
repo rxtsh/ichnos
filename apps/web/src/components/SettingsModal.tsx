@@ -28,58 +28,43 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-label="Appearance settings"
     >
       <div
-        className="surface-card w-full max-w-sm rounded-2xl p-5"
-        style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-strong)' }}
+        className="surface-panel w-full max-w-sm p-5"
         onClick={(e) => {
           e.stopPropagation();
         }}
       >
         <div className="mb-4 flex items-center justify-between">
-          <div>
-            <h2
-              className="font-mono-wordmark text-base font-bold"
-              style={{ color: 'var(--text-primary)' }}
-            >
-              Settings
-            </h2>
-            <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-              Appearance & color palette
-            </p>
-          </div>
+          <h2
+            className="font-mono text-[11px] font-bold tracking-wider uppercase"
+            style={{ color: 'var(--text-muted)' }}
+          >
+            Settings
+          </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close settings"
-            className="flex h-8 w-8 items-center justify-center rounded-lg border text-sm transition hover:opacity-80 focus-visible:outline-2"
-            style={{
-              borderColor: 'var(--border-subtle)',
-              color: 'var(--text-secondary)',
-              backgroundColor: 'var(--bg-input)',
-            }}
+            className="btn-quiet h-8 px-2 text-xs"
           >
-            ✕
+            Close
           </button>
         </div>
 
-        {/* Theme mode */}
         <section className="mb-5">
           <p
-            className="mb-2 text-[11px] font-semibold tracking-wider uppercase"
+            className="mb-2 font-mono text-[11px] font-semibold tracking-wider uppercase"
             style={{ color: 'var(--text-muted)' }}
           >
             Theme
           </p>
-          <div
-            className="grid grid-cols-2 gap-1.5 rounded-xl border p-1"
-            style={{ borderColor: 'var(--border-subtle)', backgroundColor: 'var(--bg-input)' }}
-          >
+          <div className="grid grid-cols-2 gap-1.5">
             {(['dark', 'light'] as const).map((mode) => {
               const active = theme === mode;
               return (
@@ -87,13 +72,11 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
                   key={mode}
                   type="button"
                   aria-pressed={active}
+                  data-active={active}
                   onClick={() => {
                     setTheme(mode);
                   }}
-                  className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition focus-visible:outline-2 ${
-                    active ? 'accent-btn' : ''
-                  }`}
-                  style={active ? undefined : { color: 'var(--text-secondary)' }}
+                  className="btn-secondary flex h-8 items-center justify-center gap-1.5 text-xs focus-visible:outline-2"
                 >
                   <span aria-hidden="true">{mode === 'dark' ? '☾' : '☀'}</span>
                   <span>{mode === 'dark' ? 'Dark' : 'Light'}</span>
@@ -103,13 +86,12 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
           </div>
         </section>
 
-        {/* Color Palettes */}
         <section>
           <p
-            className="mb-2 text-[11px] font-semibold tracking-wider uppercase"
+            className="mb-2 font-mono text-[11px] font-semibold tracking-wider uppercase"
             style={{ color: 'var(--text-muted)' }}
           >
-            Color Palette
+            Palette
           </p>
           <div className="flex flex-col gap-2">
             {PALETTE_LIST.map((pal) => {
@@ -119,49 +101,28 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
                   key={pal.id}
                   type="button"
                   aria-pressed={selected}
+                  data-active={selected}
                   onClick={() => {
                     setPalette(pal.id);
                   }}
-                  className="flex items-center justify-between rounded-xl border px-3 py-2.5 text-left transition focus-visible:outline-2"
-                  style={{
-                    borderColor: selected ? pal.C.hex : 'var(--border-subtle)',
-                    backgroundColor: selected
-                      ? `color-mix(in srgb, ${pal.C.hex} 12%, var(--bg-input))`
-                      : 'var(--bg-input)',
-                  }}
+                  className="btn-secondary flex h-11 items-center justify-between px-3 text-left focus-visible:outline-2"
                 >
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span
-                        className="font-mono text-xs font-bold"
-                        style={{ color: 'var(--text-primary)' }}
-                      >
-                        {pal.name}
-                      </span>
-                      {selected && (
-                        <span
-                          className="rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white"
-                          style={{ backgroundColor: pal.C.hex }}
-                        >
-                          ACTIVE
-                        </span>
-                      )}
-                    </div>
-                    <p className="mt-0.5 text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                      {pal.description}
-                    </p>
-                  </div>
-
-                  {/* Mini swatch preview */}
-                  <div className="flex gap-1" aria-hidden="true">
+                  <span
+                    className="font-mono text-xs font-bold"
+                    style={{ color: 'var(--text-primary)' }}
+                  >
+                    {pal.name}
+                    {selected ? ' · active' : ''}
+                  </span>
+                  <span className="flex gap-1" aria-hidden="true">
                     {(['C', 'P', 'A'] as const).map((tile) => (
                       <span
                         key={tile}
-                        className="h-5 w-5 rounded-[4px]"
+                        className="h-4 w-4 rounded-[2px]"
                         style={{ backgroundColor: pal[tile].hex }}
                       />
                     ))}
-                  </div>
+                  </span>
                 </button>
               );
             })}

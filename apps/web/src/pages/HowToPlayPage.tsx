@@ -16,12 +16,7 @@ export function HowToPlayPage() {
           onClick={() => {
             navigate('/');
           }}
-          className="rounded-lg border px-3 py-1.5 text-xs font-medium transition hover:opacity-90"
-          style={{
-            borderColor: 'var(--border-strong)',
-            backgroundColor: 'var(--bg-surface)',
-            color: 'var(--text-primary)',
-          }}
+          className="btn-quiet h-8 px-2 text-xs"
         >
           Back
         </button>

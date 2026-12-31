@@ -34,47 +34,25 @@ export function SuddenDeathPopup({ endsAt, roundIndex, remainingMs }: SuddenDeat
 
   return (
     <div
-      className={`pointer-events-none fixed ${topClass} left-1/2 z-50 w-full max-w-sm -translate-x-1/2 px-4 transition-[top] duration-150`}
+      className={`pointer-events-none fixed ${topClass} left-1/2 z-50 flex w-full max-w-sm -translate-x-1/2 justify-center px-4 transition-[top] duration-150`}
     >
       <AnimatePresence>
         {visible && (
-          <motion.div
+          <motion.p
             role="alert"
-            initial={reduceMotion ? false : { opacity: 0, y: -22, scale: 0.9 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={reduceMotion ? undefined : { opacity: 0, y: -16, scale: 0.94 }}
-            transition={
-              reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 400, damping: 24 }
-            }
-            className="surface-card flex items-center gap-3 rounded-2xl px-5 py-3 shadow-2xl"
+            initial={reduceMotion ? false : { opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reduceMotion ? undefined : { opacity: 0, y: -8 }}
+            transition={reduceMotion ? { duration: 0 } : { duration: 0.14 }}
+            className="rounded-[4px] border px-3.5 py-2 font-mono text-xs font-semibold tabular-nums"
             style={{
-              backgroundColor: 'var(--bg-elevated)',
-              borderColor: 'color-mix(in srgb, var(--accent-2) 65%, transparent)',
-              boxShadow: '0 16px 40px -12px var(--accent-2-glow)',
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: 'var(--border-subtle)',
+              color: 'var(--accent-2)',
             }}
           >
-            <span
-              className="flex h-8 w-8 items-center justify-center rounded-xl text-base"
-              style={{
-                backgroundColor: 'color-mix(in srgb, var(--accent-2) 20%, transparent)',
-                color: 'var(--accent-2)',
-              }}
-              aria-hidden="true"
-            >
-              ⚡
-            </span>
-            <div>
-              <p
-                className="font-mono text-xs font-bold tracking-wider uppercase"
-                style={{ color: 'var(--accent-2)' }}
-              >
-                Sudden Death
-              </p>
-              <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                {formatElapsedMs(remainingMs)} left to finish the word
-              </p>
-            </div>
-          </motion.div>
+            Sudden death — {formatElapsedMs(remainingMs)} left
+          </motion.p>
         )}
       </AnimatePresence>
     </div>

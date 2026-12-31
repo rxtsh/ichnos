@@ -17,53 +17,28 @@ export function ReconnectBanner() {
           ? `Back online · synced ${resyncCount} ${resyncCount === 1 ? 'event' : 'events'}`
           : 'Could not reconnect. Refresh to rejoin.';
 
-  const accentHex =
-    connState === 'failed' ? '#ef4444' : connState === 'resynced' ? '#0d9488' : '#f59e0b';
+  const textColor =
+    connState === 'failed' ? '#f87171' : connState === 'resynced' ? 'var(--accent)' : '#fbbf24';
 
   return (
     <div role="status" aria-live="polite" className="max-w-full">
       <AnimatePresence>
         {visible && (
-          <motion.div
+          <motion.p
             key={connState}
-            initial={reduceMotion ? false : { opacity: 0, y: -16, scale: 0.94 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={reduceMotion ? undefined : { opacity: 0, y: -12, scale: 0.95 }}
-            transition={
-              reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 28 }
-            }
-            className="surface-card flex max-w-[92vw] items-center gap-2.5 rounded-2xl px-4 py-2.5 text-center text-xs font-semibold shadow-2xl"
+            initial={reduceMotion ? false : { opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reduceMotion ? undefined : { opacity: 0, y: -8 }}
+            transition={reduceMotion ? { duration: 0 } : { duration: 0.14 }}
+            className="max-w-[92vw] rounded-[4px] border px-3.5 py-2 text-center font-mono text-xs font-semibold"
             style={{
-              backgroundColor: 'var(--bg-elevated)',
-              borderColor: `color-mix(in srgb, ${accentHex} 55%, transparent)`,
-              color: 'var(--text-primary)',
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: 'var(--border-subtle)',
+              color: textColor,
             }}
           >
-            {connState === 'resynced' ? (
-              <span
-                className="flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold text-white"
-                style={{ backgroundColor: accentHex }}
-                aria-hidden="true"
-              >
-                ✓
-              </span>
-            ) : connState === 'failed' ? (
-              <span
-                className="flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold text-white"
-                style={{ backgroundColor: accentHex }}
-                aria-hidden="true"
-              >
-                !
-              </span>
-            ) : (
-              <span
-                className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-t-transparent"
-                style={{ borderColor: accentHex, borderTopColor: 'transparent' }}
-                aria-hidden="true"
-              />
-            )}
-            <span>{label}</span>
-          </motion.div>
+            {label}
+          </motion.p>
         )}
       </AnimatePresence>
     </div>

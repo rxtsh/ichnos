@@ -91,7 +91,7 @@ export function ReactionOverlay() {
               delay: item.delay,
               ease: 'easeOut',
             }}
-            className="absolute top-0 left-0 text-3xl drop-shadow-[0_4px_12px_rgba(0,0,0,0.45)]"
+            className="absolute top-0 left-0 text-3xl"
           >
             {item.emoji}
           </motion.span>

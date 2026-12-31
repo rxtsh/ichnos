@@ -162,31 +162,17 @@ export function RoundTimeline({
 
   if (error !== null) {
     return (
-      <div
-        className="rounded-xl border p-4 text-center text-xs"
-        style={{
-          borderColor: 'var(--border-subtle)',
-          backgroundColor: 'var(--bg-input)',
-          color: 'var(--text-muted)',
-        }}
-      >
+      <p className="py-4 text-center font-mono text-xs" style={{ color: 'var(--text-muted)' }}>
         {error}
-      </div>
+      </p>
     );
   }
 
   if (loading || activeRound === undefined) {
     return (
-      <div
-        className="rounded-xl border p-4 text-center text-xs"
-        style={{
-          borderColor: 'var(--border-subtle)',
-          backgroundColor: 'var(--bg-input)',
-          color: 'var(--text-muted)',
-        }}
-      >
+      <p className="py-4 text-center font-mono text-xs" style={{ color: 'var(--text-muted)' }}>
         Loading round timeline...
-      </div>
+      </p>
     );
   }
 
@@ -200,21 +186,11 @@ export function RoundTimeline({
             <button
               key={r.roundIndex}
               type="button"
+              data-active={active}
               onClick={() => {
                 setSelectedRound(r.roundIndex);
               }}
-              className={`rounded-xl border px-3.5 py-1.5 font-mono text-xs font-semibold transition ${
-                active ? 'accent-btn' : ''
-              }`}
-              style={
-                active
-                  ? undefined
-                  : {
-                      borderColor: 'var(--border-subtle)',
-                      backgroundColor: 'var(--bg-input)',
-                      color: 'var(--text-secondary)',
-                    }
-              }
+              className="btn-secondary h-8 px-3 font-mono text-xs"
             >
               Round {r.roundIndex + 1} · {r.word}
             </button>
@@ -223,13 +199,7 @@ export function RoundTimeline({
       </div>
 
       {/* Round summary + chronological timeline */}
-      <div
-        className={`rounded-2xl border ${compact ? 'p-4' : 'surface-card p-5'}`}
-        style={{
-          borderColor: 'var(--border-subtle)',
-          backgroundColor: compact ? 'var(--bg-input)' : undefined,
-        }}
-      >
+      <div className={compact ? 'surface-inset p-4' : 'surface-panel p-5'}>
         <div
           className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b pb-2.5"
           style={{ borderColor: 'var(--border-subtle)' }}
@@ -259,10 +229,9 @@ export function RoundTimeline({
               return (
                 <div
                   key={s.playerId}
-                  className="flex items-center justify-between rounded-xl border px-3 py-2 text-xs"
+                  className="flex items-center justify-between rounded-[4px] px-3 py-2 text-xs"
                   style={{
-                    borderColor: 'var(--border-subtle)',
-                    backgroundColor: compact ? 'var(--bg-elevated)' : 'var(--bg-input)',
+                    backgroundColor: compact ? 'var(--bg-surface)' : 'var(--bg-input)',
                   }}
                 >
                   <div className="flex min-w-0 items-center gap-2">
@@ -313,7 +282,7 @@ export function RoundTimeline({
             return (
               <li key={ev.seq} className="relative text-xs">
                 <span
-                  className="absolute top-2 -left-[25px] h-2.5 w-2.5 rounded-full border-2"
+                  className="absolute top-2 -left-[25px] h-2.5 w-2.5 rounded-[2px] border-2"
                   style={{
                     backgroundColor:
                       t === 'player.solved' || t === 'team.solved'
@@ -332,15 +301,14 @@ export function RoundTimeline({
                 />
 
                 <div
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-[4px] px-3 py-2"
                   style={{
-                    borderColor: 'var(--border-subtle)',
-                    backgroundColor: compact ? 'var(--bg-elevated)' : 'var(--bg-input)',
+                    backgroundColor: compact ? 'var(--bg-surface)' : 'var(--bg-input)',
                   }}
                 >
                   <div className="flex flex-wrap items-center gap-2">
                     <span
-                      className="rounded px-1.5 py-0.5 font-mono text-[10px] font-bold"
+                      className="rounded-[4px] px-1.5 py-0.5 font-mono text-[10px] font-bold"
                       style={{
                         backgroundColor: 'var(--bg-key)',
                         color: 'var(--text-primary)',

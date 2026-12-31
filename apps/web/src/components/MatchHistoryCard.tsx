@@ -35,48 +35,36 @@ export function MatchHistoryCard({ code, refreshKey = 0 }: MatchHistoryCardProps
   if (matches.length === 0) return null;
 
   return (
-    <div className="surface-card rounded-2xl p-4">
-      <button
-        type="button"
-        onClick={() => {
-          setOpen((prev) => !prev);
-        }}
-        aria-expanded={open}
-        className="flex w-full items-center justify-between text-left"
-      >
-        <div className="flex items-center gap-2">
-          <h2
-            className="font-mono text-xs font-semibold tracking-wider uppercase"
-            style={{ color: 'var(--text-muted)' }}
-          >
-            Match History
-          </h2>
-          <span
-            className="rounded-full px-2 py-0.5 font-mono text-[10px] font-bold"
-            style={{
-              backgroundColor: 'var(--accent-soft)',
-              color: 'var(--accent)',
-            }}
-          >
-            {matches.length}
-          </span>
-        </div>
-        <span className="font-mono text-xs" style={{ color: 'var(--text-muted)' }}>
-          {open ? 'Hide ▲' : 'View ▼'}
-        </span>
-      </button>
+    <div>
+      <div className="mb-1.5 flex items-center justify-between">
+        <h2
+          className="font-mono text-[11px] font-semibold tracking-wider uppercase"
+          style={{ color: 'var(--text-muted)' }}
+        >
+          Match History ({matches.length})
+        </h2>
+        <button
+          type="button"
+          onClick={() => {
+            setOpen((prev) => !prev);
+          }}
+          aria-expanded={open}
+          className="btn-quiet h-8 px-2 font-mono text-[11px]"
+        >
+          {open ? 'Hide' : 'Show'}
+        </button>
+      </div>
 
       {open && (
-        <div className="mt-3 space-y-3">
+        <div className="surface-panel space-y-3 p-5">
           {matches.map((match, idx) => {
             const isExpanded = expandedMatchId === match.id;
             return (
               <div
                 key={match.id}
-                className="overflow-hidden rounded-xl border transition"
+                className="surface-inset overflow-hidden"
                 style={{
-                  borderColor: isExpanded ? 'var(--accent-border)' : 'var(--border-subtle)',
-                  backgroundColor: 'var(--bg-input)',
+                  outline: isExpanded ? '1px solid var(--border-hover)' : undefined,
                 }}
               >
                 <button
@@ -85,7 +73,7 @@ export function MatchHistoryCard({ code, refreshKey = 0 }: MatchHistoryCardProps
                     setExpandedMatchId(isExpanded ? null : match.id);
                   }}
                   aria-expanded={isExpanded}
-                  className="w-full p-3 pb-2 text-left transition hover:opacity-95"
+                  className="btn-quiet w-full p-3 pb-2 text-left no-underline"
                 >
                   <div
                     className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b pb-2 font-mono text-[11px]"
@@ -100,27 +88,17 @@ export function MatchHistoryCard({ code, refreshKey = 0 }: MatchHistoryCardProps
                         {formatClockTime(match.completedAt)}
                       </span>
                       <span
-                        className="rounded px-1.5 py-0.5 text-[10px] font-semibold"
-                        style={{
-                          backgroundColor: isExpanded ? 'var(--accent-soft)' : 'var(--bg-elevated)',
-                          color: isExpanded ? 'var(--accent)' : 'var(--text-secondary)',
-                        }}
+                        className="font-mono text-[10px] font-semibold"
+                        style={{ color: isExpanded ? 'var(--accent)' : 'var(--text-secondary)' }}
                       >
-                        {isExpanded ? 'Hide timeline ▲' : 'Timeline ▼'}
+                        {isExpanded ? 'Hide timeline' : 'View timeline'}
                       </span>
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="flex flex-wrap gap-x-3 gap-y-1 font-mono text-[10px]">
                     {match.words.map((word, wIdx) => (
-                      <span
-                        key={`${match.id}-${wIdx}`}
-                        className="rounded border px-2 py-0.5 font-mono text-[10px]"
-                        style={{
-                          borderColor: 'var(--border-subtle)',
-                          color: 'var(--accent)',
-                        }}
-                      >
+                      <span key={`${match.id}-${wIdx}`} style={{ color: 'var(--accent)' }}>
                         R{wIdx + 1}: {word}
                       </span>
                     ))}

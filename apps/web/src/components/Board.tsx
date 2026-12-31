@@ -22,7 +22,7 @@ export function Board({
 
   return (
     <div
-      className="surface-card grid grid-rows-6 gap-1.5 rounded-2xl p-2.5 sm:p-3"
+      className="surface-panel grid grid-rows-6 gap-1.5 p-5"
       role="grid"
       aria-label={showSubmitter ? 'Team board' : 'Your board'}
     >
@@ -73,15 +73,14 @@ export function Board({
                         backgroundColor: palette[tile].hex,
                         borderColor: palette[tile].hex,
                         color: '#ffffff',
-                        boxShadow: tile === 'C' ? '0 4px 14px -4px var(--accent-glow)' : undefined,
                         animationDelay: isWinningRow
                           ? `${flipDelayMs}ms, ${bounceDelayMs}ms`
                           : `${flipDelayMs}ms`,
                       }
                     : ch.length > 0
                       ? {
-                          backgroundColor: 'var(--bg-elevated)',
-                          borderColor: isPending ? 'var(--accent-border)' : 'var(--border-strong)',
+                          backgroundColor: 'var(--bg-surface)',
+                          borderColor: isPending ? 'var(--border-hover)' : 'var(--border-subtle)',
                           color: 'var(--text-primary)',
                         }
                       : {
@@ -102,9 +101,7 @@ export function Board({
                         : 'empty'
                     }
                     style={inlineStyle}
-                    className={`relative flex h-12 w-12 items-center justify-center rounded-lg border-2 font-mono text-xl font-bold uppercase select-none sm:h-14 sm:w-14 sm:text-2xl ${animClass} ${
-                      isPending ? 'opacity-75' : ''
-                    }`}
+                    className={`relative flex h-12 w-12 items-center justify-center rounded-[4px] border-2 font-mono text-xl font-bold uppercase select-none sm:h-14 sm:w-14 sm:text-2xl ${animClass}`}
                   >
                     {ch}
                   </div>

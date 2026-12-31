@@ -19,35 +19,22 @@ export function ToastPopup() {
     <div className="max-w-full">
       <AnimatePresence>
         {toast !== null && (
-          <motion.div
+          <motion.p
             key={toast}
             role="alert"
-            initial={reduceMotion ? false : { opacity: 0, y: -16, scale: 0.94 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={reduceMotion ? undefined : { opacity: 0, y: -12, scale: 0.96 }}
-            transition={
-              reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 28 }
-            }
-            className="surface-card flex max-w-[min(92vw,420px)] items-center gap-2 rounded-2xl px-4 py-2.5 text-center text-xs leading-snug font-semibold shadow-2xl"
+            initial={reduceMotion ? false : { opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reduceMotion ? undefined : { opacity: 0, y: -8 }}
+            transition={reduceMotion ? { duration: 0 } : { duration: 0.14 }}
+            className="max-w-[min(92vw,420px)] rounded-[4px] border px-3.5 py-2 text-center font-mono text-xs leading-snug font-semibold"
             style={{
-              backgroundColor: 'var(--bg-elevated)',
-              borderColor: 'color-mix(in srgb, var(--accent-2) 65%, transparent)',
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: 'var(--border-subtle)',
               color: 'var(--text-primary)',
-              boxShadow: '0 14px 36px -12px var(--accent-2-glow)',
             }}
           >
-            <span
-              className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold"
-              style={{
-                backgroundColor: 'color-mix(in srgb, var(--accent-2) 20%, transparent)',
-                color: 'var(--accent-2)',
-              }}
-              aria-hidden="true"
-            >
-              !
-            </span>
-            <span>{toast}</span>
-          </motion.div>
+            {toast}
+          </motion.p>
         )}
       </AnimatePresence>
     </div>

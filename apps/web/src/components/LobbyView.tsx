@@ -104,22 +104,13 @@ export function LobbyView({ room }: { readonly room: ProjectedRoomState }) {
       <li
         key={p.playerId}
         data-player-id={p.playerId}
-        className="flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs"
+        className="surface-inset flex items-center justify-between gap-2 px-3 py-2 text-xs"
         style={{
-          borderColor: isSwapSelected ? 'var(--accent)' : 'var(--border-subtle)',
-          backgroundColor: isSwapSelected ? 'var(--accent-soft)' : 'var(--bg-input)',
+          outline: isSwapSelected ? '1px solid var(--border-hover)' : undefined,
         }}
       >
         <div className="flex min-w-0 items-center gap-2">
-          <span
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-sm"
-            style={{
-              borderColor: p.presence === 'connected' ? 'var(--accent-border)' : 'var(--accent-2)',
-              backgroundColor: 'var(--bg-surface)',
-            }}
-            title={p.presence}
-            aria-hidden="true"
-          >
+          <span className="shrink-0 text-sm" title={p.presence} aria-hidden="true">
             {p.avatar ?? '🐺'}
           </span>
           <span className="truncate font-medium" style={{ color: 'var(--text-primary)' }}>
@@ -137,11 +128,8 @@ export function LobbyView({ room }: { readonly room: ProjectedRoomState }) {
               onClick={() => {
                 handleSwapClick(p.playerId, assignedTeam);
               }}
-              className="rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold transition hover:opacity-90"
-              style={{
-                borderColor: isSwapSelected ? 'var(--accent)' : 'var(--border-strong)',
-                color: isSwapSelected ? 'var(--accent)' : 'var(--text-muted)',
-              }}
+              className="btn-quiet h-8 px-2 font-mono text-[10px]"
+              style={{ color: isSwapSelected ? 'var(--accent)' : 'var(--text-muted)' }}
             >
               {isSwapSelected ? 'Picked' : 'Swap'}
             </button>
@@ -152,12 +140,8 @@ export function LobbyView({ room }: { readonly room: ProjectedRoomState }) {
               onClick={() => {
                 voteKick(p.playerId);
               }}
-              className="rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold transition hover:opacity-90"
-              style={{
-                borderColor: hasVoted ? '#ef4444' : 'var(--border-strong)',
-                backgroundColor: hasVoted ? 'rgba(239, 68, 68, 0.16)' : 'transparent',
-                color: hasVoted ? '#f87171' : 'var(--text-muted)',
-              }}
+              className="btn-quiet h-8 px-2 font-mono text-[10px]"
+              style={{ color: hasVoted ? '#f87171' : 'var(--text-muted)' }}
               title="Vote to kick this player (unanimous)"
             >
               {hasVoted
@@ -181,10 +165,11 @@ export function LobbyView({ room }: { readonly room: ProjectedRoomState }) {
   const spectators = room.players.filter((p) => p.role === 'spectator');
 
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-4">
-      <div className="surface-card rounded-2xl p-5 text-center">
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-5">
+      {/* Unwrapped room code block sitting directly on page */}
+      <div className="py-2 text-center">
         <p
-          className="font-mono text-xs tracking-wider uppercase"
+          className="font-mono text-[11px] font-semibold tracking-wider uppercase"
           style={{ color: 'var(--text-muted)' }}
         >
           Room Code
@@ -195,20 +180,15 @@ export function LobbyView({ room }: { readonly room: ProjectedRoomState }) {
         >
           {room.code}
         </p>
-        <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-3">
           <button
             type="button"
             onClick={() => {
               void copyLink();
             }}
-            className="rounded-lg border px-3 py-1.5 text-xs font-medium transition hover:opacity-90 focus-visible:outline-2"
-            style={{
-              borderColor: 'var(--border-strong)',
-              backgroundColor: 'var(--bg-input)',
-              color: 'var(--text-primary)',
-            }}
+            className="btn-secondary h-8 px-3 text-xs focus-visible:outline-2"
           >
-            {copied ? 'Copied link ✓' : 'Copy invite link'}
+            {copied ? 'Copied' : 'Copy link'}
           </button>
           <span
             className="text-center font-mono text-[11px] break-all"
@@ -218,236 +198,216 @@ export function LobbyView({ room }: { readonly room: ProjectedRoomState }) {
           </span>
         </div>
         {remainingCloseMs !== null && (
-          <div className="mt-3 flex justify-center">
-            <span
-              className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[11px] font-semibold"
-              style={{
-                borderColor: closingCritical
-                  ? 'rgba(239, 68, 68, 0.6)'
-                  : closingSoon
-                    ? 'rgba(245, 158, 11, 0.55)'
-                    : 'var(--border-subtle)',
-                backgroundColor: closingCritical
-                  ? 'rgba(239, 68, 68, 0.14)'
-                  : closingSoon
-                    ? 'rgba(245, 158, 11, 0.12)'
-                    : 'var(--bg-input)',
-                color: closingCritical
-                  ? '#f87171'
-                  : closingSoon
-                    ? '#fbbf24'
-                    : 'var(--text-secondary)',
-              }}
-              aria-live="off"
-            >
-              <span aria-hidden="true">⏱</span>
-              Room closes in {formatElapsedMs(remainingCloseMs)} if inactive
-            </span>
-          </div>
+          <p
+            className="mt-2.5 font-mono text-[11px]"
+            style={{
+              color: closingCritical ? '#f87171' : closingSoon ? '#fbbf24' : 'var(--text-muted)',
+            }}
+            aria-live="off"
+          >
+            Closes in {formatElapsedMs(remainingCloseMs)} if inactive
+          </p>
         )}
       </div>
 
-      <div className="surface-card rounded-2xl p-4">
+      {/* Section label outside Players panel (surface #1) */}
+      <div>
         <h2
-          className="mb-2.5 font-mono text-xs font-semibold tracking-wider uppercase"
+          className="mb-1.5 font-mono text-[11px] font-semibold tracking-wider uppercase"
           style={{ color: 'var(--text-muted)' }}
         >
           Players ({room.players.length}/{isTeamMode ? 6 : 8})
         </h2>
-
-        {isTeamMode && isTeamCountValid && teamAPlayers.length > 0 && teamBPlayers.length > 0 ? (
-          <div className="space-y-3">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <p
-                  className="font-mono text-[11px] font-bold"
-                  style={{ color: 'var(--text-primary)' }}
-                >
-                  {TEAM_LABELS.team_a}
-                </p>
-                <ul className="space-y-1.5">{teamAPlayers.map(renderPlayerRow)}</ul>
+        <div className="surface-panel p-5">
+          {isTeamMode && isTeamCountValid && teamAPlayers.length > 0 && teamBPlayers.length > 0 ? (
+            <div className="space-y-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <p
+                    className="font-mono text-[11px] font-bold"
+                    style={{ color: 'var(--text-primary)' }}
+                  >
+                    {TEAM_LABELS.team_a}
+                  </p>
+                  <ul className="space-y-1.5">{teamAPlayers.map(renderPlayerRow)}</ul>
+                </div>
+                <div className="space-y-1.5">
+                  <p
+                    className="font-mono text-[11px] font-bold"
+                    style={{ color: 'var(--text-primary)' }}
+                  >
+                    {TEAM_LABELS.team_b}
+                  </p>
+                  <ul className="space-y-1.5">{teamBPlayers.map(renderPlayerRow)}</ul>
+                </div>
               </div>
-              <div className="space-y-1.5">
-                <p
-                  className="font-mono text-[11px] font-bold"
-                  style={{ color: 'var(--text-primary)' }}
-                >
-                  {TEAM_LABELS.team_b}
-                </p>
-                <ul className="space-y-1.5">{teamBPlayers.map(renderPlayerRow)}</ul>
-              </div>
+              {spectators.length > 0 && (
+                <div className="border-t pt-2" style={{ borderColor: 'var(--border-subtle)' }}>
+                  <p
+                    className="mb-1.5 font-mono text-[10px]"
+                    style={{ color: 'var(--text-muted)' }}
+                  >
+                    Spectators
+                  </p>
+                  <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {spectators.map(renderPlayerRow)}
+                  </ul>
+                </div>
+              )}
             </div>
-            {spectators.length > 0 && (
-              <div className="border-t pt-2" style={{ borderColor: 'var(--border-subtle)' }}>
-                <p className="mb-1.5 font-mono text-[10px]" style={{ color: 'var(--text-muted)' }}>
-                  Spectators
-                </p>
-                <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {spectators.map(renderPlayerRow)}
-                </ul>
-              </div>
-            )}
-          </div>
-        ) : (
-          <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            {room.players.map(renderPlayerRow)}
-          </ul>
-        )}
+          ) : (
+            <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {room.players.map(renderPlayerRow)}
+            </ul>
+          )}
+        </div>
       </div>
 
-      <div className="surface-card relative z-20 rounded-2xl p-4">
+      {/* Section label outside Settings panel (surface #2) */}
+      <div>
         <h2
-          className="mb-3 font-mono text-xs font-semibold tracking-wider uppercase"
+          className="mb-1.5 font-mono text-[11px] font-semibold tracking-wider uppercase"
           style={{ color: 'var(--text-muted)' }}
         >
           Settings {isHost ? '(Host)' : '(Host only)'}
         </h2>
-
-        {/* Mode segmented control */}
-        <div className="mb-3 flex flex-col gap-1 text-xs">
-          <div className="flex items-center justify-between">
-            <span style={{ color: 'var(--text-secondary)' }}>Mode</span>
-            {!isTeamCountValid && (
-              <span className="font-mono text-[10px]" style={{ color: 'var(--text-muted)' }}>
-                team mode needs 2, 4, or 6 players
-              </span>
-            )}
-          </div>
-          <div
-            className="grid grid-cols-2 gap-1 rounded-lg border p-1"
-            style={{ borderColor: 'var(--border-subtle)', backgroundColor: 'var(--bg-input)' }}
-          >
-            <button
-              type="button"
-              disabled={!isHost}
-              aria-pressed={!isTeamMode}
-              onClick={() => {
-                setSwapPick(null);
-                updateSettings({ mode: 'ffa' });
-              }}
-              className={`rounded-md py-1.5 font-mono text-xs font-semibold uppercase transition disabled:opacity-55 ${
-                !isTeamMode ? 'accent-btn' : ''
-              }`}
-              style={!isTeamMode ? undefined : { color: 'var(--text-secondary)' }}
-            >
-              ffa
-            </button>
-            <button
-              type="button"
-              disabled={!isHost || !isTeamCountValid}
-              aria-pressed={isTeamMode}
-              title={!isTeamCountValid ? 'team mode needs 2, 4, or 6 players' : undefined}
-              onClick={() => {
-                updateSettings({ mode: 'team' });
-              }}
-              className={`rounded-md py-1.5 font-mono text-xs font-semibold uppercase transition disabled:opacity-40 ${
-                isTeamMode ? 'accent-btn' : ''
-              }`}
-              style={isTeamMode ? undefined : { color: 'var(--text-secondary)' }}
-            >
-              team
-            </button>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
-          <div className="flex flex-col gap-1">
-            <span style={{ color: 'var(--text-secondary)' }}>Rounds</span>
-            <ThemedSelect
-              ariaLabel="Rounds"
-              disabled={!isHost}
-              value={room.settings.rounds}
-              options={ROUND_OPTIONS}
-              onChange={(rounds) => {
-                updateSettings({ rounds });
-              }}
-            />
-          </div>
-
-          <div className="flex flex-col gap-1">
-            <span style={{ color: 'var(--text-secondary)' }}>Sudden Death</span>
-            <ThemedSelect
-              ariaLabel="Sudden Death"
-              disabled={!isHost}
-              value={room.settings.suddenDeathS}
-              options={SUDDEN_DEATH_OPTIONS}
-              onChange={(suddenDeathS) => {
-                updateSettings({ suddenDeathS });
-              }}
-            />
-          </div>
-
-          <div className="flex flex-col gap-1">
-            <span style={{ color: 'var(--text-secondary)' }}>Hard Mode</span>
-            <button
-              type="button"
-              disabled={!isHost}
-              aria-pressed={room.settings.hardMode}
-              onClick={() => {
-                updateSettings({ hardMode: !room.settings.hardMode });
-              }}
-              className="rounded-lg border px-2 py-2 font-semibold transition disabled:opacity-55"
-              style={{
-                borderColor: room.settings.hardMode
-                  ? 'var(--accent-border)'
-                  : 'var(--border-strong)',
-                backgroundColor: room.settings.hardMode ? 'var(--accent-soft)' : 'var(--bg-input)',
-                color: room.settings.hardMode ? 'var(--accent)' : 'var(--text-secondary)',
-              }}
-            >
-              {room.settings.hardMode ? 'On' : 'Off'}
-            </button>
-          </div>
-        </div>
-
-        {isTeamMode && (
-          <div className="mt-3 flex flex-col gap-1 text-xs">
-            <span style={{ color: 'var(--text-secondary)' }}>Turn Timer</span>
-            <div
-              className="grid grid-cols-3 gap-1 rounded-lg border p-1"
-              style={{ borderColor: 'var(--border-subtle)', backgroundColor: 'var(--bg-input)' }}
-            >
-              {TURN_OPTIONS.map((sec) => {
-                const active = room.settings.turnTimeoutS === sec;
-                return (
-                  <button
-                    key={sec}
-                    type="button"
-                    disabled={!isHost}
-                    aria-pressed={active}
-                    onClick={() => {
-                      updateSettings({ turnTimeoutS: sec });
-                    }}
-                    className={`rounded-md py-1.5 font-mono text-xs font-semibold transition disabled:opacity-55 ${
-                      active ? 'accent-btn' : ''
-                    }`}
-                    style={active ? undefined : { color: 'var(--text-secondary)' }}
-                  >
-                    {sec}s
-                  </button>
-                );
-              })}
+        <div className="surface-panel relative z-20 p-5">
+          {/* Mode segmented control (secondary outline; only Start game is filled primary) */}
+          <div className="mb-3 flex flex-col gap-1 text-xs">
+            <div className="flex items-center justify-between">
+              <span style={{ color: 'var(--text-secondary)' }}>Mode</span>
+              {!isTeamCountValid && (
+                <span className="font-mono text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                  team mode needs 2, 4, or 6 players
+                </span>
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                disabled={!isHost}
+                aria-pressed={!isTeamMode}
+                data-active={!isTeamMode}
+                onClick={() => {
+                  setSwapPick(null);
+                  updateSettings({ mode: 'ffa' });
+                }}
+                className="btn-secondary h-8 font-mono text-xs uppercase"
+              >
+                ffa
+              </button>
+              <button
+                type="button"
+                disabled={!isHost || !isTeamCountValid}
+                aria-pressed={isTeamMode}
+                data-active={isTeamMode}
+                title={!isTeamCountValid ? 'team mode needs 2, 4, or 6 players' : undefined}
+                onClick={() => {
+                  updateSettings({ mode: 'team' });
+                }}
+                className="btn-secondary h-8 font-mono text-xs uppercase"
+              >
+                team
+              </button>
             </div>
           </div>
-        )}
 
-        <div className="mt-4">
-          <button
-            type="button"
-            disabled={!canStart}
-            onClick={startSeries}
-            className="accent-btn w-full rounded-xl px-4 py-2.5 text-sm font-semibold focus-visible:outline-2 disabled:opacity-40"
-          >
-            {isHost
-              ? connectedPlayers.length < 1
-                ? 'Waiting for at least 1 player...'
-                : hasReconnecting
-                  ? 'Waiting for all players in lobby...'
-                  : isTeamMode && !isTeamCountValid
-                    ? 'team mode needs 2, 4, or 6 players'
-                    : 'Start Game'
-              : 'Waiting for host to start...'}
-          </button>
+          <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
+            <div className="flex flex-col gap-1">
+              <span style={{ color: 'var(--text-secondary)' }}>Rounds</span>
+              <ThemedSelect
+                ariaLabel="Rounds"
+                disabled={!isHost}
+                value={room.settings.rounds}
+                options={ROUND_OPTIONS}
+                onChange={(rounds) => {
+                  updateSettings({ rounds });
+                }}
+              />
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <span style={{ color: 'var(--text-secondary)' }}>Sudden Death</span>
+              <ThemedSelect
+                ariaLabel="Sudden Death"
+                disabled={!isHost}
+                value={room.settings.suddenDeathS}
+                options={SUDDEN_DEATH_OPTIONS}
+                onChange={(suddenDeathS) => {
+                  updateSettings({ suddenDeathS });
+                }}
+              />
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <span style={{ color: 'var(--text-secondary)' }}>Hard Mode</span>
+              <button
+                type="button"
+                disabled={!isHost}
+                aria-pressed={room.settings.hardMode}
+                data-active={room.settings.hardMode}
+                onClick={() => {
+                  updateSettings({ hardMode: !room.settings.hardMode });
+                }}
+                className="btn-secondary h-8 px-2 text-xs"
+              >
+                {room.settings.hardMode ? 'On' : 'Off'}
+              </button>
+            </div>
+          </div>
+
+          {isTeamMode && (
+            <div className="mt-3 flex flex-col gap-1 text-xs">
+              <span style={{ color: 'var(--text-secondary)' }}>Turn Timer</span>
+              <div className="grid grid-cols-3 gap-1.5">
+                {TURN_OPTIONS.map((sec) => {
+                  const active = room.settings.turnTimeoutS === sec;
+                  return (
+                    <button
+                      key={sec}
+                      type="button"
+                      disabled={!isHost}
+                      aria-pressed={active}
+                      data-active={active}
+                      onClick={() => {
+                        updateSettings({ turnTimeoutS: sec });
+                      }}
+                      className="btn-secondary h-8 font-mono text-xs"
+                    >
+                      {sec}s
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          <div className="mt-4">
+            <button
+              type="button"
+              disabled={!canStart}
+              onClick={startSeries}
+              className="btn-primary h-11 w-full px-4 text-sm focus-visible:outline-2"
+            >
+              {isHost
+                ? connectedPlayers.length < 1
+                  ? 'Waiting'
+                  : hasReconnecting
+                    ? 'Waiting'
+                    : isTeamMode && !isTeamCountValid
+                      ? 'Invalid size'
+                      : 'Start game'
+                : 'Waiting'}
+            </button>
+            {isHost && isTeamMode && !isTeamCountValid && (
+              <p
+                className="mt-2 text-center font-mono text-[11px]"
+                style={{ color: 'var(--text-muted)' }}
+              >
+                team mode needs 2, 4, or 6 players
+              </p>
+            )}
+          </div>
         </div>
       </div>
 

@@ -159,53 +159,61 @@ export function DevStatesPage() {
         </h1>
       </div>
 
-      <section className="surface-card grid gap-4 rounded-2xl p-5 sm:grid-cols-2">
-        <div className="space-y-2">
-          <p className="font-mono text-xs" style={{ color: 'var(--text-muted)' }}>
-            Active turn (your turn)
-          </p>
-          <TeamTurnBanner
-            isYourTurn
-            activeName="juno_f"
-            remainingMs={24_300}
-            status="racing"
-            teamLabel="TEAM ■"
-          />
-        </div>
-        <div className="space-y-2">
-          <p className="font-mono text-xs" style={{ color: 'var(--text-muted)' }}>
-            Waiting on teammate
-          </p>
-          <TeamTurnBanner
-            isYourTurn={false}
-            activeName="mara"
-            remainingMs={16_800}
-            status="racing"
-            teamLabel="TEAM ■"
-          />
-        </div>
-        <div className="space-y-2">
-          <p className="font-mono text-xs" style={{ color: 'var(--text-muted)' }}>
-            Solved team banner
-          </p>
-          <TeamTurnBanner
-            isYourTurn={false}
-            activeName="juno_f"
-            remainingMs={0}
-            status="solved"
-            teamLabel="TEAM ■"
-            solvedByName="juno_f"
-          />
-        </div>
-        <div className="space-y-2">
-          <p className="font-mono text-xs" style={{ color: 'var(--text-muted)' }}>
-            Quota pips (ink only)
-          </p>
-          <div className="flex flex-wrap items-center gap-4">
-            <QuotaPips quota={{ cap: 3, used: 0, skipped: 0 }} />
-            <QuotaPips quota={{ cap: 3, used: 2, skipped: 0 }} />
-            <QuotaPips quota={{ cap: 3, used: 3, skipped: 0 }} />
-            <QuotaPips quota={{ cap: 2, used: 1, skipped: 1 }} />
+      <section>
+        <p
+          className="mb-1.5 font-mono text-[11px] font-semibold tracking-wider uppercase"
+          style={{ color: 'var(--text-muted)' }}
+        >
+          Turn States
+        </p>
+        <div className="surface-panel grid gap-4 p-5 sm:grid-cols-2">
+          <div className="space-y-2">
+            <p className="font-mono text-xs" style={{ color: 'var(--text-muted)' }}>
+              Active turn (your turn)
+            </p>
+            <TeamTurnBanner
+              isYourTurn
+              activeName="juno_f"
+              remainingMs={24_300}
+              status="racing"
+              teamLabel="TEAM ■"
+            />
+          </div>
+          <div className="space-y-2">
+            <p className="font-mono text-xs" style={{ color: 'var(--text-muted)' }}>
+              Waiting on teammate
+            </p>
+            <TeamTurnBanner
+              isYourTurn={false}
+              activeName="mara"
+              remainingMs={16_800}
+              status="racing"
+              teamLabel="TEAM ■"
+            />
+          </div>
+          <div className="space-y-2">
+            <p className="font-mono text-xs" style={{ color: 'var(--text-muted)' }}>
+              Solved team banner
+            </p>
+            <TeamTurnBanner
+              isYourTurn={false}
+              activeName="juno_f"
+              remainingMs={0}
+              status="solved"
+              teamLabel="TEAM ■"
+              solvedByName="juno_f"
+            />
+          </div>
+          <div className="space-y-2">
+            <p className="font-mono text-xs" style={{ color: 'var(--text-muted)' }}>
+              Quota pips (ink only)
+            </p>
+            <div className="flex flex-wrap items-center gap-4">
+              <QuotaPips quota={{ cap: 3, used: 0, skipped: 0 }} />
+              <QuotaPips quota={{ cap: 3, used: 2, skipped: 0 }} />
+              <QuotaPips quota={{ cap: 3, used: 3, skipped: 0 }} />
+              <QuotaPips quota={{ cap: 2, used: 1, skipped: 1 }} />
+            </div>
           </div>
         </div>
       </section>

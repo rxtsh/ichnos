@@ -6,7 +6,7 @@ export function RulesContent() {
   const palette = getPalette(paletteId);
 
   return (
-    <div className="flex flex-col gap-4 text-sm" style={{ color: 'var(--text-secondary)' }}>
+    <div className="flex flex-col gap-5 text-sm" style={{ color: 'var(--text-secondary)' }}>
       <p>
         <strong style={{ color: 'var(--text-primary)' }}>Ichnos</strong> (Greek <em>ἴχνος</em>,
         “trace, track”) is a real-time multiplayer word race. Every player in the room races against
@@ -14,12 +14,9 @@ export function RulesContent() {
         the <strong style={{ color: 'var(--text-primary)' }}>same clock</strong>.
       </p>
 
-      <section
-        className="rounded-xl border p-4"
-        style={{ borderColor: 'var(--border-subtle)', backgroundColor: 'var(--bg-input)' }}
-      >
+      <section>
         <h3
-          className="mb-2 font-mono text-xs font-semibold tracking-wider uppercase"
+          className="mb-2 font-mono text-[11px] font-semibold tracking-wider uppercase"
           style={{ color: 'var(--text-muted)' }}
         >
           Rooms & Roles
@@ -46,12 +43,9 @@ export function RulesContent() {
         </ul>
       </section>
 
-      <section
-        className="rounded-xl border p-4"
-        style={{ borderColor: 'var(--border-subtle)', backgroundColor: 'var(--bg-input)' }}
-      >
+      <section>
         <h3
-          className="mb-2 font-mono text-xs font-semibold tracking-wider uppercase"
+          className="mb-2 font-mono text-[11px] font-semibold tracking-wider uppercase"
           style={{ color: 'var(--text-muted)' }}
         >
           Color Traces
@@ -59,7 +53,7 @@ export function RulesContent() {
         <ul className="space-y-2 text-xs">
           <li className="flex items-center gap-2">
             <span
-              className="inline-flex h-6 w-6 items-center justify-center rounded font-bold text-white"
+              className="inline-flex h-6 w-6 items-center justify-center rounded-[4px] font-bold text-white"
               style={{ backgroundColor: palette.C.hex }}
             >
               C
@@ -68,7 +62,7 @@ export function RulesContent() {
           </li>
           <li className="flex items-center gap-2">
             <span
-              className="inline-flex h-6 w-6 items-center justify-center rounded font-bold text-white"
+              className="inline-flex h-6 w-6 items-center justify-center rounded-[4px] font-bold text-white"
               style={{ backgroundColor: palette.P.hex }}
             >
               P
@@ -77,7 +71,7 @@ export function RulesContent() {
           </li>
           <li className="flex items-center gap-2">
             <span
-              className="inline-flex h-6 w-6 items-center justify-center rounded font-bold text-white"
+              className="inline-flex h-6 w-6 items-center justify-center rounded-[4px] font-bold text-white"
               style={{ backgroundColor: palette.A.hex }}
             >
               A
@@ -92,12 +86,9 @@ export function RulesContent() {
         </p>
       </section>
 
-      <section
-        className="rounded-xl border p-4"
-        style={{ borderColor: 'var(--border-subtle)', backgroundColor: 'var(--bg-input)' }}
-      >
+      <section>
         <h3
-          className="mb-2 font-mono text-xs font-semibold tracking-wider uppercase"
+          className="mb-2 font-mono text-[11px] font-semibold tracking-wider uppercase"
           style={{ color: 'var(--text-muted)' }}
         >
           Match Flow & Host Controls
@@ -131,12 +122,9 @@ export function RulesContent() {
         </ul>
       </section>
 
-      <section
-        className="rounded-xl border p-4"
-        style={{ borderColor: 'var(--border-subtle)', backgroundColor: 'var(--bg-input)' }}
-      >
+      <section>
         <h3
-          className="mb-2 font-mono text-xs font-semibold tracking-wider uppercase"
+          className="mb-2 font-mono text-[11px] font-semibold tracking-wider uppercase"
           style={{ color: 'var(--text-muted)' }}
         >
           Team Mode (2, 4, or 6 Players)
@@ -165,12 +153,9 @@ export function RulesContent() {
         </ul>
       </section>
 
-      <section
-        className="rounded-xl border p-4"
-        style={{ borderColor: 'var(--border-subtle)', backgroundColor: 'var(--bg-input)' }}
-      >
+      <section>
         <h3
-          className="mb-2 font-mono text-xs font-semibold tracking-wider uppercase"
+          className="mb-2 font-mono text-[11px] font-semibold tracking-wider uppercase"
           style={{ color: 'var(--text-muted)' }}
         >
           Scoring (v3)
@@ -180,12 +165,8 @@ export function RulesContent() {
           against a frozen per-round par time (in team mode, one solve scores for the whole team):
         </p>
         <div
-          className="mb-2.5 rounded-lg border px-3 py-2 font-mono text-[11px]"
-          style={{
-            borderColor: 'var(--border-subtle)',
-            backgroundColor: 'var(--bg-elevated)',
-            color: 'var(--text-primary)',
-          }}
+          className="surface-inset mb-2.5 px-3 py-2 font-mono text-[11px]"
+          style={{ color: 'var(--text-primary)' }}
         >
           score = 0.5 × [100 × (7 − guesses) / 6] + 0.5 × [100 / (1 + elapsed / par)]
         </div>
@@ -214,12 +195,9 @@ export function RulesContent() {
         </ul>
       </section>
 
-      <section
-        className="rounded-xl border p-4"
-        style={{ borderColor: 'var(--border-subtle)', backgroundColor: 'var(--bg-input)' }}
-      >
+      <section>
         <h3
-          className="mb-2 font-mono text-xs font-semibold tracking-wider uppercase"
+          className="mb-2 font-mono text-[11px] font-semibold tracking-wider uppercase"
           style={{ color: 'var(--text-muted)' }}
         >
           Fairness & Commit–Reveal
