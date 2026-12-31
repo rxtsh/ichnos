@@ -275,9 +275,12 @@ export function applyServerFrame(prev: FrameStatePatch, frame: ServerEnvelope): 
           : room.players.map((pl) =>
               pl.playerId === playerId ? { ...pl, presence: 'abandoned' as const } : pl,
             );
-      const kickVotes = Object.fromEntries(
-        Object.entries(room.kickVotes ?? {}).filter(([targetId]) => targetId !== playerId),
-      );
+      const kickVotes: Record<PlayerId, readonly PlayerId[]> = {};
+      for (const [targetId, voters] of Object.entries(room.kickVotes ?? {})) {
+        if (targetId === playerId) continue;
+        const kept = voters.filter((id) => id !== playerId);
+        if (kept.length > 0) kickVotes[targetId] = kept;
+      }
       const leaveNotice: ChatMessagePayload | null =
         leaving !== undefined
           ? {

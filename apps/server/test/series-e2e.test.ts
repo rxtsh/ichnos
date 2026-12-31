@@ -362,6 +362,41 @@ describe('end-to-end WS series, zero-delay, team mode T8-T11, reconnect & chat',
     }
   }, 15_000);
 
+  it('returns invalid_team_size (not room_full) when a 7th player tries to join a team lobby', async () => {
+    srv = createIchnosServer({ dbPath: ':memory:', logLevel: 'silent', port: 0 });
+    await srv.app.listen({ port: 0, host: '127.0.0.1' });
+    const addr = srv.app.server.address();
+    if (addr === null || typeof addr === 'string') throw new Error('No address');
+    const wsUrl = `ws://127.0.0.1:${addr.port}/ws`;
+
+    const clients = await Promise.all(Array.from({ length: 7 }, () => TestWsClient.connect(wsUrl)));
+    const host = clients[0];
+    const seventh = clients[6];
+    if (!host || !seventh) throw new Error('Missing clients');
+
+    try {
+      host.send('room.create', { name: 'P1' });
+      const created = await host.waitFor((f) => f.type === 'room.created');
+      const { code } = created.payload as { code: string };
+
+      for (let i = 1; i <= 5; i++) {
+        const c = clients[i];
+        if (!c) throw new Error('Missing client');
+        c.send('room.join', { code, name: `P${i + 1}` });
+        await c.waitFor((f) => f.type === 'snapshot');
+      }
+
+      host.send('settings.update', { mode: 'team' });
+      await host.waitFor((f) => f.type === 'settings.updated');
+
+      seventh.send('room.join', { code, name: 'P7' });
+      const err = await seventh.waitFor((f) => f.type === 'error');
+      expect((err.payload as { code: string }).code).toBe('invalid_team_size');
+    } finally {
+      await Promise.all(clients.map((c) => c.close()));
+    }
+  }, 15_000);
+
   it('broadcasts server.draining on graceful shutdown (E15)', async () => {
     const localSrv = createIchnosServer({ dbPath: ':memory:', logLevel: 'silent', port: 0 });
     await localSrv.app.listen({ port: 0, host: '127.0.0.1' });

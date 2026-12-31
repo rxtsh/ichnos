@@ -2,6 +2,7 @@ import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { parseCookieHeader } from '../src/codes.js';
 import { createIchnosServer, type IchnosServer } from '../src/server.js';
 import { TestWsClient } from './helpers/ws-client.js';
 
@@ -201,6 +202,42 @@ describe('Phase 9 ops endpoints (/metrics, /og, /r/:code meta, /replay)', () => 
       expect(restored).toBeDefined();
       expect(restored?.lastActivityAt).toBeGreaterThanOrEqual(thirtySecAgo);
       expect(restored?.inactivityExpiresAt).toBeGreaterThan(now);
+    } finally {
+      s2.roomManager.shutdown();
+      s2.dbHandle.close();
+    }
+  });
+
+  it('handles malformed percent-encoded cookies safely and reschedules timers on reboot replay', async () => {
+    const parsed = parseCookieHeader('bad=%ZZ; ichnos_sid=abc.123');
+    expect(parsed.get('bad')).toBe('%ZZ');
+    expect(parsed.get('ichnos_sid')).toBe('abc.123');
+
+    const dir = mkdtempSync(join(tmpdir(), 'ichnos-replay-timers-'));
+    const dbPath = join(dir, 'timers.sqlite');
+    const s1 = createIchnosServer({ dbPath, logLevel: 'silent' });
+    const room = s1.roomManager.createRoom('p1', 'Host', undefined, Date.now());
+    if (room === undefined) throw new Error('Expected room');
+    room.applyEngineEvent(
+      {
+        type: 'series.start',
+        playerId: 'p1',
+        seed: 'a'.repeat(64),
+        dictVersion: 'd1',
+        commitment: 'c0',
+      },
+      { now: Date.now() - 10_000 },
+    );
+    s1.roomManager.shutdown();
+    s1.dbHandle.close();
+
+    const s2 = createIchnosServer({ dbPath, logLevel: 'silent' });
+    try {
+      const restored = s2.roomManager.getById(room.roomId);
+      expect(restored?.state.phase).toBe('ROUND_READY');
+      // Overdue ready_end timer should fire automatically and advance to ROUND_LIVE.
+      await new Promise((r) => setTimeout(r, 100));
+      expect(restored?.state.phase).toBe('ROUND_LIVE');
     } finally {
       s2.roomManager.shutdown();
       s2.dbHandle.close();

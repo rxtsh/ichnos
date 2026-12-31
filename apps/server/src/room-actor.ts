@@ -1,13 +1,22 @@
 import type { Logger } from 'pino';
 import {
+  PRESENCE_GRACE_MS,
   ROOM_INACTIVITY_TTL_MS,
+  graceKey,
+  hardCapKey,
+  readyEndKey,
   reduce,
+  scheduleTimer,
+  suddenDeathKey,
+  turnTimeoutKey,
   type Ctx,
   type DomainEvent,
   type EmittedEvent,
   type PlayerId,
   type RoomState,
+  type TeamId,
   type TimerKind,
+  type TimerOp,
 } from '@ichnos/engine';
 import type {
   ErrorCode,
@@ -689,6 +698,11 @@ export class RoomActor {
     this.opts.metrics.reducerDurationSeconds.observe((performance.now() - t0) / 1000);
 
     const ownerFrames: ServerEnvelope[] = [];
+    const isNoop =
+      result.state === this.state && result.events.length === 0 && result.timers.length === 0;
+    if (isNoop) {
+      return ownerFrames;
+    }
 
     // Persist input event so boot replay can reconstruct exact state + secrets.
     if (!options.replayOnly) {
@@ -747,14 +761,28 @@ export class RoomActor {
       }
 
       // Fan out STRICTLY through projectFor().
+      let sentToDedupeOwner = false;
       for (const [pid, socket] of this.sockets) {
         const role = this.state.players[pid]?.role ?? 'spectator';
         const frame = projectFor(emitted, { playerId: pid, role }, this.state, seq);
         if (frame === null) continue;
         if (pid === dedupeOwnerId) {
           ownerFrames.push(frame);
+          sentToDedupeOwner = true;
         }
         this.sendRaw(socket, frame, 'control');
+      }
+      // Capture owner-targeted errors (e.g. rejected room.join) even before socket attachment.
+      if (!sentToDedupeOwner && dedupeOwnerId !== undefined && emitted.type === 'error') {
+        const frame = projectFor(
+          emitted,
+          { playerId: dedupeOwnerId, role: this.state.players[dedupeOwnerId]?.role ?? 'spectator' },
+          this.state,
+          seq,
+        );
+        if (frame !== null) {
+          ownerFrames.push(frame);
+        }
       }
 
       if (emitted.type === 'player.kicked') {
@@ -898,6 +926,63 @@ export class RoomActor {
     };
     for (const socket of this.sockets.values()) {
       this.sendRaw(socket, frame, 'control');
+    }
+  }
+
+  rescheduleTimersAfterReplay(now: number = Date.now()): void {
+    const ops: TimerOp[] = [];
+    const series = this.state.series;
+    const round = series !== undefined ? series.rounds[series.current] : undefined;
+
+    if (this.state.phase === 'ROUND_READY' && this.state.readyEndsAt !== undefined) {
+      const roundIndex = series?.current ?? 0;
+      ops.push(
+        scheduleTimer(readyEndKey(roundIndex), 'ready_end', this.state.readyEndsAt, { roundIndex }),
+      );
+    } else if (
+      this.state.phase === 'ROUND_LIVE' &&
+      round !== undefined &&
+      round.settled === undefined
+    ) {
+      ops.push(
+        scheduleTimer(hardCapKey(round.index), 'hard_cap', round.hardEndsAt, {
+          roundIndex: round.index,
+        }),
+      );
+      if (round.suddenDeathEndsAt !== undefined) {
+        ops.push(
+          scheduleTimer(suddenDeathKey(round.index), 'sudden_death_end', round.suddenDeathEndsAt, {
+            roundIndex: round.index,
+          }),
+        );
+      }
+      if (round.teams !== undefined) {
+        for (const [teamId, team] of Object.entries(round.teams) as [
+          TeamId,
+          NonNullable<typeof round.teams>[TeamId],
+        ][]) {
+          if (team.status === 'racing') {
+            ops.push(
+              scheduleTimer(turnTimeoutKey(round.index, teamId), 'turn_timeout', team.turnEndsAt, {
+                roundIndex: round.index,
+                teamId,
+              }),
+            );
+          }
+        }
+      }
+    }
+
+    for (const [playerId, info] of Object.entries(this.state.players)) {
+      if (info.presence === 'reconnecting') {
+        ops.push(
+          scheduleTimer(graceKey(playerId), 'grace_expired', now + PRESENCE_GRACE_MS, { playerId }),
+        );
+      }
+    }
+
+    if (ops.length > 0) {
+      this.scheduler.apply(ops, now);
     }
   }
 

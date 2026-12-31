@@ -100,6 +100,15 @@ function renderOgSvg(code: string): string {
 export function createIchnosServer(overrides: Partial<ServerConfig> = {}): IchnosServer {
   const config = { ...loadConfig(), ...overrides };
   const logger = pino({ level: config.logLevel });
+  if (
+    process.env['NODE_ENV'] === 'production' &&
+    overrides.cookieSecret === undefined &&
+    (process.env['COOKIE_SECRET'] === undefined || process.env['COOKIE_SECRET'].length === 0)
+  ) {
+    logger.warn(
+      'COOKIE_SECRET is not set in production; using dev default. Set it via `fly secrets set COOKIE_SECRET=...`.',
+    );
+  }
   const metrics = createMetrics();
   const dbHandle = openDatabase(config.dbPath);
   const eventLog = new EventLog(dbHandle);

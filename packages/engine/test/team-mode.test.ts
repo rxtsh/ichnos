@@ -344,6 +344,15 @@ describe('Team Mode engine, quotas, rotation & T1-T12 (§12)', () => {
     expect(s.series?.rounds[0]?.teams?.team_a.activeTurnIndex).toBe(0);
     expect(s.series?.rounds[0]?.teams?.team_a.turnEndsAt).toBe(initialEndsAt);
 
+    // T3: stale timeout before turnEndsAt is ignored (race guard)
+    const staleTimeout = reduce(
+      s,
+      { type: 'timer.turn_timeout', teamId: 'team_a' },
+      makeCtx(10_000),
+    );
+    expect(staleTimeout.events).toHaveLength(0);
+    expect(staleTimeout.state.series?.rounds[0]?.teams?.team_a.activeTurnIndex).toBe(0);
+
     // T3: timeout passes turn to a2, preserves a1 quota, increments skipped
     s = reduce(s, { type: 'player.disconnected', playerId: a1 }, makeCtx(8_000)).state;
     const timeout = reduce(s, { type: 'timer.turn_timeout', teamId: 'team_a' }, makeCtx(33_200));
@@ -535,6 +544,28 @@ describe('Team Mode engine, quotas, rotation & T1-T12 (§12)', () => {
     );
     expect(match2.state.phase).toBe('ROUND_READY');
     expect(match2.state.series?.teams).toHaveLength(2);
+
+    // Joining an empty lobby transfers hostId to the new joiner.
+    let emptyLobby = createRoomState({
+      roomId: 'r-empty',
+      code: '88888',
+      hostId: 'old-host',
+      hostName: 'Old',
+      now: 0,
+    });
+    emptyLobby = reduce(
+      emptyLobby,
+      { type: 'player.leave', playerId: 'old-host' },
+      makeCtx(10),
+    ).state;
+    expect(Object.keys(emptyLobby.players)).toHaveLength(0);
+    const rejoin = reduce(
+      emptyLobby,
+      { type: 'player.join', playerId: 'new-host', name: 'New' },
+      makeCtx(20),
+    );
+    expect(rejoin.state.hostId).toBe('new-host');
+    expect(rejoin.events).toContainEqual({ type: 'host.changed', hostId: 'new-host' });
   });
 
   it('preserves all Team Mode invariants and byte-for-byte replay determinism (fast-check)', () => {

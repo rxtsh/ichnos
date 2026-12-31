@@ -325,6 +325,14 @@ export function RoundTimeline({
 
                     {t === 'guess.accepted' && (
                       <>
+                        {ev.data.teamId !== undefined && (
+                          <span
+                            className="font-mono text-[10px] font-bold"
+                            style={{ color: 'var(--text-secondary)' }}
+                          >
+                            {TEAM_LABELS[ev.data.teamId]}
+                          </span>
+                        )}
                         <span aria-hidden="true">{player.avatar}</span>
                         <span className="font-semibold" style={{ color: 'var(--text-primary)' }}>
                           {player.name}

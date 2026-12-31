@@ -62,7 +62,11 @@ export function parseCookieHeader(header: string | undefined): Map<string, strin
     const key = part.slice(0, eq).trim();
     const val = part.slice(eq + 1).trim();
     if (key.length > 0) {
-      cookies.set(key, decodeURIComponent(val));
+      try {
+        cookies.set(key, decodeURIComponent(val));
+      } catch {
+        cookies.set(key, val);
+      }
     }
   }
   return cookies;

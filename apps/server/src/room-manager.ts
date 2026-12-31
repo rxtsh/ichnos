@@ -137,6 +137,7 @@ export class RoomManager {
           bootNow - ROOM_INACTIVITY_TTL_MS + 60_000,
         );
       }
+      actor.rescheduleTimersAfterReplay(bootNow);
       this.byId.set(rec.roomId, actor);
       this.byCode.set(rec.code, actor);
       restored++;

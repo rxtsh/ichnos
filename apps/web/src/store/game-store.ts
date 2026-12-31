@@ -347,11 +347,15 @@ export const useGameStore = create<GameStore>((set, get) => {
       latestChat.system !== true &&
       latestChat.playerId !== next.room?.you.playerId;
 
+    const errorCode =
+      frame.type === 'error' ? (frame.payload as { code?: string }).code : undefined;
+    const isFatalJoinError =
+      prev.room === null &&
+      (errorCode === 'room_not_found' ||
+        errorCode === 'room_full' ||
+        errorCode === 'invalid_team_size');
     const isFatalResumeError =
-      frame.type === 'error' &&
-      prev.autoResuming &&
-      ((frame.payload as { code?: string }).code === 'room_not_found' ||
-        (frame.payload as { code?: string }).code === 'invalid_payload');
+      prev.autoResuming && (errorCode === 'room_not_found' || errorCode === 'invalid_payload');
 
     set({
       ...next,
@@ -360,6 +364,7 @@ export const useGameStore = create<GameStore>((set, get) => {
         ? { connState: 'connected', reconnectAttempts: 0, autoResuming: false }
         : {}),
       ...(isFatalResumeError ? { autoResuming: false, desiredRoomCode: null, toast: null } : {}),
+      ...(isFatalJoinError ? { desiredRoomCode: null } : {}),
       ...(isForeignChat && !prev.chatOpen
         ? {
             unreadChat: prev.unreadChat + 1,
@@ -491,7 +496,12 @@ export const useGameStore = create<GameStore>((set, get) => {
         unreadChat: 0,
         lastChatPopup: null,
       });
-      await get().connect();
+      try {
+        await get().connect();
+      } catch {
+        set({ toast: 'Could not reach server. Retrying...' });
+        return;
+      }
       sendRaw('room.create', { name, avatar: chosenAvatar });
     },
 
@@ -507,7 +517,12 @@ export const useGameStore = create<GameStore>((set, get) => {
         toast: null,
         autoResuming: false,
       });
-      await get().connect();
+      try {
+        await get().connect();
+      } catch {
+        set({ toast: 'Could not reach server. Retrying...' });
+        return;
+      }
       const saved = loadSession(upper);
       if (saved !== undefined && get().room?.code !== upper) {
         set({ resumeToken: saved.resumeToken });

@@ -587,6 +587,8 @@ export function handleTurnTimeout(
   const team = round?.teams?.[event.teamId];
   if (round === undefined || round.teams === undefined || team === undefined) return noop(state);
   if (team.status !== 'racing') return noop(state);
+  // Guard against a stale timer firing after a guess already rotated the turn.
+  if (ctx.now < team.turnEndsAt) return noop(state);
 
   const skippedPlayerId = team.turnOrder[team.activeTurnIndex];
   if (skippedPlayerId === undefined) return noop(state);

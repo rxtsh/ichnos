@@ -102,8 +102,10 @@ export function handleJoin(
     joinedAt: ctx.now,
   };
 
+  const isEmptyLobby = state.phase === 'LOBBY' && Object.keys(state.players).length === 0;
   let nextState: RoomState = {
     ...state,
+    ...(isEmptyLobby ? { hostId: event.playerId } : {}),
     players: { ...state.players, [event.playerId]: info },
   };
   const events: EmittedEvent[] = [
@@ -116,6 +118,9 @@ export function handleJoin(
       joinedAt: ctx.now,
     },
   ];
+  if (isEmptyLobby && state.hostId !== event.playerId) {
+    events.push({ type: 'host.changed', hostId: event.playerId });
+  }
 
   if (nextState.phase === 'LOBBY' && nextState.settings.mode === 'team') {
     const hadLobbyTeams = nextState.lobbyTeams !== undefined;

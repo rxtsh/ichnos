@@ -244,7 +244,7 @@ export class WsGateway {
           const now = Date.now();
           const existing = room.state.players[session.playerId];
           if (existing === undefined) {
-            room.applyEngineEvent(
+            const ownerFrames = room.applyEngineEvent(
               {
                 type: 'player.join',
                 playerId: session.playerId,
@@ -257,9 +257,16 @@ export class WsGateway {
               { now },
               session.playerId,
             );
-            // If join failed (e.g. room_full), return error without attaching socket.
+            // If join failed (e.g. room_full or invalid_team_size), forward the exact error without attaching socket.
             if (room.state.players[session.playerId] === undefined) {
-              this.sendDirectError(ws, 'room_full', 'Room is full');
+              const errFrame = ownerFrames.find((f) => f.type === 'error');
+              const errPayload = errFrame?.payload as
+                { code?: ErrorCode; message?: string } | undefined;
+              this.sendDirectError(
+                ws,
+                errPayload?.code ?? 'room_full',
+                errPayload?.message ?? 'Room is full',
+              );
               return;
             }
           } else if (existing.presence !== 'connected') {
