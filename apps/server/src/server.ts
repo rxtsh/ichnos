@@ -270,18 +270,32 @@ export function createIchnosServer(overrides: Partial<ServerConfig> = {}): Ichno
             const settledData = e.env.data as Record<string, unknown>;
             const rawBoards = settledData['boards'] as
               Readonly<Record<string, readonly Record<string, unknown>[]>> | undefined;
+            const rawStandings = settledData['standings'] as
+              readonly Record<string, unknown>[] | undefined;
+            const maskedBoards: Record<string, readonly Record<string, unknown>[]> = {};
             if (rawBoards !== undefined) {
-              const maskedBoards: Record<string, readonly Record<string, unknown>[]> = {};
               for (const [ownerId, rows] of Object.entries(rawBoards)) {
                 maskedBoards[ownerId] = rows.map((row) => ({ ...row, word: '' }));
               }
-              return {
-                seq: e.seq,
-                kind: e.env.kind,
-                data: { ...settledData, boards: maskedBoards },
-                createdAt: e.createdAt,
-              };
             }
+            const sanitizedStandings =
+              rawStandings !== undefined
+                ? rawStandings.map((s) =>
+                    Object.fromEntries(
+                      Object.entries(s).filter(([k]) => k !== 'hintUsed' && k !== 'hintPenalty'),
+                    ),
+                  )
+                : undefined;
+            return {
+              seq: e.seq,
+              kind: e.env.kind,
+              data: {
+                ...settledData,
+                ...(rawBoards !== undefined ? { boards: maskedBoards } : {}),
+                ...(sanitizedStandings !== undefined ? { standings: sanitizedStandings } : {}),
+              },
+              createdAt: e.createdAt,
+            };
           }
           return { seq: e.seq, kind: e.env.kind, data: e.env.data, createdAt: e.createdAt };
         })

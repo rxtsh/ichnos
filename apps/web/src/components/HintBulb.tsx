@@ -28,12 +28,21 @@ export function HintBulb({
   const remaining = Math.max(0, unlockAt - guessesUsed);
 
   const [open, setOpen] = useState(false);
-  const [shakeSeq, setShakeSeq] = useState(0);
+  const [shaking, setShaking] = useState(false);
   const [justUnlocked, setJustUnlocked] = useState(false);
   const [burstSeq, setBurstSeq] = useState(0);
   const prevUnlockedRef = useRef(isUnlocked);
   const prevRevealedRef = useRef(isRevealed);
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const shakeTimerRef = useRef<number | undefined>(undefined);
+
+  useEffect(() => {
+    return () => {
+      if (shakeTimerRef.current !== undefined) {
+        clearTimeout(shakeTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!prevUnlockedRef.current && isUnlocked) {
@@ -80,7 +89,12 @@ export function HintBulb({
 
   const handleClick = () => {
     if (!isUnlocked) {
-      setShakeSeq((n) => n + 1);
+      setShaking(true);
+      if (shakeTimerRef.current !== undefined) clearTimeout(shakeTimerRef.current);
+      shakeTimerRef.current = window.setTimeout(() => {
+        shakeTimerRef.current = undefined;
+        setShaking(false);
+      }, 300);
       onLockedClick(remaining);
       return;
     }
@@ -96,7 +110,6 @@ export function HintBulb({
   return (
     <div ref={rootRef} className="relative inline-flex items-center">
       <motion.button
-        key={shakeSeq}
         type="button"
         onClick={handleClick}
         aria-label={
@@ -116,13 +129,11 @@ export function HintBulb({
               ? 'Reveal word meaning (-10 pts)'
               : `Unlocks after ${unlockAt} guesses`
         }
-        initial={
-          reduceMotion ? false : shakeSeq > 0 ? { x: 0 } : justUnlocked ? { scale: 0.8 } : false
-        }
+        initial={reduceMotion ? false : justUnlocked ? { scale: 0.8 } : false}
         animate={
           reduceMotion
             ? { scale: 1, x: 0 }
-            : shakeSeq > 0
+            : shaking
               ? { x: [0, -4, 4, -3, 2, 0] }
               : justUnlocked
                 ? { scale: [0.8, 1.18, 1] }
@@ -132,7 +143,7 @@ export function HintBulb({
         transition={
           reduceMotion
             ? { duration: 0 }
-            : shakeSeq > 0
+            : shaking
               ? { duration: 0.28, ease: 'easeInOut' }
               : { duration: 0.32, ease: 'easeOut' }
         }

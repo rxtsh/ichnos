@@ -1,9 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
-function loadHintsMap(): ReadonlyMap<string, string> {
-  const url = new URL('../data/answer-hints.json', import.meta.url);
-  const raw = readFileSync(url, 'utf8');
+function parseHintsMap(raw: string): ReadonlyMap<string, string> {
   const parsed = JSON.parse(raw) as Record<string, string>;
   const map = new Map<string, string>();
   for (const [word, hint] of Object.entries(parsed)) {
@@ -13,7 +11,7 @@ function loadHintsMap(): ReadonlyMap<string, string> {
 }
 
 const HINTS_RAW = readFileSync(new URL('../data/answer-hints.json', import.meta.url), 'utf8');
-const ANSWER_HINTS = loadHintsMap();
+const ANSWER_HINTS = parseHintsMap(HINTS_RAW);
 
 export const HINTS_VERSION = createHash('sha256').update(HINTS_RAW, 'utf8').digest('hex');
 

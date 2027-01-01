@@ -609,7 +609,16 @@ describe('Phase 9 ops endpoints (/metrics, /og, /r/:code meta, /replay)', () => 
       const replayRes = await srv.app.inject({ method: 'GET', url: `/api/rooms/${code}/replay` });
       expect(replayRes.statusCode).toBe(200);
       expect(replayRes.body).not.toContain('hint.revealed');
+      expect(replayRes.body).not.toContain('hintUsed');
+      expect(replayRes.body).not.toContain('hintPenalty');
       expect(replayRes.body).not.toContain(hintText);
+
+      // Out-of-range hint.request roundIndex returns hint_unavailable instead of throwing.
+      p1.send('hint.request', { roundIndex: 5 });
+      const badHintErr = await p1.waitFor(
+        (f) => f.type === 'error' && (f.payload as { code: string }).code === 'hint_unavailable',
+      );
+      expect((badHintErr.payload as { code: string }).code).toBe('hint_unavailable');
 
       // Restart into PRIVATE mode and verify opponent sees neither hint.used nor standing.hintUsed
       room.applyEngineEvent({ type: 'series.restart', playerId: p1Id }, { now: now + 245_000 });

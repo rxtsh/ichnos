@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ProjectedRoomState, ServerEnvelope } from '@ichnos/protocol';
+import { formatHumanDuration } from '../src/lib/format-time.js';
 import { applyServerFrame, type FrameStatePatch } from '../src/store/apply-frame.js';
 
 function makePatch(overrides: Partial<FrameStatePatch> = {}): FrameStatePatch {
@@ -540,5 +541,12 @@ describe('applyServerFrame pendingGuess unlock guards', () => {
     expect(next.room?.series?.rounds[0]?.settled?.meaning).toBe(
       'Put up with something or somebody unpleasant.',
     );
+  });
+
+  it('rounds human durations cleanly across minute boundaries', () => {
+    expect(formatHumanDuration(59_600)).toBe('1 minute');
+    expect(formatHumanDuration(119_700)).toBe('2 minutes');
+    expect(formatHumanDuration(61_200)).toBe('1 minute 1 second');
+    expect(formatHumanDuration(9_400)).toBe('9.4 seconds');
   });
 });

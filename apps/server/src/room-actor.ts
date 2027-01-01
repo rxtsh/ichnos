@@ -519,7 +519,11 @@ export class RoomActor {
 
       case 'hint.request': {
         const p = payload as { roundIndex: number };
-        const secret = this.buildSecretForRound(p.roundIndex);
+        const currentIdx = this.state.series?.current;
+        const secret =
+          currentIdx !== undefined && p.roundIndex === currentIdx
+            ? this.buildSecretForRound(currentIdx)
+            : undefined;
         const hint = secret !== undefined ? getHintForWord(secret.word) : undefined;
         const ownerFrames = this.applyEngineEvent(
           { type: 'hint.request', playerId, roundIndex: p.roundIndex },

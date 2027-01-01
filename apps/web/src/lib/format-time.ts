@@ -27,13 +27,14 @@ export function formatClockTime(timestampMs: number): string {
 export function formatHumanDuration(ms: number): string {
   const clamped = Math.max(0, ms);
   const totalSeconds = clamped / 1000;
-  if (totalSeconds < 60) {
+  if (totalSeconds < 59.5) {
     const rounded =
       totalSeconds < 10 ? totalSeconds.toFixed(1) : Math.round(totalSeconds).toString();
     return `${rounded} ${rounded === '1' || rounded === '1.0' ? 'second' : 'seconds'}`;
   }
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = Math.round(totalSeconds % 60);
+  const roundedTotalSeconds = Math.round(totalSeconds);
+  const minutes = Math.floor(roundedTotalSeconds / 60);
+  const seconds = roundedTotalSeconds % 60;
   const minuteWord = minutes === 1 ? 'minute' : 'minutes';
   if (seconds === 0) {
     return `${minutes} ${minuteWord}`;

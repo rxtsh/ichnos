@@ -381,7 +381,12 @@ export function RulesContent({ onDone }: { readonly onDone?: () => void } = {}) 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
-      if (target !== null && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
+      if (
+        target !== null &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')
+      ) {
+        return;
+      }
       if (e.key === 'ArrowRight') goTo(index + 1);
       if (e.key === 'ArrowLeft') goTo(index - 1);
     };
@@ -389,7 +394,7 @@ export function RulesContent({ onDone }: { readonly onDone?: () => void } = {}) 
     return () => {
       window.removeEventListener('keydown', onKeyDown);
     };
-  });
+  }, [index]);
 
   if (card === undefined) return null;
 

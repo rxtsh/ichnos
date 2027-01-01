@@ -77,6 +77,9 @@ export function RoomPage({ code }: { readonly code: string }) {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (document.querySelector('[role="dialog"][aria-modal="true"]') !== null) {
+        return;
+      }
       const target = e.target as HTMLElement | null;
       if (
         target !== null &&
