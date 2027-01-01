@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { MatchHistoryEntry } from '@ichnos/protocol';
-import { formatClockTime, formatElapsedMs } from '../lib/format-time.js';
+import { formatClockTime, formatHumanDuration, formatOrdinal } from '../lib/format-time.js';
 import { RoundTimeline } from './RoundTimeline.js';
 
 interface MatchHistoryCardProps {
@@ -35,13 +35,13 @@ export function MatchHistoryCard({ code, refreshKey = 0 }: MatchHistoryCardProps
   if (matches.length === 0) return null;
 
   return (
-    <div>
-      <div className="mb-1.5 flex items-center justify-between">
+    <section>
+      <div className="mb-2 flex items-center justify-between">
         <h2
-          className="font-mono text-[11px] font-semibold tracking-wider uppercase"
+          className="font-mono text-xs font-semibold tracking-wider uppercase"
           style={{ color: 'var(--text-muted)' }}
         >
-          Match History ({matches.length})
+          Past matches in this room ({matches.length})
         </h2>
         <button
           type="button"
@@ -49,144 +49,143 @@ export function MatchHistoryCard({ code, refreshKey = 0 }: MatchHistoryCardProps
             setOpen((prev) => !prev);
           }}
           aria-expanded={open}
-          className="btn-quiet h-8 px-2 font-mono text-[11px]"
+          className="btn-secondary h-8 px-3 text-xs"
         >
-          {open ? 'Hide' : 'Show'}
+          {open ? 'Hide history' : 'Show history'}
         </button>
       </div>
 
       {open && (
-        <div className="surface-panel space-y-3 p-5">
+        <div className="space-y-4">
           {matches.map((match, idx) => {
             const isExpanded = expandedMatchId === match.id;
+            const matchNumber = matches.length - idx;
             return (
               <div
                 key={match.id}
-                className="surface-inset overflow-hidden"
+                className="surface-panel overflow-hidden"
                 style={{
-                  outline: isExpanded ? '1px solid var(--border-hover)' : undefined,
+                  borderColor: isExpanded ? 'var(--border-hover)' : 'var(--border-subtle)',
                 }}
               >
-                <button
-                  type="button"
-                  onClick={() => {
-                    setExpandedMatchId(isExpanded ? null : match.id);
-                  }}
-                  aria-expanded={isExpanded}
-                  className="btn-quiet w-full p-3 pb-2 text-left no-underline"
-                >
-                  <div
-                    className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b pb-2 font-mono text-[11px]"
-                    style={{ borderColor: 'var(--border-subtle)' }}
-                  >
-                    <span className="font-bold" style={{ color: 'var(--text-primary)' }}>
-                      Match #{matches.length - idx} · {match.roundCount} round
-                      {match.roundCount === 1 ? '' : 's'}
-                    </span>
-                    <div className="flex items-center gap-2">
-                      <span style={{ color: 'var(--text-muted)' }}>
-                        {formatClockTime(match.completedAt)}
-                      </span>
-                      <span
-                        className="font-mono text-[10px] font-semibold"
-                        style={{ color: isExpanded ? 'var(--accent)' : 'var(--text-secondary)' }}
-                      >
-                        {isExpanded ? 'Hide timeline' : 'View timeline'}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap gap-x-3 gap-y-1 font-mono text-[10px]">
-                    {match.words.map((word, wIdx) => (
-                      <span key={`${match.id}-${wIdx}`} style={{ color: 'var(--accent)' }}>
-                        R{wIdx + 1}: {word}
-                      </span>
-                    ))}
-                  </div>
-                </button>
-
                 <div
-                  onClick={() => {
-                    setExpandedMatchId(isExpanded ? null : match.id);
-                  }}
-                  className="cursor-pointer overflow-x-auto px-3 pb-3"
+                  className="flex flex-wrap items-center justify-between gap-3 border-b p-4 sm:p-5"
+                  style={{ borderColor: 'var(--border-subtle)' }}
                 >
-                  <table className="w-full min-w-[440px] text-left text-[11px]">
-                    <thead>
-                      <tr
-                        className="font-mono text-[10px] uppercase"
-                        style={{ color: 'var(--text-muted)' }}
-                      >
-                        <th className="py-1 pr-2">Player</th>
-                        <th className="px-2 py-1 text-center">Solved</th>
-                        <th className="px-2 py-1 text-right">Avg Time</th>
-                        <th className="px-2 py-1 text-right">Total</th>
-                        <th className="px-2 py-1 text-right">Avg Guesses</th>
-                        <th className="py-1 pl-2 text-right">Pts</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {match.standings.map((s) => (
-                        <tr key={s.playerId}>
-                          <td className="py-1 pr-2">
-                            <span className="inline-flex items-center gap-1.5">
-                              <span
-                                className="font-mono font-bold"
-                                style={{ color: 'var(--accent)' }}
-                              >
-                                #{s.rank}
-                              </span>
-                              {s.avatar.length > 0 && <span aria-hidden="true">{s.avatar}</span>}
-                              <span
-                                className="font-medium"
-                                style={{ color: 'var(--text-primary)' }}
-                              >
-                                {s.name}
-                              </span>
-                            </span>
-                          </td>
-                          <td
-                            className="px-2 py-1 text-center font-mono"
+                  <div>
+                    <h3
+                      className="text-base font-semibold"
+                      style={{ color: 'var(--text-primary)' }}
+                    >
+                      Match {matchNumber} · {match.roundCount}{' '}
+                      {match.roundCount === 1 ? 'round' : 'rounds'}
+                    </h3>
+                    <p className="mt-0.5 text-xs" style={{ color: 'var(--text-muted)' }}>
+                      Finished at {formatClockTime(match.completedAt)}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setExpandedMatchId(isExpanded ? null : match.id);
+                    }}
+                    aria-expanded={isExpanded}
+                    className="btn-secondary h-9 px-3.5 text-xs font-semibold"
+                  >
+                    {isExpanded ? 'Hide timeline' : 'View timeline'}
+                  </button>
+                </div>
+
+                {/* Words list */}
+                <div
+                  className="flex flex-wrap gap-2 border-b px-4 py-3 sm:px-5"
+                  style={{
+                    borderColor: 'var(--border-subtle)',
+                    backgroundColor: 'var(--bg-input)',
+                  }}
+                >
+                  {match.words.map((word, wIdx) => (
+                    <span
+                      key={`${match.id}-${wIdx}`}
+                      className="rounded-[4px] border px-2.5 py-1 font-mono text-xs"
+                      style={{
+                        backgroundColor: 'var(--bg-surface)',
+                        borderColor: 'var(--border-subtle)',
+                        color: 'var(--text-secondary)',
+                      }}
+                    >
+                      Round {wIdx + 1}: <strong style={{ color: 'var(--accent)' }}>{word}</strong>
+                    </span>
+                  ))}
+                </div>
+
+                {/* Clear readable rows */}
+                <div className="space-y-2 p-4 sm:p-5">
+                  {match.standings.map((s) => (
+                    <div
+                      key={s.playerId}
+                      className="surface-inset flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span
+                          className="w-10 font-mono text-sm font-bold"
+                          style={{
+                            color: s.rank === 1 ? 'var(--accent)' : 'var(--text-secondary)',
+                          }}
+                        >
+                          {formatOrdinal(s.rank)}
+                        </span>
+                        {s.avatar.length > 0 && (
+                          <span aria-hidden="true" className="text-lg leading-none">
+                            {s.avatar}
+                          </span>
+                        )}
+                        <div className="min-w-0">
+                          <p
+                            className="truncate text-sm font-semibold"
                             style={{ color: 'var(--text-primary)' }}
                           >
-                            {s.wordsSolved}/{s.roundCount}
-                          </td>
-                          <td
-                            className="px-2 py-1 text-right font-mono"
-                            style={{ color: 'var(--text-secondary)' }}
-                          >
-                            {s.avgSolveMs !== null ? formatElapsedMs(s.avgSolveMs) : '—'}
-                          </td>
-                          <td
-                            className="px-2 py-1 text-right font-mono"
-                            style={{ color: 'var(--text-secondary)' }}
-                          >
-                            {formatElapsedMs(s.totalSolveMs)}
-                          </td>
-                          <td
-                            className="px-2 py-1 text-right font-mono"
-                            style={{ color: 'var(--text-secondary)' }}
-                          >
-                            {s.avgGuesses.toFixed(1)}
-                          </td>
-                          <td
-                            className="py-1 pl-2 text-right font-mono font-bold"
-                            style={{ color: 'var(--accent)' }}
-                          >
-                            {s.totalPoints.toFixed(2)}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                            {s.name}
+                          </p>
+                          <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+                            Solved {s.wordsSolved} of {s.roundCount}{' '}
+                            {s.roundCount === 1 ? 'word' : 'words'} · Average{' '}
+                            {s.avgGuesses.toFixed(1)} guesses
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs sm:text-right">
+                        <span style={{ color: 'var(--text-secondary)' }}>
+                          Average time:{' '}
+                          <strong style={{ color: 'var(--text-primary)' }}>
+                            {s.avgSolveMs !== null ? formatHumanDuration(s.avgSolveMs) : 'None'}
+                          </strong>
+                        </span>
+                        <span style={{ color: 'var(--text-secondary)' }}>
+                          Total time:{' '}
+                          <strong style={{ color: 'var(--text-primary)' }}>
+                            {formatHumanDuration(s.totalSolveMs)}
+                          </strong>
+                        </span>
+                        <span
+                          className="font-mono text-sm font-bold"
+                          style={{ color: 'var(--accent)' }}
+                        >
+                          {s.totalPoints.toFixed(2)} points
+                        </span>
+                      </div>
+                    </div>
+                  ))}
                 </div>
 
                 {isExpanded && (
                   <div
-                    className="border-t p-3"
+                    className="border-t p-4 sm:p-5"
                     style={{
                       borderColor: 'var(--border-subtle)',
-                      backgroundColor: 'var(--bg-surface)',
+                      backgroundColor: 'var(--bg-input)',
                     }}
                   >
                     <RoundTimeline code={code} matchId={match.id} compact />
@@ -197,6 +196,6 @@ export function MatchHistoryCard({ code, refreshKey = 0 }: MatchHistoryCardProps
           })}
         </div>
       )}
-    </div>
+    </section>
   );
 }

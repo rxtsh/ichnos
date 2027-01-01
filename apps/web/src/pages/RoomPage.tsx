@@ -9,6 +9,7 @@ import { LobbyView } from '../components/LobbyView.js';
 import { OpponentsRail } from '../components/OpponentsRail.js';
 import { ReactionBar } from '../components/ReactionBar.js';
 import { ReactionOverlay } from '../components/ReactionOverlay.js';
+import { RoundEndOverlay } from '../components/RoundEndOverlay.js';
 import { RoundSettledView } from '../components/RoundSettledView.js';
 import { SeriesCompleteView } from '../components/SeriesCompleteView.js';
 import { SuddenDeathPopup } from '../components/SuddenDeathPopup.js';
@@ -429,6 +430,7 @@ export function RoomPage({ code }: { readonly code: string }) {
 
       <ReactionOverlay />
       <WinCelebration />
+      <RoundEndOverlay />
       <ChatWidget />
     </main>
   );

@@ -23,3 +23,49 @@ export function formatClockTime(timestampMs: number): string {
     hour12: false,
   });
 }
+
+export function formatHumanDuration(ms: number): string {
+  const clamped = Math.max(0, ms);
+  const totalSeconds = clamped / 1000;
+  if (totalSeconds < 60) {
+    const rounded =
+      totalSeconds < 10 ? totalSeconds.toFixed(1) : Math.round(totalSeconds).toString();
+    return `${rounded} ${rounded === '1' || rounded === '1.0' ? 'second' : 'seconds'}`;
+  }
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = Math.round(totalSeconds % 60);
+  const minuteWord = minutes === 1 ? 'minute' : 'minutes';
+  if (seconds === 0) {
+    return `${minutes} ${minuteWord}`;
+  }
+  const secondWord = seconds === 1 ? 'second' : 'seconds';
+  return `${minutes} ${minuteWord} ${seconds} ${secondWord}`;
+}
+
+export function formatOrdinal(rank: number): string {
+  const mod100 = rank % 100;
+  if (mod100 >= 11 && mod100 <= 13) return `${rank}th`;
+  switch (rank % 10) {
+    case 1:
+      return `${rank}st`;
+    case 2:
+      return `${rank}nd`;
+    case 3:
+      return `${rank}rd`;
+    default:
+      return `${rank}th`;
+  }
+}
+
+export function formatFailureReason(reason?: string): string {
+  switch (reason) {
+    case 'exhausted':
+      return 'Out of guesses';
+    case 'cutoff':
+      return 'Time ran out';
+    case 'abandoned':
+      return 'Left the game';
+    default:
+      return 'Did not finish';
+  }
+}

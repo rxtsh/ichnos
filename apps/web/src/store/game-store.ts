@@ -14,7 +14,13 @@ import {
 import { applyServerFrame } from './apply-frame.js';
 import { isPaletteId, type PaletteId, type ThemeMode } from '../lib/colors.js';
 import { navigate } from '../lib/router.js';
-import { playHintSound, playLoseSound, playWinSound, unlockAudio } from '../lib/sounds.js';
+import {
+  playHintSound,
+  playLoseSound,
+  playTimeUpSound,
+  playWinSound,
+  unlockAudio,
+} from '../lib/sounds.js';
 
 export type ConnectionState =
   'idle' | 'connecting' | 'connected' | 'reconnecting' | 'resynced' | 'failed';
@@ -46,6 +52,8 @@ interface GameStore {
   muted: boolean;
   winCelebrationKey: number;
   lastWinGuessId: string | null;
+  roundEndKey: number;
+  roundEndReason: 'exhausted' | 'timeout' | null;
   chatOpen: boolean;
   chatChannel: ChatChannel;
   unreadChat: number;
@@ -419,7 +427,9 @@ export const useGameStore = create<GameStore>((set, get) => {
       unreadAllChat: nextUnreadAll,
       unreadTeamChat: nextUnreadTeam,
       unreadChat: nextUnreadAll + nextUnreadTeam,
-      ...(shouldResetCelebration ? { winCelebrationKey: 0, lastWinGuessId: null } : {}),
+      ...(shouldResetCelebration
+        ? { winCelebrationKey: 0, lastWinGuessId: null, roundEndKey: 0, roundEndReason: null }
+        : {}),
       ...(frame.type === 'snapshot' || frame.type === 'room.created'
         ? { connState: 'connected', reconnectAttempts: 0, autoResuming: false }
         : {}),
@@ -459,16 +469,42 @@ export const useGameStore = create<GameStore>((set, get) => {
           lastWinGuessId: payload.guessId ?? null,
         }));
         if (!get().muted) playWinSound();
-      } else if (payload.row === 5 && payload.teamId === undefined && !get().muted) {
-        playLoseSound();
+      } else if (payload.row === 5 && payload.teamId === undefined) {
+        set((state) => ({
+          roundEndKey: state.roundEndKey + 1,
+          roundEndReason: 'exhausted',
+        }));
+        if (!get().muted) playLoseSound();
       }
     } else if (
       !isReplay &&
-      !get().muted &&
       frame.type === 'team.exhausted' &&
       (frame.payload as { teamId?: string }).teamId === next.room?.you.teamId
     ) {
-      playLoseSound();
+      set((state) => ({
+        roundEndKey: state.roundEndKey + 1,
+        roundEndReason: 'exhausted',
+      }));
+      if (!get().muted) playLoseSound();
+    } else if (
+      !isReplay &&
+      frame.type === 'round.settled' &&
+      prev.room?.phase === 'ROUND_LIVE' &&
+      prev.room.you.role === 'player'
+    ) {
+      const roundIdx = (frame.payload as { roundIndex?: number }).roundIndex ?? 0;
+      const prevRound = prev.room.series?.rounds.find((r) => r.index === roundIdx);
+      const wasStillRacing =
+        prevRound?.teams !== undefined && prev.room.you.teamId !== undefined
+          ? prevRound.teams[prev.room.you.teamId].status === 'racing'
+          : prevRound?.players[prev.room.you.playerId]?.status === 'racing';
+      if (wasStillRacing) {
+        set((state) => ({
+          roundEndKey: state.roundEndKey + 1,
+          roundEndReason: 'timeout',
+        }));
+        if (!get().muted) playTimeUpSound();
+      }
     }
 
     if (frame.type === 'server.draining') {
@@ -535,6 +571,8 @@ export const useGameStore = create<GameStore>((set, get) => {
     muted: loadMuted(),
     winCelebrationKey: 0,
     lastWinGuessId: null,
+    roundEndKey: 0,
+    roundEndReason: null,
     chatOpen: false,
     chatChannel: 'all',
     unreadChat: 0,
@@ -599,6 +637,8 @@ export const useGameStore = create<GameStore>((set, get) => {
         lastChatPopup: null,
         winCelebrationKey: 0,
         lastWinGuessId: null,
+        roundEndKey: 0,
+        roundEndReason: null,
       });
       try {
         await get().connect();
@@ -627,6 +667,8 @@ export const useGameStore = create<GameStore>((set, get) => {
         lastChatPopup: null,
         winCelebrationKey: 0,
         lastWinGuessId: null,
+        roundEndKey: 0,
+        roundEndReason: null,
       });
       try {
         await get().connect();
@@ -698,6 +740,8 @@ export const useGameStore = create<GameStore>((set, get) => {
         lastSeq: 0,
         winCelebrationKey: 0,
         lastWinGuessId: null,
+        roundEndKey: 0,
+        roundEndReason: null,
       });
     },
 

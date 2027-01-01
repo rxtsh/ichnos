@@ -1,4 +1,14 @@
-export type PaletteId = 'trace' | 'cobalt' | 'synth' | 'forest' | 'crimson' | 'mono';
+export type PaletteId =
+  | 'trace'
+  | 'cobalt'
+  | 'synth'
+  | 'forest'
+  | 'crimson'
+  | 'mono'
+  | 'terracotta'
+  | 'acid'
+  | 'harbor'
+  | 'sakura';
 export type ThemeMode = 'dark' | 'light';
 
 export interface TileStyle {
@@ -57,6 +67,38 @@ export const PALETTES: Readonly<Record<PaletteId, TilePalette>> = {
     P: { hex: '#0EA5E9', fgHex: '#FFFFFF', label: 'present' },
     A: { hex: '#3F3F46', fgHex: '#FFFFFF', label: 'absent' },
   },
+  terracotta: {
+    id: 'terracotta',
+    name: 'Terracotta',
+    description: 'Burnt clay & deep teal',
+    C: { hex: '#C2410C', fgHex: '#FFFFFF', label: 'exact' },
+    P: { hex: '#0F766E', fgHex: '#FFFFFF', label: 'present' },
+    A: { hex: '#44403C', fgHex: '#FFFFFF', label: 'absent' },
+  },
+  acid: {
+    id: 'acid',
+    name: 'Acid',
+    description: 'Lime & magenta',
+    C: { hex: '#65A30D', fgHex: '#FFFFFF', label: 'exact' },
+    P: { hex: '#C026D3', fgHex: '#FFFFFF', label: 'present' },
+    A: { hex: '#3F3F46', fgHex: '#FFFFFF', label: 'absent' },
+  },
+  harbor: {
+    id: 'harbor',
+    name: 'Harbor',
+    description: 'Indigo & brass',
+    C: { hex: '#4F46E5', fgHex: '#FFFFFF', label: 'exact' },
+    P: { hex: '#D97706', fgHex: '#FFFFFF', label: 'present' },
+    A: { hex: '#334155', fgHex: '#FFFFFF', label: 'absent' },
+  },
+  sakura: {
+    id: 'sakura',
+    name: 'Sakura',
+    description: 'Blossom pink & jade',
+    C: { hex: '#DB2777', fgHex: '#FFFFFF', label: 'exact' },
+    P: { hex: '#059669', fgHex: '#FFFFFF', label: 'present' },
+    A: { hex: '#3F3F46', fgHex: '#FFFFFF', label: 'absent' },
+  },
   mono: {
     id: 'mono',
     name: 'Mono',
@@ -73,6 +115,10 @@ export const PALETTE_LIST: readonly TilePalette[] = [
   PALETTES.synth,
   PALETTES.forest,
   PALETTES.crimson,
+  PALETTES.terracotta,
+  PALETTES.acid,
+  PALETTES.harbor,
+  PALETTES.sakura,
   PALETTES.mono,
 ];
 
@@ -83,6 +129,10 @@ export function isPaletteId(value: string | null): value is PaletteId {
     value === 'synth' ||
     value === 'forest' ||
     value === 'crimson' ||
+    value === 'terracotta' ||
+    value === 'acid' ||
+    value === 'harbor' ||
+    value === 'sakura' ||
     value === 'mono'
   );
 }

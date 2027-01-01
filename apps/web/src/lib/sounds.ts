@@ -166,13 +166,48 @@ export function playWinSound(): void {
 }
 
 /**
- * Soft descending minor cadence played when the player exhausts all 6 guesses.
+ * Soft descending minor cadence with subtle low thump when all 6 guesses are exhausted.
  */
 export function playLoseSound(): void {
+  try {
+    const ctx = getAudioContext();
+    if (ctx === null) return;
+    const base = ctx.currentTime;
+
+    playSequence([
+      { freq: 392.0, delay: 0.0, duration: 0.24, gain: 0.085, type: 'triangle' }, // G4
+      { freq: 349.23, delay: 0.16, duration: 0.24, gain: 0.085, type: 'triangle' }, // F4
+      { freq: 311.13, delay: 0.34, duration: 0.28, gain: 0.09, type: 'sine' }, // Eb4
+      { freq: 261.63, delay: 0.56, duration: 0.65, gain: 0.11, type: 'triangle' }, // C4
+      { freq: 130.81, delay: 0.56, duration: 0.72, gain: 0.09, type: 'sine' }, // C3 bass
+    ]);
+
+    const thump = ctx.createOscillator();
+    const env = ctx.createGain();
+    thump.type = 'sine';
+    thump.frequency.setValueAtTime(140, base + 0.56);
+    thump.frequency.exponentialRampToValueAtTime(48, base + 0.92);
+    env.gain.setValueAtTime(0.11, base + 0.56);
+    env.gain.exponentialRampToValueAtTime(0.0001, base + 0.95);
+    thump.connect(env);
+    env.connect(ctx.destination);
+    thump.start(base + 0.56);
+    thump.stop(base + 0.98);
+  } catch {
+    // Never break gameplay if audio is unavailable.
+  }
+}
+
+/**
+ * Distinct clock-bell expiry sound played when round time or sudden death runs out.
+ */
+export function playTimeUpSound(): void {
   playSequence([
-    { freq: 329.63, delay: 0.0, duration: 0.24, gain: 0.09, type: 'sine' }, // E4
-    { freq: 293.66, delay: 0.15, duration: 0.26, gain: 0.09, type: 'sine' }, // D4
-    { freq: 220.0, delay: 0.3, duration: 0.48, gain: 0.1, type: 'triangle' }, // A3
+    { freq: 659.25, delay: 0.0, duration: 0.18, gain: 0.09, type: 'triangle' }, // E5
+    { freq: 659.25, delay: 0.22, duration: 0.22, gain: 0.09, type: 'triangle' }, // E5
+    { freq: 523.25, delay: 0.46, duration: 0.32, gain: 0.09, type: 'sine' }, // C5
+    { freq: 392.0, delay: 0.68, duration: 0.65, gain: 0.1, type: 'triangle' }, // G4
+    { freq: 196.0, delay: 0.68, duration: 0.75, gain: 0.08, type: 'sine' }, // G3
   ]);
 }
 

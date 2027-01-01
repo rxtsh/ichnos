@@ -64,8 +64,8 @@ export function RulesModal({ open, onClose }: RulesModalProps) {
                 Close
               </button>
             </div>
-            <div className="overflow-y-auto p-5">
-              <RulesContent />
+            <div className="overflow-y-auto p-5 sm:p-6">
+              <RulesContent onDone={onClose} />
             </div>
           </motion.div>
         </motion.div>

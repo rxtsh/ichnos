@@ -35,7 +35,7 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
       aria-label="Appearance settings"
     >
       <div
-        className="surface-panel w-full max-w-sm p-5"
+        className="surface-panel max-h-[85dvh] w-full max-w-lg overflow-y-auto p-5"
         onClick={(e) => {
           e.stopPropagation();
         }}
@@ -78,8 +78,7 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
                   }}
                   className="btn-secondary flex h-8 items-center justify-center gap-1.5 text-xs focus-visible:outline-2"
                 >
-                  <span aria-hidden="true">{mode === 'dark' ? '☾' : '☀'}</span>
-                  <span>{mode === 'dark' ? 'Dark' : 'Light'}</span>
+                  <span>{mode === 'dark' ? 'Dark mode' : 'Light mode'}</span>
                 </button>
               );
             })}
@@ -91,7 +90,7 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
             className="mb-2 font-mono text-[11px] font-semibold tracking-wider uppercase"
             style={{ color: 'var(--text-muted)' }}
           >
-            Palette
+            Color Palettes ({PALETTE_LIST.length})
           </p>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {PALETTE_LIST.map((pal) => {

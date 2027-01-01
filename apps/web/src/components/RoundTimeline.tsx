@@ -7,7 +7,12 @@ import {
   type TeamId,
 } from '@ichnos/protocol';
 import { getPalette } from '../lib/colors.js';
-import { formatClockTime, formatPreciseMs } from '../lib/format-time.js';
+import {
+  formatClockTime,
+  formatFailureReason,
+  formatHumanDuration,
+  formatOrdinal,
+} from '../lib/format-time.js';
 import { useGameStore } from '../store/game-store.js';
 
 interface ReplayPlayerMeta {
@@ -118,6 +123,10 @@ export function RoundTimeline({
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    setSelectedRound(0);
+  }, [code, matchId]);
+
+  useEffect(() => {
     let active = true;
     setLoading(true);
     const url =
@@ -127,7 +136,9 @@ export function RoundTimeline({
     fetch(url)
       .then(async (res) => {
         if (!res.ok) {
-          throw new Error(res.status === 409 ? 'Series not complete yet.' : 'Replay not found.');
+          throw new Error(
+            res.status === 409 ? 'Match is not finished yet.' : 'Timeline not found.',
+          );
         }
         return (await res.json()) as {
           players?: Record<string, ReplayPlayerMeta>;
@@ -183,7 +194,7 @@ export function RoundTimeline({
 
   if (error !== null) {
     return (
-      <p className="py-4 text-center font-mono text-xs" style={{ color: 'var(--text-muted)' }}>
+      <p className="py-6 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
         {error}
       </p>
     );
@@ -191,14 +202,14 @@ export function RoundTimeline({
 
   if (loading || activeRound === undefined) {
     return (
-      <p className="py-4 text-center font-mono text-xs" style={{ color: 'var(--text-muted)' }}>
+      <p className="py-6 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
         Loading round timeline...
       </p>
     );
   }
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
       {/* Round selector tabs */}
       <div className="flex flex-wrap gap-2">
         {rounds.map((r) => {
@@ -211,7 +222,7 @@ export function RoundTimeline({
               onClick={() => {
                 setSelectedRound(r.roundIndex);
               }}
-              className="btn-secondary h-8 px-3 font-mono text-xs"
+              className="btn-secondary h-9 px-3.5 text-xs font-semibold"
             >
               Round {r.roundIndex + 1} · {r.word}
             </button>
@@ -220,65 +231,74 @@ export function RoundTimeline({
       </div>
 
       {/* Round summary + chronological timeline */}
-      <div className={compact ? 'surface-inset p-4' : 'surface-panel p-5'}>
+      <div className={compact ? 'surface-inset p-4 sm:p-5' : 'surface-panel p-5 sm:p-6'}>
         <div
-          className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b pb-2.5"
+          className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b pb-3"
           style={{ borderColor: 'var(--border-subtle)' }}
         >
           <div>
-            <p className="font-mono text-[10px] uppercase" style={{ color: 'var(--text-muted)' }}>
-              Round {activeRound.roundIndex + 1} Word
+            <p className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
+              Round {activeRound.roundIndex + 1} hidden word
             </p>
             <p
-              className="font-mono-wordmark text-2xl font-bold tracking-[0.2em]"
+              className="font-mono-wordmark mt-0.5 text-2xl font-bold tracking-[0.2em]"
               style={{ color: 'var(--accent)' }}
             >
               {activeRound.word}
             </p>
           </div>
-          <div className="text-right font-mono text-xs" style={{ color: 'var(--text-muted)' }}>
-            <p>Started</p>
-            <p style={{ color: 'var(--text-primary)' }}>{formatClockTime(activeRound.startedAt)}</p>
+          <div className="text-right text-xs" style={{ color: 'var(--text-muted)' }}>
+            <p>Started at</p>
+            <p className="font-mono text-sm font-medium" style={{ color: 'var(--text-primary)' }}>
+              {formatClockTime(activeRound.startedAt)}
+            </p>
           </div>
         </div>
 
-        {/* Per-player round summary cards with solve time and guess count */}
+        {/* Per-player round summary */}
         {activeRound.standings.length > 0 && (
-          <div className="mb-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mb-5 grid gap-2.5 sm:grid-cols-2">
             {activeRound.standings.map((s) => {
               const meta = getPlayer(s.playerId);
               return (
                 <div
                   key={s.playerId}
-                  className="flex items-center justify-between rounded-[4px] px-3 py-2 text-xs"
+                  className="flex items-center justify-between gap-3 rounded-[4px] px-3.5 py-2.5 text-sm"
                   style={{
                     backgroundColor: compact ? 'var(--bg-surface)' : 'var(--bg-input)',
                   }}
                 >
-                  <div className="flex min-w-0 items-center gap-2">
+                  <div className="flex min-w-0 items-center gap-2.5">
                     <span className="font-mono font-bold" style={{ color: 'var(--accent)' }}>
-                      {s.placement !== undefined ? `#${s.placement}` : 'DNF'}
+                      {s.placement !== undefined ? formatOrdinal(s.placement) : '—'}
                     </span>
                     {meta.avatar.length > 0 && (
-                      <span aria-hidden="true" className="text-base">
+                      <span aria-hidden="true" className="text-lg">
                         {meta.avatar}
                       </span>
                     )}
-                    <span
-                      className="truncate font-semibold"
-                      style={{ color: 'var(--text-primary)' }}
-                    >
-                      {meta.name}
-                    </span>
+                    <div className="min-w-0">
+                      <p
+                        className="truncate font-semibold"
+                        style={{ color: 'var(--text-primary)' }}
+                      >
+                        {meta.name}
+                      </p>
+                      <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+                        {s.solveMs !== undefined
+                          ? `Solved in ${formatHumanDuration(s.solveMs)}`
+                          : formatFailureReason(s.failureReason)}
+                      </p>
+                    </div>
                   </div>
                   <div
-                    className="shrink-0 text-right font-mono text-[11px]"
+                    className="shrink-0 text-right text-xs"
                     style={{ color: 'var(--text-secondary)' }}
                   >
-                    <p>{s.solveMs !== undefined ? formatPreciseMs(s.solveMs) : '—'}</p>
-                    <p style={{ color: 'var(--accent)' }}>
-                      {s.guessesUsed}/6 guesses · {(s.finalScore ?? s.points).toFixed(2)} pts
+                    <p className="font-mono text-sm font-bold" style={{ color: 'var(--accent)' }}>
+                      {(s.finalScore ?? s.points).toFixed(2)} points
                     </p>
+                    <p>{s.guessesUsed} of 6 guesses</p>
                   </div>
                 </div>
               );
@@ -287,14 +307,14 @@ export function RoundTimeline({
         )}
 
         <h3
-          className="mb-2.5 font-mono text-[11px] font-semibold tracking-wider uppercase"
+          className="mb-3 font-mono text-xs font-semibold tracking-wider uppercase"
           style={{ color: 'var(--text-muted)' }}
         >
-          Round Timeline
+          Events in order
         </h3>
 
         <ol
-          className="relative ml-2 space-y-2.5 border-l pl-5"
+          className="relative ml-2 space-y-3 border-l pl-5"
           style={{ borderColor: 'var(--border-strong)' }}
         >
           {activeRound.events.map((ev) => {
@@ -303,9 +323,9 @@ export function RoundTimeline({
             const player = getPlayer(ev.data.playerId);
 
             return (
-              <li key={ev.seq} className="relative text-xs">
+              <li key={ev.seq} className="relative text-sm">
                 <span
-                  className="absolute top-2 -left-[25px] h-2.5 w-2.5 rounded-[2px] border-2"
+                  className="absolute top-2.5 -left-[25px] h-2.5 w-2.5 rounded-[2px] border-2"
                   style={{
                     backgroundColor:
                       t === 'player.solved' || t === 'team.solved'
@@ -324,20 +344,20 @@ export function RoundTimeline({
                 />
 
                 <div
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-[4px] px-3 py-2"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-[4px] px-3.5 py-2.5"
                   style={{
                     backgroundColor: compact ? 'var(--bg-surface)' : 'var(--bg-input)',
                   }}
                 >
                   <div className="flex flex-wrap items-center gap-2">
                     <span
-                      className="rounded-[4px] px-1.5 py-0.5 font-mono text-[10px] font-bold"
+                      className="rounded-[4px] px-2 py-0.5 font-mono text-xs font-semibold"
                       style={{
                         backgroundColor: 'var(--bg-key)',
                         color: 'var(--text-primary)',
                       }}
                     >
-                      +{formatPreciseMs(relMs)}
+                      {relMs < 1000 ? 'Start' : formatHumanDuration(relMs)}
                     </span>
 
                     {t === 'round.started' && (
@@ -350,23 +370,20 @@ export function RoundTimeline({
                       <>
                         {ev.data.teamId !== undefined && (
                           <span
-                            className="font-mono text-[10px] font-bold"
+                            className="text-xs font-semibold"
                             style={{ color: 'var(--text-secondary)' }}
                           >
-                            {getTeamLabel(ev.data.teamId)}
+                            {getTeamLabel(ev.data.teamId)} ·
                           </span>
                         )}
                         <span aria-hidden="true">{player.avatar}</span>
                         <span className="font-semibold" style={{ color: 'var(--text-primary)' }}>
                           {player.name}
                         </span>
-                        <span
-                          className="font-mono text-[11px]"
-                          style={{ color: 'var(--text-muted)' }}
-                        >
-                          Guess {(ev.data.row ?? 0) + 1}/6
+                        <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+                          Guess {(ev.data.row ?? 0) + 1} of 6
                         </span>
-                        <span className="flex items-center gap-0.5" aria-label="Color pattern">
+                        <span className="flex items-center gap-1" aria-label="Color pattern">
                           {(ev.data.pattern ?? []).map((tile, idx) => (
                             <span
                               key={idx}
@@ -384,31 +401,32 @@ export function RoundTimeline({
                       <>
                         <span aria-hidden="true">{player.avatar}</span>
                         <span className="font-bold" style={{ color: 'var(--accent)' }}>
-                          {player.name} solved in {formatPreciseMs(ev.data.solveMs ?? relMs)} (
-                          {(ev.data.row ?? 0) + 1}/6 guesses)
+                          {player.name} solved the word in{' '}
+                          {formatHumanDuration(ev.data.solveMs ?? relMs)} ({(ev.data.row ?? 0) + 1}{' '}
+                          of 6 guesses)
                         </span>
                       </>
                     )}
 
                     {t === 'team.solved' && (
                       <span className="font-bold" style={{ color: 'var(--accent)' }}>
-                        {ev.data.teamId !== undefined ? getTeamLabel(ev.data.teamId) : 'TEAM'}{' '}
-                        solved by {getPlayer(ev.data.solvedBy).name} in{' '}
-                        {formatPreciseMs(ev.data.solveMs ?? relMs)} ({(ev.data.row ?? 0) + 1}/6
-                        guesses)
+                        {ev.data.teamId !== undefined ? getTeamLabel(ev.data.teamId) : 'Team'}{' '}
+                        solved the word (by {getPlayer(ev.data.solvedBy).name}) in{' '}
+                        {formatHumanDuration(ev.data.solveMs ?? relMs)} ({(ev.data.row ?? 0) + 1} of
+                        6 guesses)
                       </span>
                     )}
 
                     {t === 'turn.skipped' && (
                       <span style={{ color: 'var(--text-secondary)' }}>
-                        {player.name}&apos;s turn timed out (quota kept)
+                        {player.name}&apos;s turn timed out (guesses kept)
                       </span>
                     )}
 
                     {t === 'quota.transferred' && (
                       <span style={{ color: palette.P.hex }}>
-                        {getPlayer(ev.data.from).name} stepped away — {ev.data.amount ?? 0} guesses
-                        transferred
+                        {getPlayer(ev.data.from).name} left the round — {ev.data.amount ?? 0}{' '}
+                        {ev.data.amount === 1 ? 'guess' : 'guesses'} passed to teammates
                       </span>
                     )}
 
@@ -416,32 +434,32 @@ export function RoundTimeline({
                       <>
                         <span aria-hidden="true">{player.avatar}</span>
                         <span style={{ color: 'var(--text-secondary)' }}>
-                          {player.name} ran out of guesses (6/6)
+                          {player.name} ran out of guesses (all 6 used)
                         </span>
                       </>
                     )}
 
                     {t === 'team.exhausted' && (
                       <span style={{ color: 'var(--text-secondary)' }}>
-                        {ev.data.teamId !== undefined ? getTeamLabel(ev.data.teamId) : 'TEAM'} ran
-                        out of guesses (6/6)
+                        {ev.data.teamId !== undefined ? getTeamLabel(ev.data.teamId) : 'Team'} ran
+                        out of guesses (all 6 used)
                       </span>
                     )}
 
                     {t === 'sudden_death.started' && (
                       <span className="font-bold" style={{ color: palette.P.hex }}>
-                        ⚡ Sudden Death started
+                        Sudden death countdown started
                       </span>
                     )}
 
                     {t === 'round.settled' && (
                       <span className="font-semibold" style={{ color: 'var(--accent)' }}>
-                        Round settled — word was {ev.data.word}
+                        Round finished — the word was {ev.data.word}
                       </span>
                     )}
                   </div>
 
-                  <span className="font-mono text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                  <span className="font-mono text-xs" style={{ color: 'var(--text-muted)' }}>
                     {formatClockTime(ev.createdAt)}
                   </span>
                 </div>
