@@ -82,6 +82,7 @@ export interface ProjectedRoundState {
   readonly settled?: {
     readonly word: string;
     readonly salt: string;
+    readonly meaning?: string;
     readonly standings: readonly Standing[];
     readonly boards: Readonly<Record<PlayerId, readonly GuessRow[]>>;
   };

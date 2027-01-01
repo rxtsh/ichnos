@@ -8,6 +8,7 @@ import { useGameStore, loadSavedPlayerName } from '../store/game-store.js';
 export function HomePage() {
   const [name, setName] = useState(() => loadSavedPlayerName());
   const [code, setCode] = useState('');
+  const [uniqueVisitors, setUniqueVisitors] = useState<number | null>(null);
   const room = useGameStore((s) => s.room);
   const avatar = useGameStore((s) => s.avatar);
   const setAvatar = useGameStore((s) => s.setAvatar);
@@ -23,6 +24,25 @@ export function HomePage() {
     }
     prevRoomRef.current = room;
   }, [room]);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/visitors', { credentials: 'same-origin' })
+      .then(async (res) => {
+        if (!res.ok) return null;
+        return (await res.json()) as { uniqueVisitors?: number };
+      })
+      .then((data) => {
+        if (!active || typeof data?.uniqueVisitors !== 'number') return;
+        setUniqueVisitors(data.uniqueVisitors);
+      })
+      .catch(() => {
+        // ignore transient errors
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const onCreate = (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -193,6 +213,25 @@ export function HomePage() {
             {' · '}REVEAL <strong style={{ color: 'var(--text-primary)' }}>Instant</strong>
             {' · '}FAIRNESS <strong style={{ color: 'var(--text-primary)' }}>SHA-256</strong>
           </p>
+
+          {uniqueVisitors !== null && (
+            <p
+              className="mt-3 inline-flex items-center gap-2 font-mono text-xs tabular-nums"
+              style={{ color: 'var(--text-secondary)' }}
+            >
+              <span
+                aria-hidden="true"
+                className="h-2 w-2 rounded-full"
+                style={{ backgroundColor: 'var(--accent)' }}
+              />
+              <span>
+                <strong style={{ color: 'var(--text-primary)' }}>
+                  {uniqueVisitors.toLocaleString()}
+                </strong>{' '}
+                unique {uniqueVisitors === 1 ? 'player' : 'players'} visited
+              </span>
+            </p>
+          )}
         </div>
 
         {/* Right connected preview column (desktop only) */}

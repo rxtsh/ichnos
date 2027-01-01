@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { gzipSync } from 'node:zlib';
@@ -5,6 +6,14 @@ import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest }
 import pino, { type Logger } from 'pino';
 import { MAX_PLAYERS } from '@ichnos/engine';
 import type { RoomSummaryResponse } from '@ichnos/protocol';
+import {
+  SESSION_COOKIE_NAME,
+  formatSessionCookie,
+  generateId,
+  parseCookieHeader,
+  signSessionId,
+  verifySessionId,
+} from './codes.js';
 import { loadConfig, type ServerConfig } from './config.js';
 import { openDatabase, type DatabaseHandle } from './db.js';
 import { EventLog } from './event-log.js';
@@ -122,6 +131,20 @@ export function createIchnosServer(overrides: Partial<ServerConfig> = {}): Ichno
   const app = Fastify({ logger: false });
 
   app.get('/healthz', () => ({ status: 'ok' }));
+
+  app.get('/api/visitors', (req, reply) => {
+    const cookies = parseCookieHeader(req.headers.cookie);
+    const verified = verifySessionId(config.cookieSecret, cookies.get(SESSION_COOKIE_NAME));
+    const visitorId = verified ?? generateId();
+    if (verified === undefined) {
+      const signed = signSessionId(config.cookieSecret, visitorId);
+      reply.header('set-cookie', formatSessionCookie(signed, config.secureCookie));
+    }
+    const visitorHash = createHash('sha256').update(visitorId, 'utf8').digest('hex');
+    const uniqueVisitors = eventLog.recordVisitor(visitorHash, Date.now());
+    reply.header('cache-control', 'no-store');
+    return { uniqueVisitors };
+  });
 
   app.get('/robots.txt', (_req, reply) => {
     reply.header('content-type', 'text/plain; charset=utf-8');

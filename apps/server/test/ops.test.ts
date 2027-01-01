@@ -665,4 +665,75 @@ describe('Phase 9 ops endpoints (/metrics, /og, /r/:code meta, /replay)', () => 
       await Promise.all([p1.close(), p2.close()]);
     }
   }, 15_000);
+
+  it('counts unique visitors persistently via signed cookie and always includes meaning on round.settled', async () => {
+    srv = createIchnosServer({ dbPath: ':memory:', logLevel: 'silent', port: 0 });
+    await srv.app.listen({ port: 0, host: '127.0.0.1' });
+    const addr = srv.app.server.address();
+    if (addr === null || typeof addr === 'string') throw new Error('No address');
+    const wsUrl = `ws://127.0.0.1:${addr.port}/ws`;
+
+    // First visitor gets a cookie and count = 1.
+    const v1 = await srv.app.inject({ method: 'GET', url: '/api/visitors' });
+    expect(v1.statusCode).toBe(200);
+    expect(v1.json()).toEqual({ uniqueVisitors: 1 });
+    const v1Cookie = String(v1.headers['set-cookie'] ?? '').split(';')[0] ?? '';
+    expect(v1Cookie).toContain('ichnos_sid=');
+
+    // Repeat visit with same cookie stays at 1.
+    const v1Again = await srv.app.inject({
+      method: 'GET',
+      url: '/api/visitors',
+      headers: { cookie: v1Cookie },
+    });
+    expect(v1Again.json()).toEqual({ uniqueVisitors: 1 });
+
+    // Second distinct visitor increments to 2.
+    const v2 = await srv.app.inject({ method: 'GET', url: '/api/visitors' });
+    expect(v2.json()).toEqual({ uniqueVisitors: 2 });
+
+    // Even with hints OFF and Pro Mode ON, round.settled includes the word's meaning.
+    const p1 = await TestWsClient.connect(wsUrl);
+    try {
+      p1.send('room.create', { name: 'Host' });
+      const created = await p1.waitFor((f) => f.type === 'room.created');
+      const { roomId, playerId } = created.payload as { roomId: string; playerId: string };
+      const room = srv.roomManager.getById(roomId);
+      if (room === undefined) throw new Error('Room missing');
+      const now = Date.now();
+      room.applyEngineEvent(
+        {
+          type: 'settings.update',
+          playerId,
+          settings: { rounds: 1, hints: 'off', hardMode: true },
+        },
+        { now },
+      );
+      room.applyEngineEvent(
+        {
+          type: 'series.start',
+          playerId,
+          seed: 'f'.repeat(64),
+          dictVersion: 'd1',
+          commitment: 'c0',
+        },
+        { now },
+      );
+      room.applyEngineEvent(
+        { type: 'timer.ready_end' },
+        { now: now + 3_000, secret: { word: 'ABIDE', salt: 's0' } },
+      );
+      room.applyEngineEvent(
+        { type: 'timer.hard_cap' },
+        { now: now + 243_000, secret: { word: 'ABIDE', salt: 's0' } },
+      );
+      const settled = await p1.waitFor((f) => f.type === 'round.settled');
+      expect((settled.payload as { word: string; meaning?: string }).word).toBe('ABIDE');
+      expect(
+        ((settled.payload as { meaning?: string }).meaning ?? '').length,
+      ).toBeGreaterThanOrEqual(10);
+    } finally {
+      await p1.close();
+    }
+  }, 15_000);
 });

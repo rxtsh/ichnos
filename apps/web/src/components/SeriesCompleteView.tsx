@@ -194,6 +194,14 @@ export function SeriesCompleteView({ room }: SeriesCompleteViewProps) {
                     {r.scoring.tier} · Target {formatHumanDuration(r.scoring.referenceMs)}
                   </p>
                 )}
+                {r.settled?.meaning !== undefined && (
+                  <p
+                    className="mt-2 text-xs leading-relaxed"
+                    style={{ color: 'var(--text-primary)' }}
+                  >
+                    {r.settled.meaning}
+                  </p>
+                )}
               </div>
             ))}
           </div>

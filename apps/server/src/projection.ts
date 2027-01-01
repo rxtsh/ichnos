@@ -7,6 +7,7 @@ import {
   type RoundState,
   type TeamId,
 } from '@ichnos/engine';
+import { getHintForWord } from '@ichnos/words';
 import type {
   ProjectedPlayerInfo,
   ProjectedPlayerRound,
@@ -210,6 +211,9 @@ function projectRoundFor(
           settled: {
             word: round.settled.word,
             salt: round.settled.salt,
+            ...(getHintForWord(round.settled.word) !== undefined
+              ? { meaning: getHintForWord(round.settled.word) }
+              : {}),
             standings: projectStandingsFor(round.settled.standings, recipient, state, isTeamMode),
             boards: settledBoards,
           },
@@ -426,10 +430,12 @@ export function projectFor(
           ? rows
           : maskGuessRows(rows);
       }
+      const meaning = getHintForWord(event.word);
       return wrap('round.settled', {
         roundIndex: event.roundIndex,
         word: event.word,
         salt: event.salt,
+        ...(meaning !== undefined ? { meaning } : {}),
         standings: projectStandingsFor(event.standings, recipient, state, isTeamMode),
         boards: projectedBoards,
         settledEndsAt: event.settledEndsAt,

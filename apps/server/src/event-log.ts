@@ -1,7 +1,13 @@
-import { and, asc, desc, eq, gt, isNull } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, isNull } from 'drizzle-orm';
 import type { Ctx, DomainEvent, RoomState, Settings } from '@ichnos/engine';
 import type { MatchHistoryEntry, MatchHistoryStanding } from '@ichnos/protocol';
-import { eventsTable, matchHistoryTable, roomsTable, type DatabaseHandle } from './db.js';
+import {
+  eventsTable,
+  matchHistoryTable,
+  roomsTable,
+  visitorsTable,
+  type DatabaseHandle,
+} from './db.js';
 
 export interface StoredLogEntry {
   readonly roomId: string;
@@ -147,6 +153,16 @@ export class EventLog {
 
   touchRoomUpdatedAt(roomId: string, updatedAt: number): void {
     this.handle.db.update(roomsTable).set({ updatedAt }).where(eq(roomsTable.roomId, roomId)).run();
+  }
+
+  recordVisitor(visitorHash: string, now: number): number {
+    this.handle.db
+      .insert(visitorsTable)
+      .values({ visitorHash, firstSeenAt: now })
+      .onConflictDoNothing()
+      .run();
+    const row = this.handle.db.select({ total: count() }).from(visitorsTable).get();
+    return row?.total ?? 0;
   }
 
   recordMatchHistory(entry: {

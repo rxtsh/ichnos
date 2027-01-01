@@ -1077,6 +1077,7 @@ export function applyServerFrame(prev: FrameStatePatch, frame: ServerEnvelope): 
       const roundIndex = Number(p['roundIndex'] ?? 0);
       const word = asStr(p['word']);
       const salt = asStr(p['salt']);
+      const meaning = typeof p['meaning'] === 'string' ? p['meaning'] : undefined;
       const standings = p['standings'] as readonly Standing[];
       const boards = p['boards'] as Readonly<Record<string, readonly GuessRow[]>>;
       const rounds = room.series.rounds.map((r) => {
@@ -1110,7 +1111,13 @@ export function applyServerFrame(prev: FrameStatePatch, frame: ServerEnvelope): 
           return {
             ...r,
             teams: updatedTeams,
-            settled: { word, salt, standings, boards },
+            settled: {
+              word,
+              salt,
+              ...(meaning !== undefined ? { meaning } : {}),
+              standings,
+              boards,
+            },
           };
         }
 
@@ -1139,7 +1146,7 @@ export function applyServerFrame(prev: FrameStatePatch, frame: ServerEnvelope): 
         return {
           ...r,
           players: updatedPlayers,
-          settled: { word, salt, standings, boards },
+          settled: { word, salt, ...(meaning !== undefined ? { meaning } : {}), standings, boards },
         };
       });
       return {

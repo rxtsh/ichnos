@@ -1,3 +1,4 @@
+import { motion, useReducedMotion } from 'motion/react';
 import { type ProjectedRoomState } from '@ichnos/protocol';
 import { tileCssVars } from '../lib/colors.js';
 import { formatFailureReason, formatHumanDuration, formatOrdinal } from '../lib/format-time.js';
@@ -34,6 +35,7 @@ function GuessDots({ used, solved }: { readonly used: number; readonly solved: b
 
 export function RoundSettledView({ room }: RoundSettledViewProps) {
   const skipSettled = useGameStore((s) => s.skipSettled);
+  const reduceMotion = useReducedMotion() === true;
   const series = room.series;
   const round = series?.rounds.find((r) => r.index === series.current);
   const settled = round?.settled;
@@ -85,26 +87,76 @@ export function RoundSettledView({ room }: RoundSettledViewProps) {
         </div>
 
         <div
-          className="flex flex-col items-center gap-2 border-t pt-5"
+          className="flex flex-col items-center gap-3 border-t pt-5"
           style={{ borderColor: 'var(--border-subtle)' }}
         >
           <p
-            className="text-xs font-medium uppercase tracking-wider"
+            className="text-xs font-medium tracking-wider uppercase"
             style={{ color: 'var(--text-muted)' }}
           >
             The hidden word was
           </p>
           <div className="flex gap-2" aria-label={`Hidden word: ${settled.word}`}>
             {Array.from(settled.word).map((letter, idx) => (
-              <span
-                key={idx}
+              <motion.span
+                key={`${round.index}-${idx}`}
+                initial={reduceMotion ? false : { rotateX: 90, opacity: 0, y: 6 }}
+                animate={{ rotateX: 0, opacity: 1, y: 0 }}
+                transition={
+                  reduceMotion
+                    ? { duration: 0 }
+                    : { delay: idx * 0.07, duration: 0.34, ease: 'easeOut' }
+                }
                 className="flex h-12 w-12 items-center justify-center rounded-[4px] font-mono text-2xl font-bold sm:h-14 sm:w-14 sm:text-3xl"
                 style={{ backgroundColor: 'var(--tile-c)', color: 'var(--tile-c-fg)' }}
               >
                 {letter}
-              </span>
+              </motion.span>
             ))}
           </div>
+
+          {settled.meaning !== undefined && settled.meaning.length > 0 && (
+            <motion.div
+              initial={reduceMotion ? false : { opacity: 0, y: 10, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={
+                reduceMotion ? { duration: 0 } : { delay: 0.38, duration: 0.35, ease: 'easeOut' }
+              }
+              className="surface-inset mt-1 flex w-full max-w-lg items-start gap-3 border px-4 py-3 text-left"
+              style={{ borderColor: 'var(--border-subtle)' }}
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                aria-hidden="true"
+                className="mt-0.5 shrink-0"
+                style={{ color: 'var(--accent)' }}
+              >
+                <path
+                  d="M2 5.5A2.5 2.5 0 0 1 4.5 3H11v18H4.5A2.5 2.5 0 0 1 2 18.5v-13ZM22 5.5A2.5 2.5 0 0 0 19.5 3H13v18h6.5a2.5 2.5 0 0 0 2.5-2.5v-13Z"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              <div className="min-w-0">
+                <p
+                  className="font-mono text-[10px] font-bold tracking-wider uppercase"
+                  style={{ color: 'var(--accent)' }}
+                >
+                  Word meaning
+                </p>
+                <p
+                  className="mt-0.5 text-sm leading-relaxed sm:text-base"
+                  style={{ color: 'var(--text-primary)' }}
+                >
+                  {settled.meaning}
+                </p>
+              </div>
+            </motion.div>
+          )}
         </div>
       </section>
 

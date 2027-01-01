@@ -48,6 +48,11 @@ export const matchHistoryTable = sqliteTable(
   (t) => [index('match_history_room_idx').on(t.roomId)],
 );
 
+export const visitorsTable = sqliteTable('visitors', {
+  visitorHash: text('visitor_hash').primaryKey(),
+  firstSeenAt: integer('first_seen_at').notNull(),
+});
+
 export interface DatabaseHandle {
   readonly sqlite: Database.Database;
   readonly db: BetterSQLite3Database;
@@ -95,6 +100,11 @@ export function openDatabase(dbPath: string): DatabaseHandle {
       standings_json TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS match_history_room_idx ON match_history(room_id);
+
+    CREATE TABLE IF NOT EXISTS visitors (
+      visitor_hash TEXT PRIMARY KEY,
+      first_seen_at INTEGER NOT NULL
+    );
   `);
 
   // Safe additive migration for existing SQLite volumes.

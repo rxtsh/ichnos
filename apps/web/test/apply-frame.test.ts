@@ -477,4 +477,68 @@ describe('applyServerFrame pendingGuess unlock guards', () => {
     });
     expect(usedPriv.room?.series?.rounds[0]?.players['p2']?.hintUsed).toBeUndefined();
   });
+
+  it('stores word meaning on settled rounds even when hints are disabled', () => {
+    const base = makePatch({
+      room: {
+        roomId: 'r1',
+        code: '12345',
+        phase: 'ROUND_LIVE',
+        hostId: 'p1',
+        settings: {
+          mode: 'ffa',
+          rounds: 1,
+          difficulty: 'standard',
+          hints: 'off',
+          hardMode: true,
+          suddenDeathS: 120,
+          turnTimeoutS: 30,
+        },
+        players: [
+          { playerId: 'p1', name: 'Alice', presence: 'connected', role: 'player', joinedAt: 1 },
+        ],
+        you: { playerId: 'p1', role: 'player', rttCreditMs: 0 },
+        series: {
+          dictVersion: 'v1',
+          roundCount: 1,
+          current: 0,
+          rounds: [
+            {
+              index: 0,
+              commitment: 'abc',
+              startedAt: 100,
+              hardEndsAt: 240_100,
+              players: {
+                p1: {
+                  status: 'racing',
+                  revealedPatterns: [],
+                  totalRows: 0,
+                  ownRows: [],
+                  points: 0,
+                },
+              },
+            },
+          ],
+        },
+        seq: 1,
+      },
+    });
+    const next = applyServerFrame(base, {
+      v: 1,
+      seq: 2,
+      roomId: 'r1',
+      type: 'round.settled',
+      payload: {
+        roundIndex: 0,
+        word: 'ABIDE',
+        salt: 's0',
+        meaning: 'Put up with something or somebody unpleasant.',
+        standings: [],
+        boards: {},
+      },
+    });
+    expect(next.room?.series?.rounds[0]?.settled?.meaning).toBe(
+      'Put up with something or somebody unpleasant.',
+    );
+  });
 });
