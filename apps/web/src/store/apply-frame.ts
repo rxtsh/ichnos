@@ -217,7 +217,10 @@ export function applyServerFrame(prev: FrameStatePatch, frame: ServerEnvelope): 
     const msg = typeof p['message'] === 'string' ? p['message'] : 'Error';
     const code = typeof p['code'] === 'string' ? p['code'] : '';
     const isNonGuessRateLimit =
-      code === 'rate_limited' && (msg.startsWith('Chat limit') || msg.startsWith('Reaction limit'));
+      code === 'rate_limited' &&
+      (msg.startsWith('Chat limit') ||
+        msg.startsWith('Reaction limit') ||
+        msg.startsWith('Hint limit'));
     return {
       ...prev,
       toast: msg,

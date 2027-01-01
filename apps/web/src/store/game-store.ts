@@ -455,6 +455,7 @@ export const useGameStore = create<GameStore>((set, get) => {
 
     if (!isReplay && frame.type === 'guess.accepted') {
       const payload = frame.payload as {
+        roundIndex?: number;
         guessId?: string;
         row?: number;
         solveMs?: number;
@@ -470,22 +471,37 @@ export const useGameStore = create<GameStore>((set, get) => {
         }));
         if (!get().muted) playWinSound();
       } else if (payload.row === 5 && payload.teamId === undefined) {
-        set((state) => ({
-          roundEndKey: state.roundEndKey + 1,
-          roundEndReason: 'exhausted',
-        }));
-        if (!get().muted) playLoseSound();
+        const roundIdx = payload.roundIndex ?? prev.room?.series?.current ?? 0;
+        const prevRound = prev.room?.series?.rounds.find((r) => r.index === roundIdx);
+        const me = prev.room?.you.playerId;
+        const wasRacing = me !== undefined && prevRound?.players[me]?.status === 'racing';
+        if (wasRacing) {
+          set((state) => ({
+            roundEndKey: state.roundEndKey + 1,
+            roundEndReason: 'exhausted',
+          }));
+          if (!get().muted) playLoseSound();
+        }
       }
     } else if (
       !isReplay &&
       frame.type === 'team.exhausted' &&
       (frame.payload as { teamId?: string }).teamId === next.room?.you.teamId
     ) {
-      set((state) => ({
-        roundEndKey: state.roundEndKey + 1,
-        roundEndReason: 'exhausted',
-      }));
-      if (!get().muted) playLoseSound();
+      const roundIdx = (frame.payload as { roundIndex?: number }).roundIndex ?? 0;
+      const myTeamId = next.room?.you.teamId;
+      const prevRound = prev.room?.series?.rounds.find((r) => r.index === roundIdx);
+      const wasRacing =
+        myTeamId !== undefined &&
+        prevRound?.teams !== undefined &&
+        prevRound.teams[myTeamId].status === 'racing';
+      if (wasRacing) {
+        set((state) => ({
+          roundEndKey: state.roundEndKey + 1,
+          roundEndReason: 'exhausted',
+        }));
+        if (!get().muted) playLoseSound();
+      }
     } else if (
       !isReplay &&
       frame.type === 'round.settled' &&

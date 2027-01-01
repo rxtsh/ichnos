@@ -191,7 +191,7 @@ export class EventLog {
       .select()
       .from(matchHistoryTable)
       .where(eq(matchHistoryTable.roomId, roomId))
-      .orderBy(desc(matchHistoryTable.completedAt))
+      .orderBy(desc(matchHistoryTable.completedAt), desc(matchHistoryTable.id))
       .all();
     return rows.map((row) => ({
       id: row.id,

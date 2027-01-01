@@ -518,6 +518,10 @@ export class RoomActor {
       }
 
       case 'hint.request': {
+        if (!this.limiter.allow(`hint:${playerId}`, RATE_LIMITS.hint, now)) {
+          this.sendError(playerId, 'rate_limited', 'Hint limit: slow down', true, cmdId);
+          return;
+        }
         const p = payload as { roundIndex: number };
         const currentIdx = this.state.series?.current;
         const secret =

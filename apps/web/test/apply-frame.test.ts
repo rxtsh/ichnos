@@ -78,11 +78,22 @@ describe('applyServerFrame pendingGuess unlock guards', () => {
       type: 'error',
       payload: { code: 'rate_limited', message: 'Reaction limit: 10/s', retryable: true },
     };
+    const hintErr: ServerEnvelope = {
+      v: 1,
+      seq: 4,
+      roomId: 'r1',
+      type: 'error',
+      payload: { code: 'rate_limited', message: 'Hint limit: slow down', retryable: true },
+    };
     expect(applyServerFrame(makePatch(), chatErr).pendingGuess).toEqual({
       guessId: 'g1',
       word: 'SLATE',
     });
     expect(applyServerFrame(makePatch(), reactionErr).pendingGuess).toEqual({
+      guessId: 'g1',
+      word: 'SLATE',
+    });
+    expect(applyServerFrame(makePatch(), hintErr).pendingGuess).toEqual({
       guessId: 'g1',
       word: 'SLATE',
     });
