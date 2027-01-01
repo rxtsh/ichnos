@@ -119,7 +119,7 @@ docs/                # FAIRNESS.md, WORDS.md, LOADTEST.md (generated during phas
 - Round ends on the **first** of:
   1. every non-spectator player is finished (solved / exhausted / abandoned),
   2. sudden death: `SUDDEN_DEATH_S` (default 45) after the first solve,
-  3. hard cap: `ROUND_HARD_CAP_S` = 240.
+  3. hard cap: `ROUND_HARD_CAP_S` = 600.
 - Phase flow: `LOBBY → ROUND_READY (3s countdown) → ROUND_LIVE →
   ROUND_SETTLED (8s interstitial, host may skip) → next ROUND_READY |
   SERIES_COMPLETE`.
@@ -532,7 +532,7 @@ Also: `docs/FAIRNESS.md`, `docs/WORDS.md`, `docs/LOADTEST.md`.
 | PROTOCOL_VERSION / subprotocol | `1` / `ichnos.v1` |
 | READY countdown | 3s |
 | SETTLED interstitial | 8s (host skippable) |
-| ROUND_HARD_CAP | 240s |
+| ROUND_HARD_CAP | 600s |
 | SUDDEN_DEATH default | 45s |
 | REVEAL_DELAY default | 4000ms |
 | Spectator extra delay | +10s |

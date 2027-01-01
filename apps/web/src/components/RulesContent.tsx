@@ -337,7 +337,7 @@ const RULE_CARDS: readonly RuleCardSpec[] = [
     points: [
       'Pick Standard (mixed tiers), Easy, Medium, or Hard words for the match.',
       'Pro Mode forces you to reuse every revealed clue — and automatically disables hints.',
-      'Sudden death starts after the first solve or when more than half of players run out of guesses.',
+      'Sudden death starts after the first solve or when more than half run out of guesses. Every round has a 10-minute time limit (hard cap).',
     ],
   },
   {

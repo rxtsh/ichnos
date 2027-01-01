@@ -8,7 +8,7 @@ export const VALID_TEAM_SIZES = [2, 4, 6] as const;
 export const MAX_NAME_LENGTH = 20;
 
 export const READY_COUNTDOWN_MS = 3_000;
-export const ROUND_HARD_CAP_S = 240;
+export const ROUND_HARD_CAP_S = 600;
 export const ROUND_HARD_CAP_MS = ROUND_HARD_CAP_S * 1_000;
 
 export const DEFAULT_GAME_MODE = 'ffa' as const;
