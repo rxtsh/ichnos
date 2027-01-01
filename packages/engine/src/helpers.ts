@@ -1,5 +1,6 @@
 import {
   DEFAULT_GAME_MODE,
+  DEFAULT_HINTS_MODE,
   DEFAULT_ROUNDS,
   DEFAULT_SUDDEN_DEATH_S,
   DEFAULT_TURN_TIMEOUT_S,
@@ -30,10 +31,15 @@ export const DEFAULT_SETTINGS: Settings = {
   mode: DEFAULT_GAME_MODE,
   rounds: DEFAULT_ROUNDS,
   difficulty: DEFAULT_WORD_DIFFICULTY,
+  hints: DEFAULT_HINTS_MODE,
   hardMode: false,
   suddenDeathS: DEFAULT_SUDDEN_DEATH_S,
   turnTimeoutS: DEFAULT_TURN_TIMEOUT_S,
 };
+
+export function areHintsEnabled(settings: Settings): boolean {
+  return !settings.hardMode && settings.hints !== 'off';
+}
 
 export interface CreateRoomParams {
   readonly roomId: string;

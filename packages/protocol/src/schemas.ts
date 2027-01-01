@@ -74,6 +74,8 @@ export const ErrorCodeSchema = z.enum([
   'quota_exhausted',
   'teams_locked',
   'invalid_team_size',
+  'hint_locked',
+  'hint_unavailable',
   'not_host',
   'lobby_only',
   'rate_limited',
@@ -86,6 +88,9 @@ export type ErrorCode = z.infer<typeof ErrorCodeSchema>;
 
 export const ChatChannelSchema = z.enum(['all', 'team']);
 export type ChatChannel = z.infer<typeof ChatChannelSchema>;
+
+export const HintsModeSchema = z.enum(['on', 'off', 'private']);
+export type HintsMode = z.infer<typeof HintsModeSchema>;
 
 export const GameModeSchema = z.enum(['ffa', 'team']);
 export type GameMode = z.infer<typeof GameModeSchema>;
@@ -116,6 +121,7 @@ export const SettingsSchema = z.object({
   mode: GameModeSchema,
   rounds: z.union([z.literal(1), z.literal(3), z.literal(5)]),
   difficulty: WordDifficultySchema,
+  hints: HintsModeSchema,
   hardMode: z.boolean(),
   suddenDeathS: z.union([
     z.literal(30),

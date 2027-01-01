@@ -90,6 +90,7 @@ const eventArb: fc.Arbitrary<{ event: DomainEvent; dt: number; rttCreditMs: numb
             'medium' as const,
             'hard' as const,
           ),
+          hints: fc.constantFrom('on' as const, 'off' as const, 'private' as const),
           hardMode: fc.boolean(),
           suddenDeathS: fc.constantFrom(30 as const, 45 as const, 60 as const, 'off' as const),
           turnTimeoutS: fc.constantFrom(20 as const, 30 as const, 45 as const),

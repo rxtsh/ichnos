@@ -31,6 +31,9 @@ export interface ProjectedPlayerRound {
   readonly revealedPatterns: readonly Pattern[];
   readonly totalRows: number;
   readonly ownRows?: readonly GuessRow[];
+  readonly hintUsed?: boolean;
+  readonly ownHint?: string;
+  readonly hintPenalty?: number;
   readonly solveMs?: number;
   readonly rttCreditMs?: number;
   readonly guessScore?: number;
@@ -48,6 +51,10 @@ export interface ProjectedTeamRound {
   readonly revealedPatterns: readonly Pattern[];
   readonly totalRows: number;
   readonly board?: readonly GuessRow[];
+  readonly hintUsed?: boolean;
+  readonly hintUsedBy?: PlayerId;
+  readonly ownHint?: string;
+  readonly hintPenalty?: number;
   readonly quotas: Readonly<Record<PlayerId, TeamQuota>>;
   readonly turnOrder: readonly PlayerId[];
   readonly activeTurnIndex: number;

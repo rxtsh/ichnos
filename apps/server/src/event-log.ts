@@ -32,6 +32,7 @@ export interface LogEnvelope {
   readonly ctx?: {
     readonly now: number;
     readonly rttCreditMs?: number;
+    readonly hint?: string;
     readonly nextCommitment?: string;
     readonly secret?: { readonly word: string; readonly salt: string };
   };
@@ -193,6 +194,7 @@ export class EventLog {
       mode?: Settings['mode'];
       rounds?: Settings['rounds'];
       difficulty?: Settings['difficulty'];
+      hints?: Settings['hints'];
       hardMode?: boolean;
       suddenDeathS?: Settings['suddenDeathS'];
       turnTimeoutS?: Settings['turnTimeoutS'];
@@ -208,6 +210,9 @@ export class EventLog {
       raw['difficulty'] === 'hard'
     ) {
       out.difficulty = raw['difficulty'];
+    }
+    if (raw['hints'] === 'on' || raw['hints'] === 'off' || raw['hints'] === 'private') {
+      out.hints = raw['hints'];
     }
     if (typeof raw['hardMode'] === 'boolean') out.hardMode = raw['hardMode'];
     if (
@@ -234,6 +239,7 @@ export class EventLog {
     return {
       now: env.ctx.now,
       ...(env.ctx.rttCreditMs !== undefined ? { rttCreditMs: env.ctx.rttCreditMs } : {}),
+      ...(env.ctx.hint !== undefined ? { hint: env.ctx.hint } : {}),
       ...(env.ctx.nextCommitment !== undefined ? { nextCommitment: env.ctx.nextCommitment } : {}),
       ...(env.ctx.secret !== undefined ? { secret: env.ctx.secret } : {}),
     };

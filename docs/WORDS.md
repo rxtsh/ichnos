@@ -72,3 +72,20 @@ For each round:
 3. `round.started` publishes `commitment` only (never `word` or `salt`).
 4. `round.settled` publishes `word` and `salt`.
 5. Clients verify `SHA256(word + ":" + salt) === commitment` (server helper uses `timingSafeEqual`) and display a **verified ✓** badge.
+
+## Answer Hints (`packages/words/data/answer-hints.json`)
+
+- **Coverage:** 100% of the 2,479 answer words (`easy`, `medium`, `hard`). The
+  7,532 guess-only entries in `valid-guesses.txt` are never selected as round
+  targets and do not carry hint definitions.
+- **Provenance & License:** Derived offline from **Princeton WordNet 3.0**
+  (`WNdb-3.0.tar.gz`, BSD-like WordNet License — © 2006 Princeton University;
+  free to use, copy, modify, and distribute with attribution preserved).
+  Entries absent from WordNet 3.0 (pronouns, irregular inflections, interjections,
+  and informal terms) and entries flagged by the spoiler filter were authored
+  directly as original concise clues.
+- **Version Isolation:** `HINTS_VERSION` is hashed separately from `DICT_VERSION`
+  so polishing clue wording never changes word selection or replay hashes.
+- **Runtime Boundary:** Loaded strictly server-side in `@ichnos/words` and never
+  bundled into `apps/web`. Meanings are sent only through `projectFor()` after a
+  player (or team) has executed at least 3 accepted guesses.

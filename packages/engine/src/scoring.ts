@@ -1,4 +1,9 @@
-import { DNF_POINTS, DNF_TIME_PENALTY_MS, SCORING_CONFIG } from './constants.js';
+import {
+  DNF_POINTS,
+  DNF_TIME_PENALTY_MS,
+  HINT_PENALTY_POINTS,
+  SCORING_CONFIG,
+} from './constants.js';
 import type {
   DifficultyTier,
   FailureReason,
@@ -74,6 +79,20 @@ export function calculateScore(
   return { guessScore, timeScore, finalScore };
 }
 
+export function applyHintPenalty(
+  breakdown: ScoreBreakdown,
+  hintUsed: boolean,
+): { readonly breakdown: ScoreBreakdown; readonly hintPenalty: number } {
+  if (!hintUsed) {
+    return { breakdown, hintPenalty: 0 };
+  }
+  const finalScore = Math.max(0, breakdown.finalScore - HINT_PENALTY_POINTS);
+  return {
+    breakdown: { ...breakdown, finalScore },
+    hintPenalty: HINT_PENALTY_POINTS,
+  };
+}
+
 export function sharesPlacement(
   a: number,
   b: number,
@@ -145,6 +164,8 @@ interface SolverEntry {
   readonly solveMs: number;
   readonly guessesUsed: number;
   readonly rttCreditMs: number;
+  readonly hintUsed?: boolean;
+  readonly hintPenalty?: number;
   readonly breakdown: ScoreBreakdown;
 }
 
@@ -202,6 +223,10 @@ function rankSolversAndDnfs(
         timeScore: entry.breakdown.timeScore,
         finalScore: entry.breakdown.finalScore,
         rttCreditMs: entry.rttCreditMs,
+        ...(entry.hintUsed === true ? { hintUsed: true } : {}),
+        ...(entry.hintPenalty !== undefined && entry.hintPenalty > 0
+          ? { hintPenalty: entry.hintPenalty }
+          : {}),
         solveMs: entry.solveMs,
         guessesUsed: entry.guessesUsed,
       });
@@ -251,7 +276,7 @@ export function computeRoundStandings(
     if (pr.status === 'solved' && solveMs !== undefined) {
       const guessesUsed = pr.rows.length;
       const lastRow = pr.rows[pr.rows.length - 1];
-      const breakdown =
+      const rawBreakdown =
         lastRow?.finalScore !== undefined &&
         lastRow.guessScore !== undefined &&
         lastRow.timeScore !== undefined
@@ -260,19 +285,24 @@ export function computeRoundStandings(
               timeScore: lastRow.timeScore,
               finalScore: lastRow.finalScore,
             }
-          : calculateScore(
-              guessesUsed,
-              Math.max(SCORING_CONFIG.minElapsedMs, solveMs),
-              referenceMs,
-              guessWeight,
-              timeWeight,
-            );
+          : applyHintPenalty(
+              calculateScore(
+                guessesUsed,
+                Math.max(SCORING_CONFIG.minElapsedMs, solveMs),
+                referenceMs,
+                guessWeight,
+                timeWeight,
+              ),
+              pr.hintUsed === true,
+            ).breakdown;
+      const hintPenalty = pr.hintUsed === true ? (pr.hintPenalty ?? HINT_PENALTY_POINTS) : 0;
       solvers.push({
         subjectId: playerId,
         solveMs,
         guessesUsed,
         rttCreditMs: lastRow?.rttCreditMs ?? pr.rttCreditMs ?? 0,
-        breakdown,
+        ...(pr.hintUsed === true ? { hintUsed: true, hintPenalty } : {}),
+        breakdown: rawBreakdown,
       });
     } else {
       dnfs.push({
@@ -283,6 +313,7 @@ export function computeRoundStandings(
         guessScore: DNF_SCORE.guessScore,
         timeScore: DNF_SCORE.timeScore,
         finalScore: DNF_SCORE.finalScore,
+        ...(pr.hintUsed === true ? { hintUsed: true } : {}),
         guessesUsed: pr.rows.length,
       });
     }
@@ -330,13 +361,17 @@ export function computeTeamRoundStandings(
               timeScore: lastRow.timeScore,
               finalScore: lastRow.finalScore,
             }
-          : calculateScore(
-              guessesUsed,
-              Math.max(SCORING_CONFIG.minElapsedMs, solveMs),
-              referenceMs,
-              guessWeight,
-              timeWeight,
-            );
+          : applyHintPenalty(
+              calculateScore(
+                guessesUsed,
+                Math.max(SCORING_CONFIG.minElapsedMs, solveMs),
+                referenceMs,
+                guessWeight,
+                timeWeight,
+              ),
+              team.hintUsed === true,
+            ).breakdown;
+      const hintPenalty = team.hintUsed === true ? (team.hintPenalty ?? HINT_PENALTY_POINTS) : 0;
       solvers.push({
         subjectId: teamId,
         teamId,
@@ -345,6 +380,7 @@ export function computeTeamRoundStandings(
         solveMs,
         guessesUsed,
         rttCreditMs: lastRow?.rttCreditMs ?? team.rttCreditMs ?? 0,
+        ...(team.hintUsed === true ? { hintUsed: true, hintPenalty } : {}),
         breakdown,
       });
     } else {
@@ -360,6 +396,7 @@ export function computeTeamRoundStandings(
         guessScore: DNF_SCORE.guessScore,
         timeScore: DNF_SCORE.timeScore,
         finalScore: DNF_SCORE.finalScore,
+        ...(team.hintUsed === true ? { hintUsed: true } : {}),
         guessesUsed: team.board.length,
       });
     }

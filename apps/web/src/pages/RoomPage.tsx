@@ -3,6 +3,7 @@ import { AvatarPicker } from '../components/AvatarPicker.js';
 import { Board } from '../components/Board.js';
 import { ChatWidget } from '../components/ChatWidget.js';
 import { CountdownOverlay } from '../components/CountdownOverlay.js';
+import { HintBulb } from '../components/HintBulb.js';
 import { Keyboard } from '../components/Keyboard.js';
 import { LobbyView } from '../components/LobbyView.js';
 import { OpponentsRail } from '../components/OpponentsRail.js';
@@ -32,6 +33,8 @@ export function RoomPage({ code }: { readonly code: string }) {
   const setInput = useGameStore((s) => s.setInput);
   const backspace = useGameStore((s) => s.backspace);
   const submitGuess = useGameStore((s) => s.submitGuess);
+  const requestHint = useGameStore((s) => s.requestHint);
+  const showToast = useGameStore((s) => s.showToast);
   const handleVisibilityChange = useGameStore((s) => s.handleVisibilityChange);
 
   const [joinName, setJoinName] = useState(() => loadSavedPlayerName());
@@ -298,6 +301,26 @@ export function RoomPage({ code }: { readonly code: string }) {
                   No guesses left
                 </span>
               )}
+              {!isSpectator &&
+                !room.settings.hardMode &&
+                room.settings.hints !== 'off' &&
+                (isTeamRound ? myTeam?.status === 'racing' : myRound?.status === 'racing') && (
+                  <HintBulb
+                    guessesUsed={ownRows.length}
+                    hintText={isTeamRound ? myTeam?.ownHint : myRound?.ownHint}
+                    isTeamMode={isTeamRound}
+                    {...(isTeamRound && myTeam?.hintUsedBy !== undefined
+                      ? {
+                          unlockedByName:
+                            playerNames.get(myTeam.hintUsedBy) ?? myTeam.hintUsedBy.slice(0, 6),
+                        }
+                      : {})}
+                    onRequestHint={requestHint}
+                    onLockedClick={(remaining) => {
+                      showToast(`Hint unlocks after 3 guesses (${remaining} more)`);
+                    }}
+                  />
+                )}
             </div>
 
             {isTeamRound && myTeam !== undefined && !isSpectator && (

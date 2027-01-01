@@ -228,7 +228,7 @@ export function createIchnosServer(overrides: Partial<ServerConfig> = {}): Ichno
             name?: string;
             avatar?: string;
           };
-          if (data.type === 'internal.round.secret') return null;
+          if (data.type === 'internal.round.secret' || data.type === 'hint.revealed') return null;
           if (
             data.type === 'player.joined' &&
             data.playerId !== undefined &&

@@ -18,6 +18,12 @@ const DIFFICULTY_OPTIONS = [
   { value: 'hard' as const, label: 'Hard' },
 ];
 
+const HINTS_OPTIONS = [
+  { value: 'on' as const, label: 'On (-10 pts)' },
+  { value: 'private' as const, label: 'Private (-10)' },
+  { value: 'off' as const, label: 'Off' },
+];
+
 const SUDDEN_DEATH_OPTIONS = [
   { value: 120 as const, label: '2m (120s)' },
   { value: 60 as const, label: '60s' },
@@ -357,7 +363,7 @@ export function LobbyView({ room }: { readonly room: ProjectedRoomState }) {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-5">
             <div className="flex flex-col gap-1">
               <span style={{ color: 'var(--text-secondary)' }}>Rounds</span>
               <ThemedSelect
@@ -385,6 +391,19 @@ export function LobbyView({ room }: { readonly room: ProjectedRoomState }) {
             </div>
 
             <div className="flex flex-col gap-1">
+              <span style={{ color: 'var(--text-secondary)' }}>Hints</span>
+              <ThemedSelect
+                ariaLabel="Hints"
+                disabled={!isHost || room.settings.hardMode}
+                value={room.settings.hardMode ? 'off' : room.settings.hints}
+                options={HINTS_OPTIONS}
+                onChange={(hints) => {
+                  updateSettings({ hints });
+                }}
+              />
+            </div>
+
+            <div className="flex flex-col gap-1">
               <span style={{ color: 'var(--text-secondary)' }}>Sudden Death</span>
               <ThemedSelect
                 ariaLabel="Sudden Death"
@@ -397,7 +416,7 @@ export function LobbyView({ room }: { readonly room: ProjectedRoomState }) {
               />
             </div>
 
-            <div className="flex flex-col gap-1">
+            <div className="col-span-2 flex flex-col gap-1 sm:col-span-1">
               <span style={{ color: 'var(--text-secondary)' }}>Pro Mode</span>
               <button
                 type="button"
@@ -413,6 +432,11 @@ export function LobbyView({ room }: { readonly room: ProjectedRoomState }) {
               </button>
             </div>
           </div>
+          {room.settings.hardMode && (
+            <p className="mt-2 font-mono text-[10px]" style={{ color: 'var(--text-muted)' }}>
+              Hints are automatically disabled in Pro Mode.
+            </p>
+          )}
 
           {isTeamMode && (
             <div className="mt-3 flex flex-col gap-1 text-xs">

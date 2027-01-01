@@ -296,7 +296,10 @@ export class WsGateway {
           const snapshot = projectStateFor(
             room.state,
             { playerId: session.playerId, role },
-            { inactivityExpiresAt: room.inactivityExpiresAt },
+            {
+              inactivityExpiresAt: room.inactivityExpiresAt,
+              getHintForRound: (roundIndex) => room.getHintForRound(roundIndex),
+            },
           );
           if (ws.readyState === 1) {
             ws.send(

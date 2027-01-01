@@ -12,6 +12,7 @@ function makePatch(overrides: Partial<FrameStatePatch> = {}): FrameStatePatch {
       mode: 'ffa',
       rounds: 1,
       difficulty: 'standard',
+      hints: 'on',
       hardMode: false,
       suddenDeathS: 120,
       turnTimeoutS: 30,
@@ -110,6 +111,7 @@ describe('applyServerFrame pendingGuess unlock guards', () => {
           mode: 'ffa',
           rounds: 1,
           difficulty: 'standard',
+          hints: 'on',
           hardMode: false,
           suddenDeathS: 120,
           turnTimeoutS: 30,
@@ -177,6 +179,7 @@ describe('applyServerFrame pendingGuess unlock guards', () => {
           mode: 'team',
           rounds: 1,
           difficulty: 'standard',
+          hints: 'on',
           hardMode: false,
           suddenDeathS: 120,
           turnTimeoutS: 30,
@@ -270,6 +273,7 @@ describe('applyServerFrame pendingGuess unlock guards', () => {
           mode: 'ffa',
           rounds: 1,
           difficulty: 'standard',
+          hints: 'on',
           hardMode: false,
           suddenDeathS: 120,
           turnTimeoutS: 30,
@@ -343,6 +347,7 @@ describe('applyServerFrame pendingGuess unlock guards', () => {
           mode: 'team',
           rounds: 1,
           difficulty: 'standard',
+          hints: 'on',
           hardMode: false,
           suddenDeathS: 120,
           turnTimeoutS: 30,
@@ -390,6 +395,7 @@ describe('applyServerFrame pendingGuess unlock guards', () => {
           mode: 'ffa',
           rounds: 1,
           difficulty: 'standard',
+          hints: 'on',
           hardMode: false,
           suddenDeathS: 120,
           turnTimeoutS: 30,
@@ -397,5 +403,78 @@ describe('applyServerFrame pendingGuess unlock guards', () => {
       },
     });
     expect(toFfa.chat.map((m) => m.text)).toEqual(['hello all']);
+  });
+
+  it('handles hint.revealed and gates hint.used by settings.hints', () => {
+    const baseRoom: ProjectedRoomState = {
+      roomId: 'r1',
+      code: '12345',
+      phase: 'ROUND_LIVE',
+      hostId: 'p1',
+      settings: {
+        mode: 'ffa',
+        rounds: 1,
+        difficulty: 'standard',
+        hints: 'on',
+        hardMode: false,
+        suddenDeathS: 120,
+        turnTimeoutS: 30,
+      },
+      players: [
+        { playerId: 'p1', name: 'Alice', presence: 'connected', role: 'player', joinedAt: 1 },
+        { playerId: 'p2', name: 'Bob', presence: 'connected', role: 'player', joinedAt: 2 },
+      ],
+      you: { playerId: 'p1', role: 'player', rttCreditMs: 0 },
+      series: {
+        dictVersion: 'v1',
+        roundCount: 1,
+        current: 0,
+        rounds: [
+          {
+            index: 0,
+            commitment: 'abc',
+            startedAt: 100,
+            hardEndsAt: 240_100,
+            players: {
+              p1: { status: 'racing', revealedPatterns: [], totalRows: 3, ownRows: [], points: 0 },
+              p2: { status: 'racing', revealedPatterns: [], totalRows: 3, points: 0 },
+            },
+          },
+        ],
+      },
+      seq: 1,
+    };
+    const base = makePatch({ room: baseRoom });
+
+    const revealed = applyServerFrame(base, {
+      v: 1,
+      seq: 2,
+      roomId: 'r1',
+      type: 'hint.revealed',
+      payload: { roundIndex: 0, playerId: 'p1', usedBy: 'p1', hint: 'Test clue.' },
+    });
+    expect(revealed.room?.series?.rounds[0]?.players['p1']?.ownHint).toBe('Test clue.');
+    expect(revealed.room?.series?.rounds[0]?.players['p1']?.hintUsed).toBe(true);
+
+    const usedOn = applyServerFrame(revealed, {
+      v: 1,
+      seq: 3,
+      roomId: 'r1',
+      type: 'hint.used',
+      payload: { roundIndex: 0, playerId: 'p2' },
+    });
+    expect(usedOn.room?.series?.rounds[0]?.players['p2']?.hintUsed).toBe(true);
+
+    const privateBase = makePatch({
+      room: { ...baseRoom, settings: { ...baseRoom.settings, hints: 'private' } },
+    });
+    const usedPriv = applyServerFrame(privateBase, {
+      v: 1,
+      seq: 4,
+      roomId: 'r1',
+      type: 'hint.used',
+      payload: { roundIndex: 0, playerId: 'p2' },
+    });
+    expect(usedPriv.room?.series?.rounds[0]?.players['p2']?.hintUsed).toBeUndefined();
   });
 });

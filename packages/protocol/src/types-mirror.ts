@@ -81,6 +81,8 @@ export interface Standing {
   readonly timeScore?: number;
   readonly finalScore?: number;
   readonly rttCreditMs?: number;
+  readonly hintUsed?: boolean;
+  readonly hintPenalty?: number;
   readonly solveMs?: number;
   readonly guessesUsed: number;
 }

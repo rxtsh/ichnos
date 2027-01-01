@@ -1,4 +1,5 @@
 import { handleGuessSubmit } from './handlers/guess.js';
+import { handleHintRequest } from './handlers/hint.js';
 import {
   handleJoin,
   handleLeave,
@@ -39,6 +40,8 @@ export function reduce(state: RoomState, event: DomainEvent, ctx: Ctx): ReduceRe
       return handleSeriesStart(state, event, ctx);
     case 'guess.submit':
       return handleGuessSubmit(state, event, ctx);
+    case 'hint.request':
+      return handleHintRequest(state, event, ctx);
     case 'round.skip_settled':
       return handleSkipSettled(state, event, ctx);
     case 'series.restart':

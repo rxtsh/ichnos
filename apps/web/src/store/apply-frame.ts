@@ -823,6 +823,82 @@ export function applyServerFrame(prev: FrameStatePatch, frame: ServerEnvelope): 
       };
     }
 
+    case 'hint.revealed': {
+      if (room.series === undefined) return prev;
+      const roundIndex = Number(p['roundIndex'] ?? 0);
+      const teamId = typeof p['teamId'] === 'string' ? (p['teamId'] as TeamId) : undefined;
+      const usedBy = asStr(p['usedBy']);
+      const hint = asStr(p['hint']);
+      const me = room.you.playerId;
+
+      const rounds = room.series.rounds.map((r) => {
+        if (r.index !== roundIndex) return r;
+        if (teamId !== undefined && r.teams !== undefined) {
+          const team = r.teams[teamId];
+          return {
+            ...r,
+            teams: {
+              ...r.teams,
+              [teamId]: {
+                ...team,
+                hintUsed: true,
+                hintUsedBy: usedBy,
+                ownHint: hint,
+              },
+            },
+          };
+        }
+        const pr = r.players[me];
+        if (pr === undefined) return r;
+        return {
+          ...r,
+          players: {
+            ...r.players,
+            [me]: {
+              ...pr,
+              hintUsed: true,
+              ownHint: hint,
+            },
+          },
+        };
+      });
+      return {
+        ...prev,
+        announcement: `Hint unlocked: ${hint}`,
+        room: { ...room, seq: frame.seq, series: { ...room.series, rounds } },
+      };
+    }
+
+    case 'hint.used': {
+      if (room.series === undefined || room.settings.hints !== 'on') return prev;
+      const roundIndex = Number(p['roundIndex'] ?? 0);
+      const teamId = typeof p['teamId'] === 'string' ? (p['teamId'] as TeamId) : undefined;
+      const playerId = asStr(p['playerId']);
+
+      const rounds = room.series.rounds.map((r) => {
+        if (r.index !== roundIndex) return r;
+        if (teamId !== undefined && r.teams !== undefined) {
+          return {
+            ...r,
+            teams: {
+              ...r.teams,
+              [teamId]: { ...r.teams[teamId], hintUsed: true },
+            },
+          };
+        }
+        const pr = r.players[playerId];
+        if (pr === undefined) return r;
+        return {
+          ...r,
+          players: {
+            ...r.players,
+            [playerId]: { ...pr, hintUsed: true },
+          },
+        };
+      });
+      return { ...prev, room: { ...room, seq: frame.seq, series: { ...room.series, rounds } } };
+    }
+
     case 'guess.rejected': {
       const code = asStr(p['code'], 'invalid_payload');
       const labels: Readonly<Record<string, string>> = {
@@ -1017,6 +1093,10 @@ export function applyServerFrame(prev: FrameStatePatch, frame: ServerEnvelope): 
               board,
               revealedPatterns: board.map((b) => b.pattern),
               totalRows: board.length,
+              ...(s.hintUsed === true ? { hintUsed: true } : {}),
+              ...(s.hintPenalty !== undefined && s.hintPenalty > 0
+                ? { hintPenalty: s.hintPenalty }
+                : {}),
               ...(s.solvedBy !== undefined ? { solvedBy: s.solvedBy } : {}),
               ...(s.solveMs !== undefined ? { solveMs: s.solveMs } : {}),
               ...(s.rttCreditMs !== undefined ? { rttCreditMs: s.rttCreditMs } : {}),
@@ -1037,11 +1117,16 @@ export function applyServerFrame(prev: FrameStatePatch, frame: ServerEnvelope): 
         const updatedPlayers = { ...r.players };
         for (const s of standings) {
           const board = boards[s.playerId] ?? [];
+          const prevPr = updatedPlayers[s.playerId];
           updatedPlayers[s.playerId] = {
             status: s.status,
             revealedPatterns: board.map((b) => b.pattern),
             totalRows: board.length,
             ownRows: board,
+            ...(s.hintUsed === true || prevPr?.hintUsed === true ? { hintUsed: true } : {}),
+            ...(s.hintPenalty !== undefined && s.hintPenalty > 0
+              ? { hintPenalty: s.hintPenalty }
+              : {}),
             ...(s.solveMs !== undefined ? { solveMs: s.solveMs } : {}),
             ...(s.rttCreditMs !== undefined ? { rttCreditMs: s.rttCreditMs } : {}),
             ...(s.guessScore !== undefined ? { guessScore: s.guessScore } : {}),

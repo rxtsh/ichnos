@@ -36,6 +36,7 @@ const MOCK_ROOM: ProjectedRoomState = {
     mode: 'team',
     rounds: 3,
     difficulty: 'standard',
+    hints: 'on',
     hardMode: false,
     suddenDeathS: 120,
     turnTimeoutS: 30,

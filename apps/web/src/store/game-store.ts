@@ -14,7 +14,7 @@ import {
 import { applyServerFrame } from './apply-frame.js';
 import { isPaletteId, type PaletteId, type ThemeMode } from '../lib/colors.js';
 import { navigate } from '../lib/router.js';
-import { playLoseSound, playWinSound, unlockAudio } from '../lib/sounds.js';
+import { playHintSound, playLoseSound, playWinSound, unlockAudio } from '../lib/sounds.js';
 
 export type ConnectionState =
   'idle' | 'connecting' | 'connected' | 'reconnecting' | 'resynced' | 'failed';
@@ -73,6 +73,8 @@ interface GameStore {
   setInput: (raw: string) => void;
   backspace: () => void;
   submitGuess: () => void;
+  requestHint: () => void;
+  showToast: (message: string) => void;
   sendChat: (text: string, channel?: ChatChannel) => void;
   sendReaction: (emoji: ReactionEmoji, targetPlayerId?: string) => void;
   setPalette: (paletteId: PaletteId) => void;
@@ -432,6 +434,15 @@ export const useGameStore = create<GameStore>((set, get) => {
       clearSession(prev.desiredRoomCode);
     }
 
+    if (
+      !isReplay &&
+      !get().muted &&
+      frame.type === 'hint.revealed' &&
+      (frame.payload as { usedBy?: string }).usedBy === next.room?.you.playerId
+    ) {
+      playHintSound();
+    }
+
     if (!isReplay && frame.type === 'guess.accepted') {
       const payload = frame.payload as {
         guessId?: string;
@@ -770,6 +781,20 @@ export const useGameStore = create<GameStore>((set, get) => {
       const word = s.currentInput;
       set({ pendingGuess: { guessId, word }, toast: null });
       sendRaw('guess.submit', { roundIndex: series.current, guessId, word });
+    },
+
+    requestHint: () => {
+      const s = get();
+      if (!s.muted) unlockAudio();
+      const room = s.room;
+      const series = room?.series;
+      if (room === null || series === undefined || room.phase !== 'ROUND_LIVE') return;
+      if (room.settings.hardMode || room.settings.hints === 'off') return;
+      sendRaw('hint.request', { roundIndex: series.current });
+    },
+
+    showToast: (message) => {
+      set({ toast: message });
     },
 
     sendChat: (text, channel) => {

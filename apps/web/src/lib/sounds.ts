@@ -175,3 +175,13 @@ export function playLoseSound(): void {
     { freq: 220.0, delay: 0.3, duration: 0.48, gain: 0.1, type: 'triangle' }, // A3
   ]);
 }
+
+/**
+ * Short warm glass-chime played when revealing a hint bulb.
+ */
+export function playHintSound(): void {
+  playSequence([
+    { freq: 587.33, delay: 0.0, duration: 0.22, gain: 0.075, type: 'sine' }, // D5
+    { freq: 880.0, delay: 0.07, duration: 0.32, gain: 0.065, type: 'triangle' }, // A5
+  ]);
+}

@@ -66,6 +66,14 @@ export const GuessSubmitCommandSchema = z.object({
   }),
 });
 
+export const HintRequestCommandSchema = z.object({
+  ...CmdBase,
+  type: z.literal('hint.request'),
+  payload: z.object({
+    roundIndex: z.number().int().min(0).max(10),
+  }),
+});
+
 export const RoundSkipSettledCommandSchema = z.object({
   ...CmdBase,
   type: z.literal('round.skip_settled'),
@@ -141,6 +149,7 @@ export const ClientCommandSchema = z.discriminatedUnion('type', [
   SettingsUpdateCommandSchema,
   SeriesStartCommandSchema,
   GuessSubmitCommandSchema,
+  HintRequestCommandSchema,
   RoundSkipSettledCommandSchema,
   SeriesRestartCommandSchema,
   VoteKickCastCommandSchema,

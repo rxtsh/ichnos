@@ -94,9 +94,16 @@ export function RulesContent() {
           </li>
           <li>
             Host configures <strong>Rounds</strong> (1, 3, or 5), <strong>Difficulty</strong>{' '}
-            (Standard mix, or all Easy, Medium, or Hard words), <strong>Sudden Death</strong>{' '}
-            (default 2m / 120s, or 60s, 45s, 30s, off), and <strong>Pro Mode</strong> (must reuse
-            revealed hints) in the lobby.
+            (Standard mix, or all Easy, Medium, or Hard words), <strong>Hints</strong> (On, Private,
+            or Off), <strong>Sudden Death</strong> (default 2m / 120s, or 60s, 45s, 30s, off), and{' '}
+            <strong>Pro Mode</strong> (must reuse revealed clues; disables hints) in the lobby.
+          </li>
+          <li>
+            <strong>Word Hints:</strong> after <strong>3 accepted guesses</strong>, click the bulb
+            button to reveal a spoiler-free meaning of the round&apos;s word (costs{' '}
+            <strong>−10 pts</strong> if solved). In <strong>On</strong> mode opponents see a tiny
+            bulb icon when used; in <strong>Private</strong> mode usage stays hidden. In Team Mode
+            the hint is shared across the whole team once 3 team guesses are executed.
           </li>
           <li>
             Each game starts with a quick <strong>3-second countdown</strong>. After a round ends,

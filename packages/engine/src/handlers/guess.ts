@@ -12,7 +12,12 @@ import {
   getCurrentRound,
   withUpdatedRound,
 } from '../helpers.js';
-import { buildRoundScoringConfig, calculateScore, elapsedMs } from '../scoring.js';
+import {
+  applyHintPenalty,
+  buildRoundScoringConfig,
+  calculateScore,
+  elapsedMs,
+} from '../scoring.js';
 import { scheduleTimer, suddenDeathKey } from '../timers.js';
 import type {
   Ctx,
@@ -111,6 +116,7 @@ export function handleGuessSubmit(
   let solveMs: number | undefined;
   let creditApplied: number | undefined;
   let scoreBreakdown: { guessScore: number; timeScore: number; finalScore: number } | undefined;
+  let hintPenaltyApplied = 0;
   if (solved) {
     const credit = clampRttCredit(ctx.rttCreditMs);
     creditApplied = credit;
@@ -125,13 +131,16 @@ export function handleGuessSubmit(
         state.settings.hardMode,
         state.settings.difficulty,
       );
-    scoreBreakdown = calculateScore(
+    const rawScore = calculateScore(
       rowIndex + 1,
       solveMs,
       scoring.referenceMs,
       scoring.guessWeight,
       scoring.timeWeight,
     );
+    const penalized = applyHintPenalty(rawScore, playerRound.hintUsed === true);
+    scoreBreakdown = penalized.breakdown;
+    hintPenaltyApplied = penalized.hintPenalty;
   }
 
   const newRow: GuessRow = {
@@ -182,6 +191,7 @@ export function handleGuessSubmit(
           guessScore: scoreBreakdown.guessScore,
           timeScore: scoreBreakdown.timeScore,
           finalScore: scoreBreakdown.finalScore,
+          ...(hintPenaltyApplied > 0 ? { hintPenalty: hintPenaltyApplied } : {}),
         }
       : {}),
   };

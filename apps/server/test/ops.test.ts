@@ -510,4 +510,159 @@ describe('Phase 9 ops endpoints (/metrics, /og, /r/:code meta, /replay)', () => 
       await Promise.all(clients.map((c) => c.close()));
     }
   }, 15_000);
+
+  it('enforces hint unlock, on/private opponent visibility, and strips hint.revealed from /replay', async () => {
+    srv = createIchnosServer({ dbPath: ':memory:', logLevel: 'silent', port: 0 });
+    await srv.app.listen({ port: 0, host: '127.0.0.1' });
+    const addr = srv.app.server.address();
+    if (addr === null || typeof addr === 'string') throw new Error('No address');
+    const wsUrl = `ws://127.0.0.1:${addr.port}/ws`;
+
+    const p1 = await TestWsClient.connect(wsUrl);
+    const p2 = await TestWsClient.connect(wsUrl);
+    try {
+      p1.send('room.create', { name: 'P1' });
+      const created = await p1.waitFor((f) => f.type === 'room.created');
+      const {
+        roomId,
+        code,
+        playerId: p1Id,
+      } = created.payload as {
+        roomId: string;
+        code: string;
+        playerId: string;
+      };
+      const room = srv.roomManager.getById(roomId);
+      if (room === undefined) throw new Error('Room missing');
+
+      p2.send('room.join', { code, name: 'P2' });
+      await p2.waitFor((f) => f.type === 'snapshot');
+
+      // Mode: ON
+      p1.send('settings.update', { rounds: 1, hints: 'on' });
+      await p1.waitFor((f) => f.type === 'settings.updated');
+      const now = Date.now();
+      room.applyEngineEvent(
+        {
+          type: 'series.start',
+          playerId: p1Id,
+          seed: 'd'.repeat(64),
+          dictVersion: 'd1',
+          commitment: 'c0',
+        },
+        { now },
+      );
+      room.applyEngineEvent(
+        { type: 'timer.ready_end' },
+        { now: now + 3_000, secret: { word: 'ABIDE', salt: 's0' } },
+      );
+      await p1.waitFor((f) => f.type === 'round.started');
+
+      // Before 3 guesses -> hint_locked
+      p1.send('hint.request', { roundIndex: 0 });
+      const locked = await p1.waitFor((f) => f.type === 'error');
+      expect((locked.payload as { code: string }).code).toBe('hint_locked');
+
+      // Execute 3 non-solving guesses directly on actor (bypass 1/s rate limit for speed)
+      const guesses = ['SLATE', 'AUDIO', 'PLUMB'];
+      for (let i = 0; i < 3; i++) {
+        room.applyEngineEvent(
+          {
+            type: 'guess.submit',
+            playerId: p1Id,
+            roundIndex: 0,
+            guessId: `g-${i}`,
+            word: guesses[i] ?? 'SLATE',
+          },
+          { now: now + 4_000 + i * 1_000, secret: { word: 'ABIDE', salt: 's0' } },
+        );
+      }
+
+      p1.send('hint.request', { roundIndex: 0 });
+      const rev = await p1.waitFor((f) => f.type === 'hint.revealed');
+      const hintText = (rev.payload as { hint: string }).hint;
+      expect(hintText.length).toBeGreaterThanOrEqual(10);
+
+      // Opponent sees hint.used (no text!) in 'on' mode
+      const used = await p2.waitFor((f) => f.type === 'hint.used');
+      expect((used.payload as { playerId: string }).playerId).toBe(p1Id);
+      expect(p2.received.some((f) => f.type === 'hint.revealed')).toBe(false);
+
+      // Reconnect snapshot includes ownHint for p1 only
+      const p1SnapFrames: string[] = [];
+      room.sendSnapshot(p1Id, {
+        bufferedAmount: 0,
+        readyState: 1,
+        send: (raw: string) => p1SnapFrames.push(raw),
+        close: () => {
+          // noop
+        },
+      });
+      expect(p1SnapFrames.join('')).toContain(hintText);
+
+      // Settle round and confirm /api/rooms/:code/replay omits hint.revealed
+      room.applyEngineEvent(
+        { type: 'timer.hard_cap' },
+        { now: now + 243_000, secret: { word: 'ABIDE', salt: 's0' } },
+      );
+      room.applyEngineEvent({ type: 'round.skip_settled', playerId: p1Id }, { now: now + 244_000 });
+      const replayRes = await srv.app.inject({ method: 'GET', url: `/api/rooms/${code}/replay` });
+      expect(replayRes.statusCode).toBe(200);
+      expect(replayRes.body).not.toContain('hint.revealed');
+      expect(replayRes.body).not.toContain(hintText);
+
+      // Restart into PRIVATE mode and verify opponent sees neither hint.used nor standing.hintUsed
+      room.applyEngineEvent({ type: 'series.restart', playerId: p1Id }, { now: now + 245_000 });
+      await p2.waitFor((f) => f.type === 'series.restarted');
+      room.applyEngineEvent(
+        { type: 'settings.update', playerId: p1Id, settings: { hints: 'private' } },
+        { now: now + 246_000 },
+      );
+      const p2StartIdx = p2.received.length;
+      room.applyEngineEvent(
+        {
+          type: 'series.start',
+          playerId: p1Id,
+          seed: 'e'.repeat(64),
+          dictVersion: 'd1',
+          commitment: 'c1',
+        },
+        { now: now + 247_000 },
+      );
+      room.applyEngineEvent(
+        { type: 'timer.ready_end' },
+        { now: now + 250_000, secret: { word: 'ACORN', salt: 's1' } },
+      );
+      for (let i = 0; i < 3; i++) {
+        room.applyEngineEvent(
+          {
+            type: 'guess.submit',
+            playerId: p1Id,
+            roundIndex: 0,
+            guessId: `p-${i}`,
+            word: guesses[i] ?? 'SLATE',
+          },
+          { now: now + 251_000 + i * 1_000, secret: { word: 'ACORN', salt: 's1' } },
+        );
+      }
+      room.applyEngineEvent(
+        { type: 'hint.request', playerId: p1Id, roundIndex: 0 },
+        { now: now + 255_000, hint: 'The nut of an oak tree.' },
+      );
+      room.applyEngineEvent(
+        { type: 'timer.hard_cap' },
+        { now: now + 490_000, secret: { word: 'ACORN', salt: 's1' } },
+      );
+      const p2Settled = await p2.waitFor((f) => f.type === 'round.settled', 5_000, p2StartIdx);
+      const newP2Frames = p2.received.slice(p2StartIdx);
+      expect(newP2Frames.some((f) => f.type === 'hint.used')).toBe(false);
+      expect(newP2Frames.some((f) => f.type === 'hint.revealed')).toBe(false);
+      const standings = (p2Settled.payload as { standings: Record<string, unknown>[] }).standings;
+      const p1Standing = standings.find((s) => s['playerId'] === p1Id);
+      expect(p1Standing?.['hintUsed']).toBeUndefined();
+      expect(p1Standing?.['hintPenalty']).toBeUndefined();
+    } finally {
+      await Promise.all([p1.close(), p2.close()]);
+    }
+  }, 15_000);
 });

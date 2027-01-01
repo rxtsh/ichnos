@@ -33,6 +33,7 @@ import {
   PING_INTERVAL_MS,
   createRoundSecret,
   generateSeriesSeed,
+  getHintForWord,
   isValidWord,
   recordRttSample,
   selectRoundWord,
@@ -153,6 +154,11 @@ export class RoomActor {
     for (const socket of this.sockets.values()) {
       this.sendRaw(socket, frame, 'control');
     }
+  }
+
+  getHintForRound(roundIndex: number): string | undefined {
+    const secret = this.buildSecretForRound(roundIndex);
+    return secret !== undefined ? getHintForWord(secret.word) : undefined;
   }
 
   getSecretForTest(roundIndex: number): RoundSecret | undefined {
@@ -292,6 +298,10 @@ export class RoomActor {
         pingByPlayer: this.getPingMap(),
         rttCreditMs: this.getRttCreditMs(playerId),
         inactivityExpiresAt: this.inactivityExpiresAt,
+        getHintForRound: (roundIndex) => {
+          const secret = this.buildSecretForRound(roundIndex);
+          return secret !== undefined ? getHintForWord(secret.word) : undefined;
+        },
       },
     );
     this.sendRaw(
@@ -501,6 +511,19 @@ export class RoomActor {
         const ownerFrames = this.applyEngineEvent(
           { type: 'player.rename', playerId, name: p.name },
           { now },
+          playerId,
+        );
+        this.storeDedupeFrames(playerId, cmdId, ownerFrames);
+        break;
+      }
+
+      case 'hint.request': {
+        const p = payload as { roundIndex: number };
+        const secret = this.buildSecretForRound(p.roundIndex);
+        const hint = secret !== undefined ? getHintForWord(secret.word) : undefined;
+        const ownerFrames = this.applyEngineEvent(
+          { type: 'hint.request', playerId, roundIndex: p.roundIndex },
+          { now, ...(hint !== undefined ? { hint } : {}) },
           playerId,
         );
         this.storeDedupeFrames(playerId, cmdId, ownerFrames);
@@ -885,6 +908,7 @@ export class RoomActor {
         ctx: {
           now: ctx.now,
           ...(ctx.rttCreditMs !== undefined ? { rttCreditMs: ctx.rttCreditMs } : {}),
+          ...(ctx.hint !== undefined ? { hint: ctx.hint } : {}),
           ...(ctx.nextCommitment !== undefined ? { nextCommitment: ctx.nextCommitment } : {}),
           ...(ctx.secret !== undefined ? { secret: ctx.secret } : {}),
         },

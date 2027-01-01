@@ -25,6 +25,7 @@ export interface ProjectStateExtras {
   readonly pingByPlayer?: ReadonlyMap<PlayerId, number>;
   readonly rttCreditMs?: number;
   readonly inactivityExpiresAt?: number;
+  readonly getHintForRound?: (roundIndex: number) => string | undefined;
 }
 
 function isSameTeam(state: RoomState, recipientId: PlayerId, teamId: TeamId): boolean {
@@ -53,13 +54,47 @@ function canViewBoardLetters(
   return boardOwnerId === recipientId;
 }
 
+function projectStandingsFor(
+  standings: readonly NonNullable<RoundState['settled']>['standings'][number][],
+  recipient: ProjectionRecipient,
+  state: RoomState,
+  isTeamMode: boolean,
+): readonly NonNullable<RoundState['settled']>['standings'][number][] {
+  if (state.settings.hints !== 'private') return standings;
+  return standings.map((s) => {
+    const isOwn = isTeamMode
+      ? s.teamId !== undefined && isSameTeam(state, recipient.playerId, s.teamId)
+      : s.playerId === recipient.playerId;
+    if (isOwn || (s.hintUsed === undefined && s.hintPenalty === undefined)) return s;
+    return {
+      playerId: s.playerId,
+      ...(s.teamId !== undefined ? { teamId: s.teamId } : {}),
+      ...(s.solvedBy !== undefined ? { solvedBy: s.solvedBy } : {}),
+      ...(s.memberStats !== undefined ? { memberStats: s.memberStats } : {}),
+      status: s.status,
+      ...(s.failureReason !== undefined ? { failureReason: s.failureReason } : {}),
+      ...(s.placement !== undefined ? { placement: s.placement } : {}),
+      points: s.points,
+      ...(s.guessScore !== undefined ? { guessScore: s.guessScore } : {}),
+      ...(s.timeScore !== undefined ? { timeScore: s.timeScore } : {}),
+      ...(s.finalScore !== undefined ? { finalScore: s.finalScore } : {}),
+      ...(s.rttCreditMs !== undefined ? { rttCreditMs: s.rttCreditMs } : {}),
+      ...(s.solveMs !== undefined ? { solveMs: s.solveMs } : {}),
+      guessesUsed: s.guessesUsed,
+    };
+  });
+}
+
 function projectRoundFor(
   round: RoundState,
   recipient: ProjectionRecipient,
   state: RoomState,
+  extras: ProjectStateExtras,
 ): ProjectedRoundState {
   const isSettled = round.settled !== undefined;
+  const isTeamMode = round.teams !== undefined;
   const players: Record<PlayerId, ProjectedPlayerRound> = {};
+  const roundHint = extras.getHintForRound?.(round.index);
 
   for (const [playerId, pr] of Object.entries(round.players)) {
     const isOwner = playerId === recipient.playerId;
@@ -71,12 +106,18 @@ function projectRoundFor(
     const timeScore = pr.timeScore ?? lastRow?.timeScore;
     const finalScore = pr.finalScore ?? lastRow?.finalScore;
     const rttCredit = pr.rttCreditMs ?? lastRow?.rttCreditMs;
+    const showHintUsed = pr.hintUsed === true && (isOwner || state.settings.hints === 'on');
 
     players[playerId] = {
       status: pr.status,
       revealedPatterns,
       totalRows: pr.rows.length,
       ...(isOwner ? { ownRows: pr.rows } : {}),
+      ...(showHintUsed ? { hintUsed: true } : {}),
+      ...(isOwner && pr.hintUsed === true && roundHint !== undefined ? { ownHint: roundHint } : {}),
+      ...(isOwner && pr.hintPenalty !== undefined && pr.hintPenalty > 0
+        ? { hintPenalty: pr.hintPenalty }
+        : {}),
       ...(lastSolveMs !== undefined ? { solveMs: lastSolveMs } : {}),
       ...(isOwner && rttCredit !== undefined ? { rttCreditMs: rttCredit } : {}),
       ...(isSettled && guessScore !== undefined ? { guessScore } : {}),
@@ -101,6 +142,7 @@ function projectRoundFor(
       const timeScore = team.timeScore ?? lastRow?.timeScore;
       const finalScore = team.finalScore ?? lastRow?.finalScore;
       const rttCredit = team.rttCreditMs ?? lastRow?.rttCreditMs;
+      const showHintUsed = team.hintUsed === true && (sameTeam || state.settings.hints === 'on');
 
       teams[teamId] = {
         teamId,
@@ -110,6 +152,14 @@ function projectRoundFor(
         revealedPatterns: team.board.map((r) => r.pattern),
         totalRows: team.board.length,
         ...(sameTeam ? { board: team.board } : {}),
+        ...(showHintUsed ? { hintUsed: true } : {}),
+        ...(sameTeam && team.hintUsedBy !== undefined ? { hintUsedBy: team.hintUsedBy } : {}),
+        ...(sameTeam && team.hintUsed === true && roundHint !== undefined
+          ? { ownHint: roundHint }
+          : {}),
+        ...(sameTeam && team.hintPenalty !== undefined && team.hintPenalty > 0
+          ? { hintPenalty: team.hintPenalty }
+          : {}),
         quotas: team.quotas,
         turnOrder: team.turnOrder,
         activeTurnIndex: team.activeTurnIndex,
@@ -160,7 +210,7 @@ function projectRoundFor(
           settled: {
             word: round.settled.word,
             salt: round.settled.salt,
-            standings: round.settled.standings,
+            standings: projectStandingsFor(round.settled.standings, recipient, state, isTeamMode),
             boards: settledBoards,
           },
         }
@@ -212,7 +262,7 @@ export function projectStateFor(
             roundCount: state.series.roundCount,
             current: state.series.current,
             ...(state.series.teams !== undefined ? { teams: state.series.teams } : {}),
-            rounds: state.series.rounds.map((r) => projectRoundFor(r, recipient, state)),
+            rounds: state.series.rounds.map((r) => projectRoundFor(r, recipient, state, extras)),
             ...(state.series.finalStandings !== undefined
               ? { finalStandings: state.series.finalStandings }
               : {}),
@@ -284,6 +334,28 @@ export function projectFor(
         roundIndex: event.roundIndex,
         guessId: event.guessId,
         code: event.code,
+      });
+
+    case 'hint.revealed':
+      if (event.teamId !== undefined) {
+        if (!isSameTeam(state, recipient.playerId, event.teamId)) return null;
+      } else if (recipient.playerId !== event.playerId) {
+        return null;
+      }
+      return wrap('hint.revealed', {
+        roundIndex: event.roundIndex,
+        playerId: event.playerId,
+        ...(event.teamId !== undefined ? { teamId: event.teamId } : {}),
+        usedBy: event.usedBy,
+        hint: event.hint,
+      });
+
+    case 'hint.used':
+      if (state.settings.hints !== 'on') return null;
+      return wrap('hint.used', {
+        roundIndex: event.roundIndex,
+        playerId: event.playerId,
+        ...(event.teamId !== undefined ? { teamId: event.teamId } : {}),
       });
 
     case 'error':
@@ -358,7 +430,7 @@ export function projectFor(
         roundIndex: event.roundIndex,
         word: event.word,
         salt: event.salt,
-        standings: event.standings,
+        standings: projectStandingsFor(event.standings, recipient, state, isTeamMode),
         boards: projectedBoards,
         settledEndsAt: event.settledEndsAt,
       });

@@ -3,6 +3,7 @@ import { TEAM_LABELS, type ProjectedRoomState, type TeamId } from '@ichnos/proto
 import { tileCssVars } from '../lib/colors.js';
 import { formatElapsedMs } from '../lib/format-time.js';
 import { useGameStore } from '../store/game-store.js';
+import { HintUsedIcon } from './HintBulb.js';
 import { QuotaPips } from './TeamTurnBanner.js';
 
 interface OpponentsRailProps {
@@ -55,9 +56,17 @@ function TeamRailSection({
       }}
     >
       <div className="mb-1.5 flex items-center justify-between gap-1 font-mono text-[11px]">
-        <span className="truncate font-bold" style={{ color: 'var(--text-primary)' }}>
-          {team.label || TEAM_LABELS[teamId]}
-          {isMyTeam ? ' · you' : ''}
+        <span
+          className="flex min-w-0 items-center gap-1 truncate font-bold"
+          style={{ color: 'var(--text-primary)' }}
+        >
+          <span className="truncate">
+            {team.label || TEAM_LABELS[teamId]}
+            {isMyTeam ? ' · you' : ''}
+          </span>
+          {!room.settings.hardMode && room.settings.hints === 'on' && team.hintUsed === true && (
+            <HintUsedIcon />
+          )}
         </span>
         {isSolved && (
           <span
@@ -236,7 +245,12 @@ export function OpponentsRail({ room }: OpponentsRailProps) {
                 className="mt-1.5 flex items-center justify-between font-mono text-[10px]"
                 style={{ color: 'var(--text-muted)' }}
               >
-                <span>{totalRows}/6</span>
+                <span className="inline-flex items-center gap-1">
+                  <span>{totalRows}/6</span>
+                  {!room.settings.hardMode &&
+                    room.settings.hints === 'on' &&
+                    pr?.hintUsed === true && <HintUsedIcon />}
+                </span>
                 <span>
                   {opp.pingMs !== undefined
                     ? `${opp.pingMs}ms`

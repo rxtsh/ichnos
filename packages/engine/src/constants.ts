@@ -14,8 +14,12 @@ export const ROUND_HARD_CAP_MS = ROUND_HARD_CAP_S * 1_000;
 export const DEFAULT_GAME_MODE = 'ffa' as const;
 export const DEFAULT_ROUNDS = 3;
 export const DEFAULT_WORD_DIFFICULTY = 'standard' as const;
+export const DEFAULT_HINTS_MODE = 'on' as const;
 export const DEFAULT_SUDDEN_DEATH_S = 120;
 export const DEFAULT_TURN_TIMEOUT_S = 30 as const;
+
+export const HINT_UNLOCK_GUESSES = 3;
+export const HINT_PENALTY_POINTS = 10;
 
 export const PRESENCE_GRACE_MS = 60_000;
 export const EMPTY_ROOM_TTL_MS = 5 * 60_000;
@@ -48,6 +52,7 @@ export const DNF_TIME_PENALTY_MS = SCORING_CONFIG.dnfSeriesElapsedMs;
 export const ALLOWED_GAME_MODES = ['ffa', 'team'] as const;
 export const ALLOWED_ROUNDS = [1, 3, 5] as const;
 export const ALLOWED_WORD_DIFFICULTIES = ['standard', 'easy', 'medium', 'hard'] as const;
+export const ALLOWED_HINTS_MODES = ['on', 'off', 'private'] as const;
 export const ALLOWED_SUDDEN_DEATH_S = [30, 45, 60, 120, 'off'] as const;
 export const ALLOWED_TURN_TIMEOUT_S = [20, 30, 45] as const;
 

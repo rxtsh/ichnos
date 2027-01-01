@@ -41,6 +41,7 @@ function makeCtx(now: number, overrides: Partial<Ctx> = {}): Ctx {
 function setupLiveRoom(settings?: {
   mode?: 'ffa' | 'team';
   rounds?: 1 | 3 | 5;
+  hints?: 'on' | 'off' | 'private';
   hardMode?: boolean;
   suddenDeathS?: 30 | 45 | 60 | 120 | 'off';
   turnTimeoutS?: 20 | 30 | 45;
@@ -483,6 +484,7 @@ describe('engine lifecycle & edge cases', () => {
           mode: 'ffa',
           rounds: 5,
           difficulty: 'standard',
+          hints: 'on',
           hardMode: true,
           suddenDeathS: 'off',
           turnTimeoutS: 20,
@@ -494,10 +496,138 @@ describe('engine lifecycle & edge cases', () => {
       mode: 'ffa',
       rounds: 5,
       difficulty: 'standard',
+      hints: 'on',
       hardMode: true,
       suddenDeathS: 'off',
       turnTimeoutS: 20,
     });
+  });
+
+  it('enforces 3-guess hint unlock, -10 penalty, private mode, and Pro Mode auto-disable', () => {
+    const HINT = 'A small fruit.';
+    let state = setupLiveRoom({ hints: 'on', hardMode: false });
+
+    // 0 guesses -> locked
+    const locked0 = reduce(
+      state,
+      { type: 'hint.request', playerId: 'p1', roundIndex: 0 },
+      { ...makeCtx(5_000), hint: HINT },
+    );
+    expect(locked0.events).toEqual([
+      {
+        type: 'error',
+        playerId: 'p1',
+        code: 'hint_locked',
+        message: 'Hint unlocks after 3 guesses (3 more)',
+      },
+    ]);
+
+    // 3 non-solving guesses
+    const words = ['SLATE', 'AUDIO', 'PLUMB'];
+    for (let i = 0; i < 3; i++) {
+      state = reduce(
+        state,
+        {
+          type: 'guess.submit',
+          playerId: 'p1',
+          roundIndex: 0,
+          guessId: `hg-${i}`,
+          word: words[i] ?? 'SLATE',
+        },
+        makeCtx(5_000 + i * 1_000),
+      ).state;
+    }
+
+    // Now unlocks; hint text never enters RoomState
+    const unlocked = reduce(
+      state,
+      { type: 'hint.request', playerId: 'p1', roundIndex: 0 },
+      { ...makeCtx(9_000), hint: HINT },
+    );
+    expect(JSON.stringify(unlocked.state)).not.toContain(HINT);
+    expect(unlocked.events.some((e) => e.type === 'hint.revealed')).toBe(true);
+    expect(unlocked.events.some((e) => e.type === 'hint.used')).toBe(true);
+
+    // Retry is idempotent (no duplicate hint.used)
+    const retry = reduce(
+      unlocked.state,
+      { type: 'hint.request', playerId: 'p1', roundIndex: 0 },
+      { ...makeCtx(9_500), hint: HINT },
+    );
+    expect(retry.events.some((e) => e.type === 'hint.revealed')).toBe(true);
+    expect(retry.events.some((e) => e.type === 'hint.used')).toBe(false);
+
+    // Solve with hint -> -10 penalty vs no-hint p2 solving in same guesses/time
+    const withoutHint = reduce(
+      setupLiveRoom({ hints: 'on', hardMode: false }),
+      { type: 'guess.submit', playerId: 'p2', roundIndex: 0, guessId: 'w1', word: 'CRANE' },
+      makeCtx(10_000),
+    ).state;
+    const p1Solve = reduce(
+      unlocked.state,
+      { type: 'guess.submit', playerId: 'p1', roundIndex: 0, guessId: 'hs', word: 'CRANE' },
+      makeCtx(10_000),
+    );
+    const p1HintedScore = p1Solve.state.series?.rounds[0]?.players['p1']?.finalScore ?? 0;
+    const p1Penalty = p1Solve.state.series?.rounds[0]?.players['p1']?.hintPenalty ?? 0;
+    expect(p1Penalty).toBe(10);
+    expect(p1HintedScore).toBeGreaterThanOrEqual(0);
+    expect(withoutHint.series?.rounds[0]?.players['p2']?.hintPenalty).toBeUndefined();
+
+    // Compare against identical 4-guess unhinted solve -> exact -10 delta
+    let unhinted = setupLiveRoom({ hints: 'on', hardMode: false });
+    for (let i = 0; i < 3; i++) {
+      unhinted = reduce(
+        unhinted,
+        {
+          type: 'guess.submit',
+          playerId: 'p1',
+          roundIndex: 0,
+          guessId: `ug-${i}`,
+          word: words[i] ?? 'SLATE',
+        },
+        makeCtx(5_000 + i * 1_000),
+      ).state;
+    }
+    const unhintedSolve = reduce(
+      unhinted,
+      { type: 'guess.submit', playerId: 'p1', roundIndex: 0, guessId: 'us', word: 'CRANE' },
+      makeCtx(10_000),
+    );
+    const rawScore = unhintedSolve.state.series?.rounds[0]?.players['p1']?.finalScore ?? 0;
+    expect(p1HintedScore).toBeCloseTo(Math.max(0, rawScore - 10), 6);
+
+    // Private mode suppresses hint.used broadcast
+    let priv = setupLiveRoom({ hints: 'private', hardMode: false });
+    for (let i = 0; i < 3; i++) {
+      priv = reduce(
+        priv,
+        {
+          type: 'guess.submit',
+          playerId: 'p1',
+          roundIndex: 0,
+          guessId: `pg-${i}`,
+          word: words[i] ?? 'SLATE',
+        },
+        makeCtx(5_000 + i * 1_000),
+      ).state;
+    }
+    const privRes = reduce(
+      priv,
+      { type: 'hint.request', playerId: 'p1', roundIndex: 0 },
+      { ...makeCtx(9_000), hint: HINT },
+    );
+    expect(privRes.events.some((e) => e.type === 'hint.revealed')).toBe(true);
+    expect(privRes.events.some((e) => e.type === 'hint.used')).toBe(false);
+
+    // Pro Mode auto-disables hints even when settings.hints is 'on'
+    const proState = setupLiveRoom({ hints: 'on', hardMode: true });
+    const proRes = reduce(
+      proState,
+      { type: 'hint.request', playerId: 'p1', roundIndex: 0 },
+      { ...makeCtx(5_000), hint: HINT },
+    );
+    expect(proRes.events[0]).toMatchObject({ type: 'error', code: 'hint_unavailable' });
   });
 
   it('always emits pattern.revealed synchronously immediately after guess.accepted (zero delay)', () => {

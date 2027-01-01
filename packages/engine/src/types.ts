@@ -15,6 +15,7 @@ export type RoundStatus = 'racing' | 'solved' | 'exhausted' | 'dnf';
 export type FailureReason = 'exhausted' | 'cutoff' | 'abandoned';
 export type DifficultyTier = 'easy' | 'medium' | 'hard';
 export type WordDifficulty = 'standard' | DifficultyTier;
+export type HintsMode = 'on' | 'off' | 'private';
 
 export interface RoundScoringConfig {
   readonly tier: DifficultyTier;
@@ -41,6 +42,8 @@ export type EngineErrorCode =
   | 'quota_exhausted'
   | 'teams_locked'
   | 'invalid_team_size'
+  | 'hint_locked'
+  | 'hint_unavailable'
   | 'not_host'
   | 'lobby_only'
   | 'room_full'
@@ -50,6 +53,7 @@ export interface Settings {
   readonly mode: GameMode;
   readonly rounds: 1 | 3 | 5;
   readonly difficulty: WordDifficulty;
+  readonly hints: HintsMode;
   readonly hardMode: boolean;
   readonly suddenDeathS: 30 | 45 | 60 | 120 | 'off';
   readonly turnTimeoutS: TurnTimeoutS;
@@ -79,6 +83,8 @@ export interface PlayerRound {
   readonly status: RoundStatus;
   readonly rows: readonly GuessRow[];
   readonly revealedRows: number;
+  readonly hintUsed?: boolean;
+  readonly hintPenalty?: number;
   readonly placement?: number;
   readonly points: number;
   readonly guessScore?: number;
@@ -120,6 +126,9 @@ export interface TeamRound {
   readonly teamId: TeamId;
   readonly board: readonly GuessRow[];
   readonly revealedRows: number;
+  readonly hintUsed?: boolean;
+  readonly hintUsedBy?: PlayerId;
+  readonly hintPenalty?: number;
   readonly quotas: Readonly<Record<PlayerId, TeamQuota>>;
   readonly turnOrder: readonly PlayerId[];
   readonly activeTurnIndex: number;
@@ -147,6 +156,8 @@ export interface Standing {
   readonly timeScore?: number;
   readonly finalScore?: number;
   readonly rttCreditMs?: number;
+  readonly hintUsed?: boolean;
+  readonly hintPenalty?: number;
   readonly solveMs?: number;
   readonly guessesUsed: number;
 }
@@ -211,6 +222,7 @@ export interface RoundSecret {
 export interface Ctx {
   readonly now: number;
   readonly secret?: RoundSecret;
+  readonly hint?: string;
   readonly nextCommitment?: string;
   readonly rttCreditMs?: number;
   readonly isValidWord?: (word: string) => boolean;
@@ -270,6 +282,11 @@ export type InboundEvent =
       readonly roundIndex: number;
       readonly guessId: string;
       readonly word: string;
+    }
+  | {
+      readonly type: 'hint.request';
+      readonly playerId: PlayerId;
+      readonly roundIndex: number;
     }
   | { readonly type: 'round.skip_settled'; readonly playerId: PlayerId }
   | { readonly type: 'series.restart'; readonly playerId: PlayerId }
@@ -395,6 +412,20 @@ export type EmittedEvent =
       readonly roundIndex: number;
       readonly guessId: string;
       readonly code: EngineErrorCode;
+    }
+  | {
+      readonly type: 'hint.revealed';
+      readonly roundIndex: number;
+      readonly playerId: PlayerId;
+      readonly teamId?: TeamId;
+      readonly usedBy: PlayerId;
+      readonly hint: string;
+    }
+  | {
+      readonly type: 'hint.used';
+      readonly roundIndex: number;
+      readonly playerId: PlayerId;
+      readonly teamId?: TeamId;
     }
   | {
       readonly type: 'pattern.revealed';

@@ -57,6 +57,7 @@ export function settleRound(state: RoomState, round: RoundState, ctx: Ctx): Redu
         ...(standing?.timeScore !== undefined ? { timeScore: standing.timeScore } : {}),
         ...(standing?.finalScore !== undefined ? { finalScore: standing.finalScore } : {}),
         ...(standing?.rttCreditMs !== undefined ? { rttCreditMs: standing.rttCreditMs } : {}),
+        ...(standing?.hintPenalty !== undefined ? { hintPenalty: standing.hintPenalty } : {}),
       };
     }
     settledRound = {
@@ -76,6 +77,8 @@ export function settleRound(state: RoomState, round: RoundState, ctx: Ctx): Redu
         status: pr.status === 'racing' ? 'dnf' : pr.status,
         rows: pr.rows,
         revealedRows: pr.rows.length,
+        ...(pr.hintUsed === true ? { hintUsed: true } : {}),
+        ...(standing?.hintPenalty !== undefined ? { hintPenalty: standing.hintPenalty } : {}),
         ...(standing?.placement !== undefined ? { placement: standing.placement } : {}),
         points: standing?.finalScore ?? standing?.points ?? 0,
         ...(standing?.guessScore !== undefined ? { guessScore: standing.guessScore } : {}),

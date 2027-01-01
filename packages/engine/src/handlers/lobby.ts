@@ -1,5 +1,6 @@
 import {
   ALLOWED_GAME_MODES,
+  ALLOWED_HINTS_MODES,
   ALLOWED_ROUNDS,
   ALLOWED_SUDDEN_DEATH_S,
   ALLOWED_TURN_TIMEOUT_S,
@@ -50,6 +51,9 @@ function isValidPartialSettings(partial: Partial<Settings>): boolean {
     return false;
   }
   if (partial.difficulty !== undefined && !ALLOWED_WORD_DIFFICULTIES.includes(partial.difficulty)) {
+    return false;
+  }
+  if (partial.hints !== undefined && !ALLOWED_HINTS_MODES.includes(partial.hints)) {
     return false;
   }
   if (

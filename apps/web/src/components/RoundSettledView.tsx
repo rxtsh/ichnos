@@ -119,6 +119,11 @@ export function RoundSettledView({ room }: RoundSettledViewProps) {
                         solved by {solvedByName}
                       </span>
                     )}
+                    {s.hintPenalty !== undefined && s.hintPenalty > 0 && (
+                      <span className="font-mono text-[10px]" style={{ color: '#f59e0b' }}>
+                        (-{s.hintPenalty} hint)
+                      </span>
+                    )}
                     {isMe && s.rttCreditMs !== undefined && s.rttCreditMs > 0 && (
                       <span className="font-mono text-[10px]" style={{ color: 'var(--accent)' }}>
                         (-{Math.round(s.rttCreditMs)}ms credit)
