@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { AmbientBackdrop } from './components/AmbientBackdrop.js';
-import { Header } from './components/Header.js';
+import { GITHUB_AUTHOR_URL, GITHUB_REPO_URL, GitHubIcon, Header } from './components/Header.js';
 import { ReconnectBanner } from './components/ReconnectBanner.js';
 import { ToastPopup } from './components/ToastPopup.js';
 import { useRoute } from './lib/router.js';
@@ -41,6 +41,39 @@ export function App() {
           {route.name === 'room' && <RoomPage code={route.code} />}
           {route.name === 'replay' && <ReplayPage code={route.code} />}
         </div>
+        {route.name !== 'room' && (
+          <footer
+            className="border-t px-4 py-3 text-center font-mono text-[11px]"
+            style={{
+              borderColor: 'var(--border-subtle)',
+              color: 'var(--text-muted)',
+            }}
+          >
+            <span>made by </span>
+            <a
+              href={GITHUB_AUTHOR_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium underline-offset-2 hover:underline"
+              style={{ color: 'var(--text-primary)' }}
+            >
+              rxtsh
+            </a>
+            <span className="mx-2" aria-hidden="true">
+              ·
+            </span>
+            <a
+              href={GITHUB_REPO_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 underline-offset-2 hover:underline"
+              style={{ color: 'var(--text-secondary)' }}
+            >
+              <GitHubIcon size={12} />
+              <span>GitHub</span>
+            </a>
+          </footer>
+        )}
       </div>
     </div>
   );
