@@ -389,6 +389,7 @@ export function applyServerFrame(prev: FrameStatePatch, frame: ServerEnvelope): 
       if (nextSettings.mode === 'ffa') {
         return {
           ...prev,
+          chat: prev.chat.filter((m) => m.channel !== 'team'),
           room: {
             roomId: room.roomId,
             code: room.code,
@@ -428,9 +429,12 @@ export function applyServerFrame(prev: FrameStatePatch, frame: ServerEnvelope): 
     case 'teams.updated': {
       const lobbyTeams = p['lobbyTeams'] as Readonly<Record<PlayerId, TeamId>>;
       const teamLabels = p['teamLabels'] as Readonly<Record<TeamId, string>> | undefined;
+      const nextRoom = applyTeamIdMap(room, lobbyTeams, teamLabels);
+      const teamChanged = nextRoom.you.teamId !== room.you.teamId;
       return {
         ...prev,
-        room: { ...applyTeamIdMap(room, lobbyTeams, teamLabels), seq: frame.seq },
+        ...(teamChanged ? { chat: prev.chat.filter((m) => m.channel !== 'team') } : {}),
+        room: { ...nextRoom, seq: frame.seq },
       };
     }
 
@@ -518,8 +522,10 @@ export function applyServerFrame(prev: FrameStatePatch, frame: ServerEnvelope): 
       const settings = (p['settings'] as WireSettings | undefined) ?? room.settings;
       const myInfo = players.find((pl) => pl.playerId === room.you.playerId);
       const myTeamId = lobbyTeams?.[room.you.playerId];
+      const teamChanged = myTeamId !== room.you.teamId;
       return {
         ...prev,
+        ...(teamChanged ? { chat: prev.chat.filter((m) => m.channel !== 'team') } : {}),
         currentInput: '',
         pendingGuess: null,
         toast: null,

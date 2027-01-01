@@ -320,4 +320,82 @@ describe('applyServerFrame pendingGuess unlock guards', () => {
     expect(next.pendingGuess).toBeNull();
     expect(next.currentInput).toBe('');
   });
+
+  it('drops stale team chat messages when switching teams or returning to FFA', () => {
+    const base = makePatch({
+      chat: [
+        { playerId: 'p1', name: 'Alice', text: 'hello all', sentAt: 1, channel: 'all' },
+        {
+          playerId: 'p1',
+          name: 'Alice',
+          text: 'team secret',
+          sentAt: 2,
+          channel: 'team',
+          teamId: 'team_a',
+        },
+      ],
+      room: {
+        roomId: 'r1',
+        code: '12345',
+        phase: 'LOBBY',
+        hostId: 'p1',
+        settings: {
+          mode: 'team',
+          rounds: 1,
+          difficulty: 'standard',
+          hardMode: false,
+          suddenDeathS: 120,
+          turnTimeoutS: 30,
+        },
+        players: [
+          {
+            playerId: 'p1',
+            name: 'Alice',
+            presence: 'connected',
+            role: 'player',
+            joinedAt: 1,
+            teamId: 'team_a',
+          },
+          {
+            playerId: 'p2',
+            name: 'Bob',
+            presence: 'connected',
+            role: 'player',
+            joinedAt: 2,
+            teamId: 'team_b',
+          },
+        ],
+        lobbyTeams: { p1: 'team_a', p2: 'team_b' },
+        you: { playerId: 'p1', role: 'player', rttCreditMs: 0, teamId: 'team_a' },
+        seq: 1,
+      },
+    });
+
+    const swapped = applyServerFrame(base, {
+      v: 1,
+      seq: 2,
+      roomId: 'r1',
+      type: 'teams.updated',
+      payload: { lobbyTeams: { p1: 'team_b', p2: 'team_a' } },
+    });
+    expect(swapped.chat.map((m) => m.text)).toEqual(['hello all']);
+
+    const toFfa = applyServerFrame(base, {
+      v: 1,
+      seq: 2,
+      roomId: 'r1',
+      type: 'settings.updated',
+      payload: {
+        settings: {
+          mode: 'ffa',
+          rounds: 1,
+          difficulty: 'standard',
+          hardMode: false,
+          suddenDeathS: 120,
+          turnTimeoutS: 30,
+        },
+      },
+    });
+    expect(toFfa.chat.map((m) => m.text)).toEqual(['hello all']);
+  });
 });

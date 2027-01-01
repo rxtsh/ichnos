@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   AvatarSchema,
+  ChatChannelSchema,
   PROTOCOL_VERSION,
   PartialSettingsSchema,
   ReactionEmojiSchema,
@@ -95,7 +96,10 @@ export const TeamsSwapCommandSchema = z.object({
 export const ChatSendCommandSchema = z.object({
   ...CmdBase,
   type: z.literal('chat.send'),
-  payload: z.object({ text: z.string().trim().min(1).max(200) }),
+  payload: z.object({
+    text: z.string().trim().min(1).max(200),
+    channel: ChatChannelSchema.optional(),
+  }),
 });
 
 export const ReactionSendCommandSchema = z.object({

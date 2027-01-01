@@ -84,6 +84,9 @@ export const ErrorCodeSchema = z.enum([
 ]);
 export type ErrorCode = z.infer<typeof ErrorCodeSchema>;
 
+export const ChatChannelSchema = z.enum(['all', 'team']);
+export type ChatChannel = z.infer<typeof ChatChannelSchema>;
+
 export const GameModeSchema = z.enum(['ffa', 'team']);
 export type GameMode = z.infer<typeof GameModeSchema>;
 

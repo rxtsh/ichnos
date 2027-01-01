@@ -3,6 +3,7 @@ import {
   PRESENCE_GRACE_MS,
   ROOM_INACTIVITY_TTL_MS,
   TEAM_LABELS,
+  getPlayerTeamId,
   graceKey,
   hardCapKey,
   readyEndKey,
@@ -20,6 +21,8 @@ import {
   type TimerOp,
 } from '@ichnos/engine';
 import type {
+  ChatChannel,
+  ChatMessagePayload,
   ErrorCode,
   MatchHistoryStanding,
   ReactionEmoji,
@@ -333,9 +336,9 @@ export class RoomActor {
     const role = this.state.players[playerId]?.role ?? 'spectator';
     const projected: ServerEnvelope[] = [];
     for (const entry of entries) {
-      // Never replay across a series restart: projecting old-series team events against
-      // current lobbyTeams could leak or desync state. Send a fresh snapshot instead.
-      if (entry.type === 'series.restarted') {
+      // Never replay across a series restart or team reshuffle: projecting old-series
+      // team events or lobby team chat against current teams could leak or desync state.
+      if (entry.type === 'series.restarted' || entry.type === 'teams.updated') {
         this.sendSnapshot(playerId, socket);
         return;
       }
@@ -349,12 +352,20 @@ export class RoomActor {
         );
         if (frame !== null) projected.push(frame);
       } else if (env.kind === 'chat' && env.data !== undefined) {
+        const chatData = env.data as ChatMessagePayload;
+        if (
+          chatData.channel === 'team' &&
+          (chatData.teamId === undefined ||
+            getPlayerTeamId(this.state, playerId) !== chatData.teamId)
+        ) {
+          continue;
+        }
         projected.push({
           v: 1,
           seq: entry.seq,
           roomId: this.roomId,
           type: 'chat.message',
-          payload: env.data,
+          payload: chatData,
         });
       }
     }
@@ -543,21 +554,33 @@ export class RoomActor {
 
       case 'chat.send': {
         if (!this.sockets.has(playerId)) return;
+        const p = payload as { text: string; channel?: ChatChannel };
+        const channel: ChatChannel = p.channel === 'team' ? 'team' : 'all';
+        const senderTeamId = channel === 'team' ? getPlayerTeamId(this.state, playerId) : undefined;
+        if (channel === 'team' && senderTeamId === undefined) {
+          this.sendError(
+            playerId,
+            'invalid_payload',
+            'Team chat is only available when assigned to a team',
+          );
+          return;
+        }
         if (!this.limiter.allow(`chat:${playerId}`, RATE_LIMITS.chat, now)) {
           this.sendError(playerId, 'rate_limited', 'Chat limit: 5 per 10s', true);
           return;
         }
-        const p = payload as { text: string };
         const info = this.state.players[playerId];
         const name = info?.name ?? 'Player';
         const avatar = info?.avatar;
         const seq = this.nextSeq();
-        const chatPayload = {
+        const chatPayload: ChatMessagePayload = {
           playerId,
           name,
           ...(avatar !== undefined ? { avatar } : {}),
           text: p.text,
           sentAt: now,
+          channel,
+          ...(senderTeamId !== undefined ? { teamId: senderTeamId } : {}),
         };
         this.appendLog(seq, 'chat.message', { kind: 'chat', data: chatPayload }, now);
         this.state = { ...this.state, seq };
@@ -568,7 +591,10 @@ export class RoomActor {
           type: 'chat.message',
           payload: chatPayload,
         };
-        for (const socket of this.sockets.values()) {
+        for (const [pid, socket] of this.sockets) {
+          if (channel === 'team' && getPlayerTeamId(this.state, pid) !== senderTeamId) {
+            continue;
+          }
           this.sendRaw(socket, frame, 'chat');
         }
         break;

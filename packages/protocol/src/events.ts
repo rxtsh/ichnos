@@ -1,4 +1,4 @@
-import type { ErrorCode, ReactionEmoji, WireSettings } from './schemas.js';
+import type { ChatChannel, ErrorCode, ReactionEmoji, WireSettings } from './schemas.js';
 import type {
   GuessRow,
   Pattern,
@@ -124,6 +124,8 @@ export interface ChatMessagePayload {
   readonly text: string;
   readonly sentAt: number;
   readonly system?: boolean;
+  readonly channel?: ChatChannel;
+  readonly teamId?: TeamId;
 }
 
 export interface ReactionBurstPayload {

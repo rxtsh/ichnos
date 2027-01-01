@@ -333,4 +333,181 @@ describe('Phase 9 ops endpoints (/metrics, /og, /r/:code meta, /replay)', () => 
       srv.dbHandle.close();
     }
   });
+
+  it('isolates team chat to teammates across live fan-out, replay, and public /replay JSON', async () => {
+    srv = createIchnosServer({ dbPath: ':memory:', logLevel: 'silent', port: 0 });
+    await srv.app.listen({ port: 0, host: '127.0.0.1' });
+    const addr = srv.app.server.address();
+    if (addr === null || typeof addr === 'string') throw new Error('No address');
+    const wsUrl = `ws://127.0.0.1:${addr.port}/ws`;
+
+    const clients = await Promise.all([
+      TestWsClient.connect(wsUrl),
+      TestWsClient.connect(wsUrl),
+      TestWsClient.connect(wsUrl),
+      TestWsClient.connect(wsUrl),
+      TestWsClient.connect(wsUrl),
+    ]);
+    const [p1, p2, p3, p4, spec] = clients;
+    try {
+      p1.send('room.create', { name: 'P1' });
+      const created = await p1.waitFor((f) => f.type === 'room.created');
+      const { roomId, code } = created.payload as { roomId: string; code: string };
+      const room = srv.roomManager.getById(roomId);
+      if (room === undefined) throw new Error('Room missing');
+
+      p2.send('room.join', { code, name: 'P2' });
+      p3.send('room.join', { code, name: 'P3' });
+      p4.send('room.join', { code, name: 'P4' });
+      spec.send('room.join', { code, name: 'Spec', asSpectator: true });
+      await Promise.all([p2, p3, p4, spec].map((c) => c.waitFor((f) => f.type === 'snapshot')));
+
+      p1.send('settings.update', { mode: 'team', rounds: 1 });
+      const teamsFrame = await p1.waitFor((f) => f.type === 'teams.updated');
+      const lobbyTeams = (teamsFrame.payload as { lobbyTeams: Record<string, string> }).lobbyTeams;
+
+      const ids = Object.keys(lobbyTeams);
+      const teamAIds = ids.filter((id) => lobbyTeams[id] === 'team_a');
+      const teamBIds = ids.filter((id) => lobbyTeams[id] === 'team_b');
+      expect(teamAIds).toHaveLength(2);
+      expect(teamBIds).toHaveLength(2);
+
+      // Map playerId -> client via snapshots.
+      const clientById = new Map<string, TestWsClient>();
+      for (const c of [p1, p2, p3, p4]) {
+        const snap = c.received.find((f) => f.type === 'snapshot' || f.type === 'room.created');
+        const pid =
+          snap?.type === 'room.created'
+            ? (snap.payload as { playerId: string }).playerId
+            : (snap?.payload as { you: { playerId: string } }).you.playerId;
+        clientById.set(pid, c);
+      }
+      const a1 = clientById.get(teamAIds[0] ?? '');
+      const a2 = clientById.get(teamAIds[1] ?? '');
+      const b1 = clientById.get(teamBIds[0] ?? '');
+      const b2 = clientById.get(teamBIds[1] ?? '');
+      if (a1 === undefined || a2 === undefined || b1 === undefined || b2 === undefined) {
+        throw new Error('Expected all 4 team clients');
+      }
+      const seqBeforeChat = room.state.seq;
+
+      // Spectator cannot send team chat.
+      spec.send('chat.send', { text: 'nope', channel: 'team' });
+      const specErr = await spec.waitFor((f) => f.type === 'error');
+      expect((specErr.payload as { code: string }).code).toBe('invalid_payload');
+
+      // Team A sends private team chat -> only A1 & A2 receive it.
+      a1.send('chat.send', { text: 'psst secret plan', channel: 'team' });
+      const a1Team = await a1.waitFor(
+        (f) =>
+          f.type === 'chat.message' && (f.payload as { text: string }).text === 'psst secret plan',
+      );
+      const a2Team = await a2.waitFor(
+        (f) =>
+          f.type === 'chat.message' && (f.payload as { text: string }).text === 'psst secret plan',
+      );
+      expect((a1Team.payload as { channel: string; teamId: string }).channel).toBe('team');
+      expect((a1Team.payload as { channel: string; teamId: string }).teamId).toBe('team_a');
+      expect((a2Team.payload as { teamId: string }).teamId).toBe('team_a');
+
+      // Public all-chat barrier so we know every earlier frame flushed.
+      a1.send('chat.send', { text: 'gl hf', channel: 'all' });
+      await Promise.all(
+        [a1, a2, b1, b2, spec].map((c) =>
+          c.waitFor(
+            (f) => f.type === 'chat.message' && (f.payload as { text: string }).text === 'gl hf',
+          ),
+        ),
+      );
+      for (const outsider of [b1, b2, spec]) {
+        const leaked = outsider.received.some(
+          (f) =>
+            f.type === 'chat.message' &&
+            (f.payload as { text: string }).text === 'psst secret plan',
+        );
+        expect(leaked).toBe(false);
+      }
+
+      // Replay must filter private team chat by team membership.
+      const collectReplayTexts = (pid: string): string[] => {
+        const out: string[] = [];
+        room.sendReplayOrSnapshot(pid, seqBeforeChat, {
+          bufferedAmount: 0,
+          readyState: 1,
+          send: (raw: string) => {
+            const msg = JSON.parse(raw) as {
+              type: string;
+              payload: { events?: { type: string; payload: { text?: string } }[] };
+            };
+            if (msg.type === 'replay') {
+              for (const ev of msg.payload.events ?? []) {
+                if (ev.type === 'chat.message' && ev.payload.text !== undefined) {
+                  out.push(ev.payload.text);
+                }
+              }
+            }
+          },
+          close: () => {
+            // noop
+          },
+        });
+        return out;
+      };
+      expect(collectReplayTexts(teamAIds[0] ?? '')).toContain('psst secret plan');
+      expect(collectReplayTexts(teamBIds[0] ?? '')).not.toContain('psst secret plan');
+      expect(collectReplayTexts(teamBIds[0] ?? '')).toContain('gl hf');
+
+      // Complete a 1-round series and verify public /api/rooms/:code/replay omits team chat.
+      const now = Date.now();
+      room.applyEngineEvent(
+        {
+          type: 'series.start',
+          playerId: (created.payload as { playerId: string }).playerId,
+          seed: 'c'.repeat(64),
+          dictVersion: 'd1',
+          commitment: 'c0',
+        },
+        { now },
+      );
+      room.applyEngineEvent(
+        { type: 'timer.ready_end' },
+        { now: now + 3_000, secret: { word: 'SLATE', salt: 's0' } },
+      );
+      room.applyEngineEvent(
+        { type: 'timer.hard_cap' },
+        { now: now + 243_000, secret: { word: 'SLATE', salt: 's0' } },
+      );
+      room.applyEngineEvent(
+        {
+          type: 'round.skip_settled',
+          playerId: (created.payload as { playerId: string }).playerId,
+        },
+        { now: now + 244_000 },
+      );
+      const replayRes = await srv.app.inject({ method: 'GET', url: `/api/rooms/${code}/replay` });
+      expect(replayRes.statusCode).toBe(200);
+      expect(replayRes.body).not.toContain('psst secret plan');
+
+      // Lobby team swap boundary: sendReplayOrSnapshot falls back to snapshot instead of replaying old team chat.
+      const seqBeforeSwap = room.state.seq;
+      room.applyEngineEvent(
+        { type: 'series.restart', playerId: (created.payload as { playerId: string }).playerId },
+        { now: now + 245_000 },
+      );
+      const sentTypes: string[] = [];
+      room.sendReplayOrSnapshot(teamBIds[0] ?? '', seqBeforeSwap, {
+        bufferedAmount: 0,
+        readyState: 1,
+        send: (raw: string) => {
+          sentTypes.push((JSON.parse(raw) as { type: string }).type);
+        },
+        close: () => {
+          // noop
+        },
+      });
+      expect(sentTypes).toEqual(['snapshot']);
+    } finally {
+      await Promise.all(clients.map((c) => c.close()));
+    }
+  }, 15_000);
 });

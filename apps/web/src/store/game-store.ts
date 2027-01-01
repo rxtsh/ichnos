@@ -3,6 +3,7 @@ import {
   PROTOCOL_VERSION,
   SUBPROTOCOL,
   isSingleEmoji,
+  type ChatChannel,
   type ChatMessagePayload,
   type ProjectedRoomState,
   type ReactionBurstPayload,
@@ -46,7 +47,10 @@ interface GameStore {
   winCelebrationKey: number;
   lastWinGuessId: string | null;
   chatOpen: boolean;
+  chatChannel: ChatChannel;
   unreadChat: number;
+  unreadAllChat: number;
+  unreadTeamChat: number;
   lastChatPopup: { readonly id: string; readonly msg: ChatMessagePayload } | null;
   lastSeq: number;
   reconnectAttempts: number;
@@ -69,7 +73,7 @@ interface GameStore {
   setInput: (raw: string) => void;
   backspace: () => void;
   submitGuess: () => void;
-  sendChat: (text: string) => void;
+  sendChat: (text: string, channel?: ChatChannel) => void;
   sendReaction: (emoji: ReactionEmoji, targetPlayerId?: string) => void;
   setPalette: (paletteId: PaletteId) => void;
   toggleTheme: () => void;
@@ -79,7 +83,8 @@ interface GameStore {
   removeCustomEmoji: (emoji: string) => void;
   toggleNativeKeyboard: () => void;
   toggleMuted: () => void;
-  setChatOpen: (open: boolean) => void;
+  setChatOpen: (open: boolean, channel?: ChatChannel) => void;
+  setChatChannel: (channel: ChatChannel) => void;
   dismissChatPopup: () => void;
   clearToast: () => void;
   handleVisibilityChange: () => void;
@@ -392,9 +397,26 @@ export const useGameStore = create<GameStore>((set, get) => {
       frame.type === 'round.started' ||
       frame.type === 'series.restarted';
 
+    const hasTeamAccess =
+      next.room !== null &&
+      next.room.you.teamId !== undefined &&
+      (next.room.settings.mode === 'team' || next.room.series?.teams !== undefined);
+    const nextChatChannel: ChatChannel = hasTeamAccess ? prev.chatChannel : 'all';
+    const baseUnreadTeam = hasTeamAccess ? prev.unreadTeamChat : 0;
+    const msgChannel: ChatChannel = latestChat?.channel === 'team' ? 'team' : 'all';
+    const shouldBumpUnread = isForeignChat && (!prev.chatOpen || nextChatChannel !== msgChannel);
+    const nextUnreadAll =
+      shouldBumpUnread && msgChannel === 'all' ? prev.unreadAllChat + 1 : prev.unreadAllChat;
+    const nextUnreadTeam =
+      shouldBumpUnread && msgChannel === 'team' ? baseUnreadTeam + 1 : baseUnreadTeam;
+
     set({
       ...next,
       lastSeq: nextLastSeq,
+      chatChannel: nextChatChannel,
+      unreadAllChat: nextUnreadAll,
+      unreadTeamChat: nextUnreadTeam,
+      unreadChat: nextUnreadAll + nextUnreadTeam,
       ...(shouldResetCelebration ? { winCelebrationKey: 0, lastWinGuessId: null } : {}),
       ...(frame.type === 'snapshot' || frame.type === 'room.created'
         ? { connState: 'connected', reconnectAttempts: 0, autoResuming: false }
@@ -402,10 +424,7 @@ export const useGameStore = create<GameStore>((set, get) => {
       ...(isFatalResumeError ? { autoResuming: false, desiredRoomCode: null, toast: null } : {}),
       ...(isFatalJoinError ? { desiredRoomCode: null } : {}),
       ...(isForeignChat && !prev.chatOpen
-        ? {
-            unreadChat: prev.unreadChat + 1,
-            lastChatPopup: { id: `${frame.seq}-${Date.now()}`, msg: latestChat },
-          }
+        ? { lastChatPopup: { id: `${frame.seq}-${Date.now()}`, msg: latestChat } }
         : {}),
     });
 
@@ -453,7 +472,18 @@ export const useGameStore = create<GameStore>((set, get) => {
       }
       const oldCode = prev.room?.code ?? prev.desiredRoomCode;
       if (oldCode !== null) clearSession(oldCode);
-      set({ desiredRoomCode: null, lastSeq: 0, chat: [], reactions: [], autoResuming: false });
+      set({
+        desiredRoomCode: null,
+        lastSeq: 0,
+        chat: [],
+        chatChannel: 'all',
+        unreadChat: 0,
+        unreadAllChat: 0,
+        unreadTeamChat: 0,
+        lastChatPopup: null,
+        reactions: [],
+        autoResuming: false,
+      });
       navigate('/');
     }
 
@@ -495,7 +525,10 @@ export const useGameStore = create<GameStore>((set, get) => {
     winCelebrationKey: 0,
     lastWinGuessId: null,
     chatOpen: false,
+    chatChannel: 'all',
     unreadChat: 0,
+    unreadAllChat: 0,
+    unreadTeamChat: 0,
     lastChatPopup: null,
     lastSeq: 0,
     reconnectAttempts: 0,
@@ -548,7 +581,10 @@ export const useGameStore = create<GameStore>((set, get) => {
         reactions: [],
         toast: null,
         autoResuming: false,
+        chatChannel: 'all',
         unreadChat: 0,
+        unreadAllChat: 0,
+        unreadTeamChat: 0,
         lastChatPopup: null,
         winCelebrationKey: 0,
         lastWinGuessId: null,
@@ -573,6 +609,11 @@ export const useGameStore = create<GameStore>((set, get) => {
         reactions: [],
         toast: null,
         autoResuming: false,
+        chatChannel: 'all',
+        unreadChat: 0,
+        unreadAllChat: 0,
+        unreadTeamChat: 0,
+        lastChatPopup: null,
         winCelebrationKey: 0,
         lastWinGuessId: null,
       });
@@ -635,7 +676,10 @@ export const useGameStore = create<GameStore>((set, get) => {
         autoResuming: false,
         chat: [],
         chatOpen: false,
+        chatChannel: 'all',
         unreadChat: 0,
+        unreadAllChat: 0,
+        unreadTeamChat: 0,
         lastChatPopup: null,
         reactions: [],
         currentInput: '',
@@ -728,10 +772,16 @@ export const useGameStore = create<GameStore>((set, get) => {
       sendRaw('guess.submit', { roundIndex: series.current, guessId, word });
     },
 
-    sendChat: (text) => {
+    sendChat: (text, channel) => {
       const trimmed = text.trim();
       if (trimmed.length === 0) return;
-      sendRaw('chat.send', { text: trimmed.slice(0, 200) });
+      const s = get();
+      const hasTeam =
+        s.room?.you.teamId !== undefined &&
+        (s.room.settings.mode === 'team' || s.room.series?.teams !== undefined);
+      const requested = channel ?? s.chatChannel;
+      const effectiveChannel: ChatChannel = requested === 'team' && hasTeam ? 'team' : 'all';
+      sendRaw('chat.send', { text: trimmed.slice(0, 200), channel: effectiveChannel });
     },
 
     sendReaction: (emoji, targetPlayerId) => {
@@ -822,10 +872,42 @@ export const useGameStore = create<GameStore>((set, get) => {
       set({ muted: next });
     },
 
-    setChatOpen: (open) => {
+    setChatOpen: (open, channel) => {
+      const s = get();
+      const hasTeam =
+        s.room?.you.teamId !== undefined &&
+        (s.room.settings.mode === 'team' || s.room.series?.teams !== undefined);
+      const targetChannel: ChatChannel =
+        channel === 'team' && hasTeam ? 'team' : channel === 'all' ? 'all' : s.chatChannel;
+      if (!open) {
+        set({ chatOpen: false });
+        return;
+      }
+      const nextUnreadAll = targetChannel === 'all' ? 0 : s.unreadAllChat;
+      const nextUnreadTeam = targetChannel === 'team' ? 0 : s.unreadTeamChat;
       set({
-        chatOpen: open,
-        ...(open ? { unreadChat: 0, lastChatPopup: null } : {}),
+        chatOpen: true,
+        chatChannel: targetChannel,
+        unreadAllChat: nextUnreadAll,
+        unreadTeamChat: nextUnreadTeam,
+        unreadChat: nextUnreadAll + nextUnreadTeam,
+        lastChatPopup: null,
+      });
+    },
+
+    setChatChannel: (channel) => {
+      const s = get();
+      const hasTeam =
+        s.room?.you.teamId !== undefined &&
+        (s.room.settings.mode === 'team' || s.room.series?.teams !== undefined);
+      const nextChannel: ChatChannel = channel === 'team' && hasTeam ? 'team' : 'all';
+      const nextUnreadAll = nextChannel === 'all' && s.chatOpen ? 0 : s.unreadAllChat;
+      const nextUnreadTeam = nextChannel === 'team' && s.chatOpen ? 0 : s.unreadTeamChat;
+      set({
+        chatChannel: nextChannel,
+        unreadAllChat: nextUnreadAll,
+        unreadTeamChat: nextUnreadTeam,
+        unreadChat: nextUnreadAll + nextUnreadTeam,
       });
     },
 

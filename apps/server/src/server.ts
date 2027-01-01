@@ -215,7 +215,12 @@ export function createIchnosServer(overrides: Partial<ServerConfig> = {}): Ichno
       }
       const allEvents = entries
         .map((e) => ({ seq: e.seq, env: eventLog.parseLogEnvelope(e), createdAt: e.createdAt }))
-        .filter((e) => e.env.kind === 'emitted' || e.env.kind === 'chat')
+        .filter(
+          (e) =>
+            e.env.kind === 'emitted' ||
+            (e.env.kind === 'chat' &&
+              (e.env.data as { channel?: string } | undefined)?.channel !== 'team'),
+        )
         .map((e) => {
           const data = e.env.data as {
             type?: string;
