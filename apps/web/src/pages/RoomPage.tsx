@@ -40,6 +40,7 @@ export function RoomPage({ code }: { readonly code: string }) {
 
   const [joinName, setJoinName] = useState(() => loadSavedPlayerName());
   const [now, setNow] = useState(() => Date.now());
+  const serverClockOffsetMs = useGameStore((s) => s.serverClockOffsetMs);
   const mobileInputRef = useRef<HTMLInputElement | null>(null);
 
   const playerNames = useMemo(
@@ -208,19 +209,24 @@ export function RoomPage({ code }: { readonly code: string }) {
       : undefined;
   const inputLocked = isSpectator || !isMyTurn || pendingGuess !== null;
 
+  const serverNow = now + serverClockOffsetMs;
   const suddenDeathRemainingMs =
-    round?.suddenDeathEndsAt !== undefined ? Math.max(0, round.suddenDeathEndsAt - now) : null;
+    round?.suddenDeathEndsAt !== undefined
+      ? Math.max(0, round.suddenDeathEndsAt - serverNow)
+      : null;
+  const hardCapRemainingMs =
+    round !== undefined && round.hardEndsAt > 0 ? Math.max(0, round.hardEndsAt - serverNow) : null;
   const elapsedMs =
     round !== undefined && round.startedAt > 0
       ? isTeamRound
         ? myTeam?.status === 'solved' && myTeam.solveMs !== undefined
           ? myTeam.solveMs
-          : Math.max(0, now - round.startedAt)
+          : Math.max(0, serverNow - round.startedAt)
         : myRound?.status === 'solved' && myRound.solveMs !== undefined
           ? myRound.solveMs
-          : Math.max(0, now - round.startedAt)
+          : Math.max(0, serverNow - round.startedAt)
       : 0;
-  const turnRemainingMs = myTeam !== undefined ? Math.max(0, myTeam.turnEndsAt - now) : 0;
+  const turnRemainingMs = myTeam !== undefined ? Math.max(0, myTeam.turnEndsAt - serverNow) : 0;
 
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-col gap-2 px-2 py-2 sm:gap-3 sm:px-4 sm:py-3">
@@ -295,6 +301,13 @@ export function RoomPage({ code }: { readonly code: string }) {
                   ⚡ {formatElapsedMs(suddenDeathRemainingMs)}
                 </span>
               )}
+              {suddenDeathRemainingMs === null &&
+                hardCapRemainingMs !== null &&
+                hardCapRemainingMs <= 60_000 && (
+                  <span role="status" className="font-bold" style={{ color: 'var(--accent-2)' }}>
+                    ⏳ {formatElapsedMs(hardCapRemainingMs)} left
+                  </span>
+                )}
               {!isTeamRound && myRound?.status === 'solved' && (
                 <span className="font-semibold" style={{ color: 'var(--accent)' }}>
                   Solved

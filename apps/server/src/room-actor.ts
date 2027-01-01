@@ -961,6 +961,22 @@ export class RoomActor {
         this.touchActivity(ctx.now, true);
       }
 
+      if (emitted.type === 'round.settled') {
+        const settledRound = this.state.series?.rounds[emitted.roundIndex];
+        this.opts.logger.info(
+          {
+            roomId: this.roomId,
+            code: this.code,
+            roundIndex: emitted.roundIndex,
+            trigger: event.type,
+            suddenDeathEndsAt: settledRound?.suddenDeathEndsAt,
+            hardEndsAt: settledRound?.hardEndsAt,
+            now: ctx.now,
+          },
+          'round settled',
+        );
+      }
+
       if (emitted.type === 'series.completed') {
         this.recordSeriesHistory(emitted, ctx.now);
       }

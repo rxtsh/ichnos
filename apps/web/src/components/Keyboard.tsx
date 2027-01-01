@@ -43,7 +43,7 @@ export function Keyboard({
   const isTurnLocked = lockedLabel !== undefined;
 
   return (
-    <div className="relative mx-auto w-full max-w-[490px]">
+    <div className="mx-auto w-full max-w-[490px]">
       <div
         className={`flex w-full flex-col gap-1.5 transition-opacity ${
           isTurnLocked ? 'pointer-events-none opacity-40' : ''
@@ -106,21 +106,13 @@ export function Keyboard({
       </div>
 
       {isTurnLocked && (
-        <div
+        <p
           role="status"
-          className="pointer-events-none absolute inset-0 flex items-center justify-center"
+          className="mt-2 text-center font-mono text-xs font-medium"
+          style={{ color: 'var(--text-secondary)' }}
         >
-          <span
-            className="rounded-[4px] border px-3.5 py-1.5 font-mono text-xs font-semibold"
-            style={{
-              borderColor: 'var(--border-subtle)',
-              backgroundColor: 'var(--bg-surface)',
-              color: 'var(--text-secondary)',
-            }}
-          >
-            {lockedLabel}
-          </span>
-        </div>
+          {lockedLabel}
+        </p>
       )}
     </div>
   );

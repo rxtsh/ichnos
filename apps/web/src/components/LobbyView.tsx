@@ -41,6 +41,7 @@ export function LobbyView({ room }: { readonly room: ProjectedRoomState }) {
   const voteKick = useGameStore((s) => s.voteKick);
   const [copied, setCopied] = useState(false);
   const [now, setNow] = useState(() => Date.now());
+  const serverClockOffsetMs = useGameStore((s) => s.serverClockOffsetMs);
   const [swapPick, setSwapPick] = useState<{ playerId: string; teamId: TeamId } | null>(null);
 
   useEffect(() => {
@@ -54,7 +55,9 @@ export function LobbyView({ room }: { readonly room: ProjectedRoomState }) {
 
   const isHost = room.hostId === room.you.playerId;
   const remainingCloseMs =
-    room.inactivityExpiresAt !== undefined ? Math.max(0, room.inactivityExpiresAt - now) : null;
+    room.inactivityExpiresAt !== undefined
+      ? Math.max(0, room.inactivityExpiresAt - (now + serverClockOffsetMs))
+      : null;
   const closingSoon = remainingCloseMs !== null && remainingCloseMs < 60_000;
   const closingCritical = remainingCloseMs !== null && remainingCloseMs < 15_000;
   const connectedPlayers = room.players.filter(

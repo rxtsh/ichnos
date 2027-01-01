@@ -244,19 +244,23 @@ export function handleGuessSubmit(
     updatedRound.suddenDeathEndsAt === undefined &&
     state.settings.suddenDeathS !== 'off'
   ) {
-    const endsAt = ctx.now + state.settings.suddenDeathS * 1_000;
-    updatedRound = { ...updatedRound, suddenDeathEndsAt: endsAt };
-    nextState = withUpdatedRound(nextState, updatedRound);
-    events.push({
-      type: 'sudden_death.started',
-      roundIndex: round.index,
-      endsAt,
-    });
-    timers.push(
-      scheduleTimer(suddenDeathKey(round.index), 'sudden_death_end', endsAt, {
+    const rawEndsAt = ctx.now + state.settings.suddenDeathS * 1_000;
+    const endsAt =
+      updatedRound.hardEndsAt > 0 ? Math.min(updatedRound.hardEndsAt, rawEndsAt) : rawEndsAt;
+    if (endsAt > ctx.now) {
+      updatedRound = { ...updatedRound, suddenDeathEndsAt: endsAt };
+      nextState = withUpdatedRound(nextState, updatedRound);
+      events.push({
+        type: 'sudden_death.started',
         roundIndex: round.index,
-      }),
-    );
+        endsAt,
+      });
+      timers.push(
+        scheduleTimer(suddenDeathKey(round.index), 'sudden_death_end', endsAt, {
+          roundIndex: round.index,
+        }),
+      );
+    }
   }
 
   return { state: nextState, events, timers };

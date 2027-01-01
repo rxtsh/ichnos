@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { useGameStore } from '../store/game-store.js';
 
 interface CountdownOverlayProps {
   readonly readyEndsAt: number | undefined;
@@ -8,6 +9,7 @@ interface CountdownOverlayProps {
 
 export function CountdownOverlay({ readyEndsAt, roundIndex }: CountdownOverlayProps) {
   const [now, setNow] = useState(() => Date.now());
+  const serverClockOffsetMs = useGameStore((s) => s.serverClockOffsetMs);
   const reduceMotion = useReducedMotion() === true;
 
   useEffect(() => {
@@ -20,7 +22,8 @@ export function CountdownOverlay({ readyEndsAt, roundIndex }: CountdownOverlayPr
     };
   }, [readyEndsAt]);
 
-  const remainingMs = readyEndsAt !== undefined ? Math.max(0, readyEndsAt - now) : 3000;
+  const remainingMs =
+    readyEndsAt !== undefined ? Math.max(0, readyEndsAt - (now + serverClockOffsetMs)) : 3000;
   const digit = Math.min(3, Math.max(1, Math.ceil(remainingMs / 1000)));
 
   return (

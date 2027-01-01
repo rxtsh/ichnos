@@ -274,4 +274,87 @@ describe('core controls & gameplay upgrades', () => {
     expect(started.state.phase).toBe('ROUND_SETTLED');
     expect(started.events.some((e) => e.type === 'round.settled')).toBe(true);
   });
+
+  it('clamps FFA suddenDeathEndsAt to round.hardEndsAt when triggered late', () => {
+    const s = makeThreePlayerLive();
+    const round = s.series?.rounds[0];
+    expect(round).toBeDefined();
+    const hardEndsAt = round?.hardEndsAt ?? 0;
+
+    // Solve at hardEndsAt - 40s with 120s suddenDeathS -> must clamp to hardEndsAt, not +120s.
+    const res = reduce(
+      s,
+      { type: 'guess.submit', playerId: 'p1', roundIndex: 0, guessId: 'late-win', word: 'CRANE' },
+      ctx(hardEndsAt - 40_000),
+    );
+    expect(res.state.series?.rounds[0]?.suddenDeathEndsAt).toBe(hardEndsAt);
+    expect(res.events).toContainEqual({
+      type: 'sudden_death.started',
+      roundIndex: 0,
+      endsAt: hardEndsAt,
+    });
+    expect(res.timers).toContainEqual({
+      op: 'schedule',
+      key: 'round:0:sudden_death_end',
+      kind: 'sudden_death_end',
+      at: hardEndsAt,
+      payload: { roundIndex: 0 },
+    });
+
+    // Solve right at hardEndsAt -> do not emit a 0-second sudden_death.started event.
+    const atCap = reduce(
+      s,
+      { type: 'guess.submit', playerId: 'p1', roundIndex: 0, guessId: 'cap-win', word: 'CRANE' },
+      ctx(hardEndsAt),
+    );
+    expect(atCap.state.series?.rounds[0]?.suddenDeathEndsAt).toBeUndefined();
+    expect(atCap.events.some((e) => e.type === 'sudden_death.started')).toBe(false);
+  });
+
+  it('clamps team mode suddenDeathEndsAt to round.hardEndsAt when triggered late', () => {
+    let s = createRoomState({
+      roomId: 'r-team',
+      code: '24680',
+      hostId: 'p1',
+      hostName: 'Alice',
+      now: 0,
+      settings: { mode: 'team', rounds: 1, suddenDeathS: 120 },
+    });
+    s = reduce(s, { type: 'player.join', playerId: 'p2', name: 'Bob' }, ctx(10)).state;
+    s = reduce(
+      s,
+      {
+        type: 'series.start',
+        playerId: 'p1',
+        seed: 'seed-team',
+        dictVersion: 'd1',
+        commitment: 'commit-0',
+      },
+      ctx(100),
+    ).state;
+    s = reduce(s, { type: 'timer.ready_end' }, ctx(100 + READY_COUNTDOWN_MS)).state;
+
+    const round = s.series?.rounds[0];
+    const hardEndsAt = round?.hardEndsAt ?? 0;
+    const teamA = round?.teams?.['team_a'];
+    const activePid = teamA?.turnOrder[teamA.activeTurnIndex] ?? 'p1';
+
+    const res = reduce(
+      s,
+      {
+        type: 'guess.submit',
+        playerId: activePid,
+        roundIndex: 0,
+        guessId: 'team-late-win',
+        word: 'CRANE',
+      },
+      ctx(hardEndsAt - 45_000),
+    );
+    expect(res.state.series?.rounds[0]?.suddenDeathEndsAt).toBe(hardEndsAt);
+    expect(res.events).toContainEqual({
+      type: 'sudden_death.started',
+      roundIndex: 0,
+      endsAt: hardEndsAt,
+    });
+  });
 });

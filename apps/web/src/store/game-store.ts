@@ -61,6 +61,7 @@ interface GameStore {
   unreadTeamChat: number;
   lastChatPopup: { readonly id: string; readonly msg: ChatMessagePayload } | null;
   lastSeq: number;
+  serverClockOffsetMs: number;
   reconnectAttempts: number;
   desiredRoomCode: string | null;
   desiredName: string;
@@ -237,6 +238,7 @@ function applyRootVisualAttrs(theme: ThemeMode, paletteId: PaletteId): void {
 let reconnectTimer: number | undefined;
 let resyncBannerTimer: number | undefined;
 let connectPromise: Promise<void> | undefined;
+const clockOffsetSamples: number[] = [];
 
 function canAcceptBoardInput(state: {
   readonly room: ProjectedRoomState | null;
@@ -313,6 +315,18 @@ export const useGameStore = create<GameStore>((set, get) => {
     if (frame.type === 'ping') {
       const t0 = (frame.payload as { t0: number }).t0;
       sendRaw('pong', { t0 });
+      if (typeof t0 === 'number' && Number.isFinite(t0)) {
+        const sample = t0 - Date.now();
+        clockOffsetSamples.push(sample);
+        if (clockOffsetSamples.length > 5) clockOffsetSamples.shift();
+        const nextOffset = Math.max(...clockOffsetSamples);
+        if (
+          clockOffsetSamples.length === 1 ||
+          Math.abs(nextOffset - get().serverClockOffsetMs) >= 50
+        ) {
+          set({ serverClockOffsetMs: nextOffset });
+        }
+      }
       return;
     }
 
@@ -596,6 +610,7 @@ export const useGameStore = create<GameStore>((set, get) => {
     unreadTeamChat: 0,
     lastChatPopup: null,
     lastSeq: 0,
+    serverClockOffsetMs: 0,
     reconnectAttempts: 0,
     desiredRoomCode: null,
     desiredName: loadSavedPlayerName(),
@@ -611,6 +626,7 @@ export const useGameStore = create<GameStore>((set, get) => {
         const ws = new WebSocket(wsEndpoint(), SUBPROTOCOL);
         ws.addEventListener('open', () => {
           connectPromise = undefined;
+          clockOffsetSamples.length = 0;
           set({ ws, connState: 'connected', reconnectAttempts: 0, drainingMs: null });
           resolve();
         });
