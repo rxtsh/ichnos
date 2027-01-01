@@ -12,20 +12,12 @@ const RANK: Readonly<Record<Tile, number>> = { A: 1, P: 2, C: 3 };
 interface KeyboardProps {
   readonly rows: readonly GuessRow[];
   readonly disabled: boolean;
-  readonly lockedLabel?: string;
   readonly onChar: (ch: string) => void;
   readonly onBackspace: () => void;
   readonly onEnter: () => void;
 }
 
-export function Keyboard({
-  rows,
-  disabled,
-  lockedLabel,
-  onChar,
-  onBackspace,
-  onEnter,
-}: KeyboardProps) {
+export function Keyboard({ rows, disabled, onChar, onBackspace, onEnter }: KeyboardProps) {
   const keyStates = new Map<string, Tile>();
 
   for (const row of rows) {
@@ -40,16 +32,9 @@ export function Keyboard({
     }
   }
 
-  const isTurnLocked = lockedLabel !== undefined;
-
   return (
     <div className="mx-auto w-full max-w-[490px]">
-      <div
-        className={`flex w-full flex-col gap-1.5 transition-opacity ${
-          isTurnLocked ? 'pointer-events-none opacity-40' : ''
-        }`}
-        aria-label="On-screen keyboard"
-      >
+      <div className="flex w-full flex-col gap-1.5" aria-label="On-screen keyboard">
         {ROWS.map((keys, rIdx) => (
           <div key={rIdx} className="flex justify-center gap-1">
             {keys.map((key) => {
@@ -89,7 +74,7 @@ export function Keyboard({
                             color: 'var(--text-primary)',
                           }
                   }
-                  className={`kb-key touch-key flex h-11 items-center justify-center rounded-[4px] border font-mono leading-none font-bold focus-visible:outline-2 focus-visible:outline-offset-1 disabled:opacity-40 sm:h-12 ${
+                  className={`kb-key touch-key flex h-11 items-center justify-center rounded-[4px] border font-mono leading-none font-bold focus-visible:outline-2 focus-visible:outline-offset-1 disabled:cursor-not-allowed disabled:opacity-60 sm:h-12 ${
                     key === 'ENTER'
                       ? 'min-w-[52px] px-1.5 text-[11px] tracking-tight sm:min-w-[66px] sm:px-2.5 sm:text-xs'
                       : key === 'BACK'
@@ -104,16 +89,6 @@ export function Keyboard({
           </div>
         ))}
       </div>
-
-      {isTurnLocked && (
-        <p
-          role="status"
-          className="mt-2 text-center font-mono text-xs font-medium"
-          style={{ color: 'var(--text-secondary)' }}
-        >
-          {lockedLabel}
-        </p>
-      )}
     </div>
   );
 }

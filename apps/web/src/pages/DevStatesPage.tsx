@@ -237,14 +237,7 @@ export function DevStatesPage() {
             showSubmitter
             playerNames={MOCK_NAMES}
           />
-          <Keyboard
-            rows={MOCK_ROWS}
-            disabled
-            lockedLabel="waiting for mara"
-            onChar={noop}
-            onBackspace={noop}
-            onEnter={noop}
-          />
+          <Keyboard rows={MOCK_ROWS} disabled onChar={noop} onBackspace={noop} onEnter={noop} />
         </div>
       </section>
     </main>

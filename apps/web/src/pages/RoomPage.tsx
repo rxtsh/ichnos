@@ -203,10 +203,6 @@ export function RoomPage({ code }: { readonly code: string }) {
     : myRound?.status === 'racing';
   const activeTeammateName =
     myTeam !== undefined ? (playerNames.get(myTeam.activePlayerId) ?? 'teammate') : '';
-  const turnLockedLabel =
-    isTeamRound && !isSpectator && myTeam?.status === 'racing' && !isMyTurn
-      ? `waiting for ${activeTeammateName}`
-      : undefined;
   const inputLocked = isSpectator || !isMyTurn || pendingGuess !== null;
 
   const serverNow = now + serverClockOffsetMs;
@@ -426,7 +422,6 @@ export function RoomPage({ code }: { readonly code: string }) {
               <Keyboard
                 rows={ownRows}
                 disabled={inputLocked}
-                {...(turnLockedLabel !== undefined ? { lockedLabel: turnLockedLabel } : {})}
                 onChar={setInputChar}
                 onBackspace={backspace}
                 onEnter={submitGuess}

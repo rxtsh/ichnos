@@ -44,8 +44,8 @@ export function TeamTurnBanner({
         : status === 'dnf'
           ? `${teamLabel} · abandoned`
           : isYourTurn
-            ? `your turn — ${formatPreciseMs(remainingMs)}`
-            : `${activeName}'s turn — ${formatPreciseMs(remainingMs)}`;
+            ? `Your turn — ${formatPreciseMs(remainingMs)}`
+            : `Waiting for ${activeName} — ${formatPreciseMs(remainingMs)}`;
 
   const highlight = status === 'solved' || (status === 'racing' && isYourTurn);
 
