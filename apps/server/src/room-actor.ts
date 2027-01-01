@@ -92,6 +92,7 @@ export class RoomActor {
   private lastPersistedActivityAt = 0;
   private readonly onEmpty: (roomId: string) => void;
   private lastEventLogSeq = 0;
+  private destroyed = false;
 
   constructor(private readonly opts: RoomActorOptions) {
     this.state = opts.initialState;
@@ -114,6 +115,10 @@ export class RoomActor {
     return this.state.code;
   }
 
+  get isDestroyed(): boolean {
+    return this.destroyed;
+  }
+
   get connectedSocketCount(): number {
     return this.sockets.size;
   }
@@ -127,6 +132,7 @@ export class RoomActor {
   }
 
   touchActivity(now: number = Date.now(), broadcast = true): void {
+    if (this.destroyed) return;
     this.lastActivityAt = now;
     // Persist activity timestamps (throttled) so server restarts never roll back lastActivityAt.
     if (now - this.lastPersistedActivityAt >= 15_000) {
@@ -162,6 +168,7 @@ export class RoomActor {
   }
 
   attachSocket(playerId: PlayerId, socket: ClientSocket): void {
+    if (this.destroyed) return;
     this.sockets.set(playerId, socket);
     if (!this.rttTrackers.has(playerId)) {
       this.rttTrackers.set(playerId, createRttTracker());
@@ -181,11 +188,12 @@ export class RoomActor {
   }
 
   handleDisconnect(playerId: PlayerId, socket: ClientSocket): void {
+    if (this.destroyed) return;
     // Only mark player disconnected if this socket is still their active socket.
     if (!this.detachSocket(playerId, socket)) return;
     void this.enqueue(() => {
-      // Re-check inside serial queue in case a replacement socket attached before this ran.
-      if (this.sockets.has(playerId)) return;
+      // Re-check inside serial queue in case room expired or a replacement socket attached.
+      if (this.destroyed || this.sockets.has(playerId)) return;
       this.applyEngineEvent({ type: 'player.disconnected', playerId }, { now: Date.now() });
     });
   }
@@ -387,6 +395,7 @@ export class RoomActor {
   }
 
   handleCommand(playerId: PlayerId, cmdId: string, type: string, payload: unknown): void {
+    if (this.destroyed) return;
     // Idempotency check (cmdId dedupe ring, last 64 per player).
     const cached = this.getDedupeFrames(playerId, cmdId);
     if (cached !== undefined) {
@@ -602,7 +611,7 @@ export class RoomActor {
   }
 
   private flushReactions(): void {
-    if (this.reactionBuckets.size === 0) return;
+    if (this.destroyed || this.reactionBuckets.size === 0) return;
     const batches = [...this.reactionBuckets.values()];
     this.reactionBuckets.clear();
     for (const batch of batches) {
@@ -641,6 +650,7 @@ export class RoomActor {
     payload: Readonly<Record<string, string | number>>,
     scheduledAt: number,
   ): void {
+    if (this.destroyed) return;
     const now = Date.now();
     const series = this.state.series;
     const round = series !== undefined ? series.rounds[series.current] : undefined;
@@ -826,6 +836,9 @@ export class RoomActor {
     dedupeOwnerId?: PlayerId,
     options: { readonly replayOnly?: boolean } = {},
   ): ServerEnvelope[] {
+    if (this.destroyed && !options.replayOnly) {
+      return [];
+    }
     const t0 = performance.now();
     const result = reduce(this.state, event, ctx);
     this.opts.metrics.reducerDurationSeconds.observe((performance.now() - t0) / 1000);
@@ -1123,8 +1136,18 @@ export class RoomActor {
   }
 
   destroy(): void {
+    this.destroyed = true;
     this.scheduler.cancelAll();
-    if (this.pingTimer !== undefined) clearInterval(this.pingTimer);
-    if (this.reactionFlushTimer !== undefined) clearTimeout(this.reactionFlushTimer);
+    this.graceScheduledAt.clear();
+    this.reactionBuckets.clear();
+    this.sockets.clear();
+    if (this.pingTimer !== undefined) {
+      clearInterval(this.pingTimer);
+      this.pingTimer = undefined;
+    }
+    if (this.reactionFlushTimer !== undefined) {
+      clearTimeout(this.reactionFlushTimer);
+      this.reactionFlushTimer = undefined;
+    }
   }
 }

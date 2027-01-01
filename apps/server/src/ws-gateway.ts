@@ -100,8 +100,10 @@ export class WsGateway {
       ws.on('close', () => {
         this.sessions.delete(ws);
         this.metrics.socketsConnected.set(this.sessions.size);
-        if (session.room !== undefined) {
-          session.room.handleDisconnect(session.playerId, ws);
+        const room = session.room;
+        session.room = undefined;
+        if (room !== undefined && !room.isDestroyed) {
+          room.handleDisconnect(session.playerId, ws);
         }
       });
 
@@ -159,7 +161,9 @@ export class WsGateway {
   ): void {
     const prev = session.room;
     if (prev !== undefined && prev !== nextRoom) {
-      prev.handleDisconnect(session.playerId, ws);
+      if (!prev.isDestroyed) {
+        prev.handleDisconnect(session.playerId, ws);
+      }
       session.room = undefined;
     }
   }
@@ -241,6 +245,10 @@ export class WsGateway {
           return;
         }
         void room.enqueue(() => {
+          if (room.isDestroyed) {
+            this.sendDirectError(ws, 'room_not_found', 'Room not found');
+            return;
+          }
           const now = Date.now();
           const existing = room.state.players[session.playerId];
           if (existing === undefined) {
@@ -323,6 +331,10 @@ export class WsGateway {
           return;
         }
         void room.enqueue(() => {
+          if (room.isDestroyed) {
+            this.sendDirectError(ws, 'room_not_found', 'Room not found');
+            return;
+          }
           if (room.state.players[session.playerId] === undefined) {
             this.sendDirectError(ws, 'room_not_found', 'You are no longer in this room');
             return;
@@ -343,11 +355,17 @@ export class WsGateway {
 
       case 'request_snapshot': {
         const room = session.room;
-        if (room === undefined) {
+        if (room === undefined || room.isDestroyed) {
+          session.room = undefined;
           this.sendDirectError(ws, 'room_not_found', 'Not in a room');
           return;
         }
         void room.enqueue(() => {
+          if (room.isDestroyed) {
+            session.room = undefined;
+            this.sendDirectError(ws, 'room_not_found', 'Room not found');
+            return;
+          }
           room.touchActivity(Date.now());
           room.sendSnapshot(session.playerId, ws);
         });
@@ -355,13 +373,17 @@ export class WsGateway {
       }
 
       case 'pong': {
-        session.room?.recordPong(session.playerId, cmd.payload.t0);
+        const room = session.room;
+        if (room !== undefined && !room.isDestroyed) {
+          room.recordPong(session.playerId, cmd.payload.t0);
+        }
         return;
       }
 
       default: {
         const room = session.room;
-        if (room === undefined) {
+        if (room === undefined || room.isDestroyed) {
+          session.room = undefined;
           this.sendDirectError(ws, 'room_not_found', 'Not in a room');
           return;
         }
@@ -369,6 +391,10 @@ export class WsGateway {
           session.room = undefined;
         }
         void room.enqueue(() => {
+          if (room.isDestroyed) {
+            if (session.room === room) session.room = undefined;
+            return;
+          }
           room.handleCommand(session.playerId, cmd.cmdId, cmd.type, cmd.payload);
         });
       }

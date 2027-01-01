@@ -294,4 +294,43 @@ describe('Phase 9 ops endpoints (/metrics, /og, /r/:code meta, /replay)', () => 
       srv.dbHandle.close();
     }
   });
+
+  it('does not schedule grace_expired or resurrect a destroyed room when its old socket closes', async () => {
+    const srv = createIchnosServer({ dbPath: ':memory:', logLevel: 'silent' });
+    try {
+      const now = Date.now();
+      const room = srv.roomManager.createRoom('p1', 'Host', undefined, now);
+      if (room === undefined) throw new Error('Expected room');
+      const fakeSocket = {
+        bufferedAmount: 0,
+        readyState: 1,
+        send: () => {
+          // noop
+        },
+        close: () => {
+          // noop
+        },
+      };
+      room.attachSocket('p1', fakeSocket);
+      room.broadcastClosed('Room closed after 5 minutes of inactivity.');
+      room.destroy();
+      srv.eventLog.markRoomFinished(room.roomId, now);
+
+      // Simulate the still-open client tab closing long after room TTL expiry.
+      room.handleDisconnect('p1', fakeSocket);
+      room.handleCommand('p1', 'c1', 'chat.send', { text: 'hello' });
+      await room.enqueue(() => {
+        // flush queue
+      });
+
+      expect(room.isDestroyed).toBe(true);
+      expect(room.connectedSocketCount).toBe(0);
+      expect(room.state.players['p1']?.presence).toBe('connected');
+      expect(srv.eventLog.getRoomById(room.roomId)?.finishedAt).toBe(now);
+      expect(srv.eventLog.listUnfinishedRooms()).toHaveLength(0);
+    } finally {
+      srv.roomManager.shutdown();
+      srv.dbHandle.close();
+    }
+  });
 });
